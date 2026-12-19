@@ -1,6 +1,6 @@
 # Windows 安装、更新与移除
 
-面向 Windows 11 x64 标准用户。内测版 0.3.0-beta.1 含 .NET 10 运行时、桌面端、Native Messaging 宿主与扩展。安装器和两个应用程序均未签名。请核实文件来源，比较独立取得的 SHA256 校验值。系统策略阻止安装时请停止，不要关闭安全保护。
+面向 Windows 11 x64 标准用户。[内测版 0.3.0-beta.2](https://github.com/onekyuu/ytiv/releases/tag/v0.3.0-beta.2) 含 .NET 10 运行时、桌面端、Native Messaging 宿主与扩展。安装器和两个应用程序均未签名。请核实文件来源，比较独立取得的 SHA256 校验值。系统策略阻止安装时请停止，不要关闭安全保护。
 
 ## 从源码打包
 
@@ -9,8 +9,8 @@
 ```powershell
 npm.cmd --prefix extensions/chrome ci
 ./apps/windows/installer/build.ps1
-Get-FileHash -Algorithm SHA256 ./apps/windows/bin/installer/Ytiv-0.3.0-beta.1-win-x64.exe
-Get-Content ./apps/windows/bin/installer/Ytiv-0.3.0-beta.1-win-x64.exe.sha256
+Get-FileHash -Algorithm SHA256 ./apps/windows/bin/installer/Ytiv-0.3.0-beta.2-win-x64.exe
+Get-Content ./apps/windows/bin/installer/Ytiv-0.3.0-beta.2-win-x64.exe.sha256
 ```
 
 ## 安装与首次使用

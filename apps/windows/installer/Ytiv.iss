@@ -2,7 +2,8 @@
 AppId=local.ytiv.windows
 AppName=Ytiv
 AppVersion={#ProductVersion}
-VersionInfoVersion=0.3.0.0
+VersionInfoVersion={#GetVersionNumbersString(SourceRoot + "\Ytiv.Desktop\Ytiv.Desktop.exe")}
+VersionInfoProductTextVersion={#ProductVersion}
 DefaultDirName={localappdata}\Programs\Ytiv
 DisableDirPage=yes
 DisableProgramGroupPage=yes

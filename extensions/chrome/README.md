@@ -40,7 +40,7 @@ Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受�
 
 在此目录执行 `npm ci`、`npm test`。Windows 使用 `npm.cmd`。下列浏览器联调脚本使用 Mac 的目录注册方式，不可直接用作 Windows 宿主验收。Windows 请使用一次性账号和独立浏览器配置，核对没有同名注册再启用，完成后仅移除本次创建的文件与注册。浏览器测试使用 Playwright Core 和 Chrome for Testing，可通过 `CHROME_FOR_TESTING` 指定本机可执行文件，或用 `npx playwright-core install chromium` 准备匹配版本。网站内容由测试本地提供。
 
-- `npm run test:browser` 使用独立浏览器配置和测试宿主，覆盖导航、多窗口视频、手动返回、放行、重连与离线到期。
+- `npm run test:browser` 默认使用独立浏览器配置和 Mac 测试宿主。按 [Windows 联合回放](../../docs/windows-development.md#7-联合回放)设置 `YTIV_TEST_PORT=1`，可在临时扩展副本用合成端口覆盖导航、多窗口视频、手动返回、放行、重连与离线到期。此模式不验证原生宿主注册。
 - `YTIV_TEST_CALENDAR=test npm run test:calendar` 使用[两段日程联合回放](../../README.md#两段日程联合回放)检查专注、休息和结束时的菜单栏、前台窗口及标签页。
 - `npm run test:connection` 保持 Mac 设置窗口打开，验证真实扩展连接、最后同步时间和关闭浏览器后的超时提示。
 - `npm run test:mac` 通过 Xcode 窗口测试启动模拟日程，使用真实宿主从网页申请放行并连续按住 31 秒。保持桌面解锁，运行期间请勿操作测试窗口。

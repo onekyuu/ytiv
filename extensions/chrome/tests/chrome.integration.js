@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import {
   copyFile,
+  cp,
   mkdtemp,
   readFile,
   rename,
@@ -23,11 +24,27 @@ const { state, clear } = JSON.parse(
 const address = "https://www.youtube.com/watch?v=123#part";
 
 async function setup(t, initial = state, nativeHost) {
-  const profile = await mkdtemp(join(tmpdir(), "ytiv-chrome-"));
+  const sandbox = await mkdtemp(join(tmpdir(), "ytiv-chrome-"));
+  let context;
+  t.after(async () => {
+    await context?.close();
+    await rm(sandbox, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const isolated = process.env.YTIV_TEST_PORT === "1";
+  const profile = isolated ? join(sandbox, "extension") : sandbox;
+  if (isolated) {
+    assert.equal(nativeHost, undefined);
+    await cp("dist", profile, { recursive: true });
+    await copyFile("tests/port-fixture.js", join(profile, "port-fixture.js"));
+    await writeFile(
+      join(profile, "worker.js"),
+      'import "./port-fixture.js";\n' + (await readFile("dist/worker.js", "utf8")),
+    );
+  }
 
   const host = join(profile, nativeHost ? "YtivHost" : "fixture.cjs");
   if (nativeHost) await copyFile(nativeHost, host);
-  if (!nativeHost)
+  if (!nativeHost && !isolated)
     await writeFile(
       host,
       "#!" +
@@ -36,7 +53,8 @@ async function setup(t, initial = state, nativeHost) {
         (await readFile("tests/native-fixture.cjs", "utf8")),
       { mode: 0o700 },
     );
-  execFileSync(process.execPath, ["scripts/host.js", "install", host, profile]);
+  if (!isolated)
+    execFileSync(process.execPath, ["scripts/host.js", "install", host, profile]);
   async function publish(reply) {
     const snapshot =
       reply.type === "state"
@@ -50,8 +68,9 @@ async function setup(t, initial = state, nativeHost) {
     await rename(join(profile, "next"), join(profile, "reply"));
   }
   await publish(initial);
-  const root = resolve("dist");
-  const context = await chromium.launchPersistentContext(profile, {
+  const root = isolated ? profile : resolve("dist");
+  const userData = isolated ? join(sandbox, "browser") : profile;
+  context = await chromium.launchPersistentContext(userData, {
     channel: "chromium",
     headless: true,
     executablePath: process.env.CHROME_FOR_TESTING || chromium.executablePath(),
@@ -61,10 +80,6 @@ async function setup(t, initial = state, nativeHost) {
       "--load-extension=" + root,
       "--autoplay-policy=no-user-gesture-required",
     ],
-  });
-  t.after(async () => {
-    await context.close();
-    await rm(profile, { recursive: true, force: true });
   });
   context.setDefaultTimeout(5000);
   await context.route(/^https?:/, (route) =>
@@ -170,10 +185,12 @@ test("unlock sends only this hostname, and expiry rechecks the open tab", async 
   await page.waitForURL(blocked);
   await page.getByRole("button", { name: "申请临时放行" }).click();
   await page.getByText(/请在 Ytiv/).waitFor();
-  const requests = (await readFile(join(profile, "requests"), "utf8"))
-    .trim()
-    .split("\n")
-    .map(JSON.parse);
+  const requests = process.env.YTIV_TEST_PORT === "1"
+    ? await context.serviceWorkers()[0].evaluate(() => globalThis.testRequests)
+    : (await readFile(join(profile, "requests"), "utf8"))
+        .trim()
+        .split("\n")
+        .map(JSON.parse);
   const samples = JSON.parse(
     await readFile("../../fixtures/chrome-protocol.json"),
   );

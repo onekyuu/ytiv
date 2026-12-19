@@ -121,11 +121,11 @@ try {
 | `Ytiv.Desktop` | `bin/Debug/net10.0-windows/Ytiv.Desktop.exe`，WPF 模式管理、托盘与状态窗口 |
 | `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，校验扩展来源和二进制帧，连接当前用户会话的桌面管道 |
 | `tests/Ytiv.Core.Tests` | 32 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
-| `tests/Ytiv.Offline.Tests` | 80 项，临时配置、合成响应、系统时钟、会话及登录启动边界 |
+| `tests/Ytiv.Offline.Tests` | 81 项常规测试、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
 | `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
 | `tests/Ytiv.Interactive.Tests` | 27 项，默认发现并跳过，显式启用后只操作专用窗口和菜单 |
 
-第 7 组基线应发现三个测试程序集，默认通过 112 项，跳过 27 项。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
+第 8 组基线应发现三个测试程序集，默认通过 113 项，跳过 27 个交互用例与 1 个真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
 
 同一来源持续复用一个 `FocusSchedule`。用 `Evaluate` 传入完整实例、按顺序排列的模式和当前绝对时刻，重复事件的每次实例使用独立稳定键。切换来源时新建调度器。调用解除方法前先更新日程，使用同一单调时钟提供 `elapsed`，按当前目标的规范应用标识或准确主机名查询许可。长按中断或用户取消时调用 `CancelRequest`。提前结束仅在用户确认时调用 `ConfirmEnd`，其返回值已包含重新选择的结果。
 
@@ -170,3 +170,33 @@ try {
 [第 4 组验证记录](../openspec/changes/add-windows-desktop/cloud-verification.md)列出合成验证与待测边界。真实账号保留在第二阶段 8.2–8.5 及 Windows 8.2。
 
 [返回仓库首页](../README.md) · [第三阶段任务](../openspec/changes/add-windows-desktop/tasks.md)
+
+## 7. 联合回放
+
+从仓库根目录在独立 PowerShell 会话中执行。默认离线套件还包含两个隔离客户端读取同一 Google 合成响应的回放。真实时钟测试需额外启用，持续约 272 秒。只在当前进程内设置环境变量。
+
+```powershell
+$env:YTIV_DURATION_TESTS = '1'
+dotnet test apps/windows/tests/Ytiv.Offline.Tests --filter SystemClockGrantAndEarlyEnd
+Remove-Item Env:YTIV_DURATION_TESTS
+```
+
+不改宿主注册时可用以下浏览器回放。为测试下载 Chrome for Testing，使用独立临时用户目录，临时复制的扩展只替换本机消息端口。测试读取共享协议，保留原 worker、网站规则和拦截页。不要与 Mac 真实宿主测试开关同时使用。
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) 'apps\windows\bin\test-browsers'
+Push-Location extensions/chrome
+try {
+    .\node_modules\.bin\playwright-core.cmd install chromium --no-shell
+    if ($LASTEXITCODE) { throw '测试浏览器安装失败' }
+    $env:YTIV_TEST_PORT = '1'
+    npm.cmd run test:browser
+    if ($LASTEXITCODE) { throw '隔离浏览器回放失败' }
+} finally {
+    Remove-Item Env:YTIV_TEST_PORT -ErrorAction SilentlyContinue
+    Remove-Item Env:PLAYWRIGHT_BROWSERS_PATH
+    Pop-Location
+}
+```
+
+实际 Windows 宿主注册、Mac 和双设备验收范围见[联合验证](../openspec/changes/add-windows-desktop/acceptance-verification.md)。

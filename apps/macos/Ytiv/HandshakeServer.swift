@@ -1,11 +1,8 @@
-import Combine
 import Foundation
 
 @MainActor
 final class HandshakeServer {
-  private static let replies = CurrentValueSubject<Date?, Never>(nil)
-  static var lastHandshake: Date? { replies.value }
-  static var handshakeUpdates: AnyPublisher<Date?, Never> { replies.eraseToAnyPublisher() }
+  private(set) static var lastHandshake: Date?
   private let port: CFMessagePort
   let session: ChromeSession
 
@@ -23,7 +20,7 @@ final class HandshakeServer {
           return MainActor.assumeIsolated {
             let session = Unmanaged<ChromeSession>.fromOpaque(info).takeUnretainedValue()
             guard let response = session.reply(to: data as Data) else { return nil }
-            HandshakeServer.replies.send(Date())
+            HandshakeServer.lastHandshake = Date()
             return Unmanaged.passRetained(response as CFData)
           }
         }, &context, nil)

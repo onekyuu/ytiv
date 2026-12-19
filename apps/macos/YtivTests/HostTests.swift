@@ -23,6 +23,37 @@ final class HostTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(last, start)
   }
 
+  @MainActor
+  func testOnlyValidSyncMarksChromeConnectedAndRecoveryUpdatesTime() async {
+    let start = Date(timeIntervalSince1970: 1000)
+    var elapsed = 0.0
+    let monitor = FocusMonitor(
+      profiles: { [] }, now: { start.addingTimeInterval(elapsed) }, uptime: { elapsed },
+      read: { _ in [] })
+    let session = ChromeSession(monitor: monitor)
+    let sync = Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8)
+    let ping = Data(#"{"type":"ping"}"#.utf8)
+    XCTAssertNotNil(session.reply(to: ping))
+    XCTAssertNil(session.reply(to: Data(#"{"type":"sync","v":1}"#.utf8)))
+    XCTAssertEqual(monitor.chromeConnection, .waiting)
+    XCTAssertNil(monitor.lastChromeSyncDate)
+    _ = session.reply(to: sync)
+    XCTAssertEqual(monitor.chromeConnection, .connected(incognito: false))
+    XCTAssertEqual(monitor.lastChromeSyncDate, start)
+    elapsed = 10
+    _ = session.reply(to: ping)
+    await monitor.refresh()
+    XCTAssertEqual(monitor.chromeConnection, .connected(incognito: false))
+    elapsed = 11
+    await monitor.refresh()
+    XCTAssertEqual(monitor.chromeConnection, .lost)
+    XCTAssertEqual(monitor.lastChromeSyncDate, start)
+    XCTAssertFalse(monitor.chromeDisconnected)
+    _ = session.reply(to: sync)
+    XCTAssertEqual(monitor.chromeConnection, .connected(incognito: false))
+    XCTAssertEqual(monitor.lastChromeSyncDate, start.addingTimeInterval(11))
+  }
+
   func testSyncReturnsCompleteIdleStateOnEveryConnection() async throws {
     for _ in 0..<2 {
       let data = try exchange(from: origin, message: #"{"type":"sync","v":1,"incognito":false}"#)

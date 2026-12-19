@@ -25,18 +25,31 @@ final class FocusMonitor {
   private static let connectionGrace: TimeInterval = 10
   private var connectionRequiredSince: TimeInterval?
   private var lastChromeSync: TimeInterval?
+  // Browser restriction is conditional on focus. Connection feedback is always live.
   private(set) var chromeDisconnected = false
-  private(set) var chromeIncognitoAllowed: Bool?
+  enum ChromeConnection: Equatable {
+    case waiting
+    case connected(incognito: Bool)
+    case lost
+  }
+  private(set) var chromeConnection: ChromeConnection = .waiting
+  private(set) var lastChromeSyncDate: Date?
+
+  var chromeIncognitoAllowed: Bool? {
+    guard case .connected(let allowed) = chromeConnection else { return nil }
+    return allowed
+  }
 
   func receivedChromeSync(incognito: Bool) {
-    chromeIncognitoAllowed = incognito
     lastChromeSync = uptime()
+    lastChromeSyncDate = now()
+    chromeConnection = .connected(incognito: incognito)
     chromeDisconnected = false
   }
 
   private func checkChromeConnection() {
     if let lastChromeSync, uptime() - lastChromeSync > Self.connectionGrace {
-      chromeIncognitoAllowed = nil
+      chromeConnection = .lost
     }
     // The boundary tick precedes the async calendar result. Let that result decide
     // whether there was a real gap before resetting the connection timeout.

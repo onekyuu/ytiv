@@ -413,3 +413,20 @@ if (process.env.YTIV_TEST_PAIR === "1") {
     }
   });
 }
+
+if (process.env.YTIV_TEST_CONNECTION === "1") {
+  test("settings show Chrome while the real native host is connected", async (t) => {
+    const host = resolve(
+      "../../apps/macos/build/Build/Products/Debug/YtivHost",
+    );
+    const { page } = await setup(t, state, host);
+    await page.goto(extension + "popup.html");
+    await page.waitForFunction(
+      async () => (await chrome.runtime.sendMessage("connection")) === true,
+      undefined,
+      { timeout: 10000 },
+    );
+    // Keep the browser alive for the Mac UI to observe the connection before teardown.
+    await delay(4500);
+  });
+}

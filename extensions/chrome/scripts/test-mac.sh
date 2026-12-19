@@ -23,6 +23,12 @@ if [[ ${1:-} == calendar ]]; then
   ready='Open local.ytiv.testpad'
   pattern='calendar pair'
   log="$mac/build/calendar-pair.log"
+elif [[ ${1:-} == connection ]]; then
+  export YTIV_TEST_CONNECTION=1 TEST_RUNNER_YTIV_TEST_CONNECTION=1
+  target=ProfileWindowTests/testChromeStatusFollowsSyncAndTimeoutWhileSettingsStayOpen
+  ready='"chromeLastSync" StaticText'
+  pattern='settings show Chrome'
+  log="$mac/build/chrome-connection.log"
 else
   export YTIV_TEST_CHROME=1 TEST_RUNNER_YTIV_TEST_CHROME=1
   target=ProfileWindowTests/testChromeUnlockPinsTheRequestedSite

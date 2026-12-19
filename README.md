@@ -177,8 +177,8 @@ open apps/macos/build/Build/Products/Debug/Ytiv.app
 open -na "Google Chrome" --args --user-data-dir="$profile" --no-first-run
 ```
 
-1. 在新窗口访问 `chrome://extensions`，开启开发者模式，选择「加载已解压的扩展程序」，选中仓库下的 `extensions/chrome/dist/`。
-2. 确认扩展 ID 是 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。从工具栏打开 Ytiv 扩展，同步成功时显示「已连接到 Ytiv」。首次启用后请按弹窗说明检查无痕授权。
+1. 在新窗口访问 `chrome://extensions`，开启开发者模式，选择「加载未打包的扩展程序」，选中仓库下的 `extensions/chrome/dist/`。
+2. 确认扩展 ID 是 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。从工具栏打开 Ytiv 扩展，同步成功时弹窗显示「已连接到 Ytiv」。Mac 端「设置与连接」同时显示绿色「已连接」和最近同步时间，超过 10 秒没有新同步则显示「已断开」。首次启用后请按弹窗说明检查无痕授权。
 3. 退出 Ytiv 后点击「重新检查」，确认提示启动客户端。重新打开应用后再试。若仍失败，检查当前浏览器的数据目录以及注册时的宿主路径是否与构建产物一致。
 
 使用 Chrome for Testing 时，也可将上面的 Chrome 启动命令替换为下列命令。先把 `CHROME_FOR_TESTING` 设为浏览器可执行文件的绝对路径。

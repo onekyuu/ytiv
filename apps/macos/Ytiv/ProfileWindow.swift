@@ -137,7 +137,7 @@ struct ProfileWindow: View {
       }
     ) {
       if let setup {
-        SetupGuide(setup: setup, monitor: monitor) {
+        SetupGuide(setup: setup, monitor: monitor, bridgeReady: bridgeReady) {
           openCalendarAfterWelcome = true
           setup.showWelcome = false
         }

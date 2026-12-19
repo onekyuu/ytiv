@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "incognito": "split",
   "name": "Ytiv",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqEK+tgJ4ramyyUiio8hQP2hLx1yrXS+Kq4kxgEkDz+Yjq8VayYp9w5o/8i8fo1rMOrlQYr5OvtXc+rSCkai42HHusP907yqsSlfbb2YxGFcdq8gubPmss39KljrrQBOWcSqZVhmsL1S2mAoIJdogHsbDZzOXzaPAobRHHAWnKFe3X6ZKCre1jBk3I0w2YE4SZDcEX64XHU8rrQp8p5T+A54y7dN+NoGYH6hbidO1XBChtUDszrnMH1bCrCNRlwjoagHB8+Gis/fXA3dptLOL6vCwMvLTq1ild3nsQdkB3a3x+a1Bl3RskyLVMKpGxYUlSGZkjPlT7UfLcij/Xd6sGwIDAQAB",
   "permissions": ["nativeMessaging", "tabs", "storage", "alarms"],
   "background": { "service_worker": "worker.js", "type": "module" },

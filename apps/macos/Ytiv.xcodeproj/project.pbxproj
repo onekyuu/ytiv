@@ -18,6 +18,7 @@
 		57688EC9C02D082FADDC70FB /* ChromeInstallation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C092CA7574A3528CC7B812 /* ChromeInstallation.swift */; };
 		5CF9AA451ED67D23F134DA9A /* ProfileLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */; };
 		5F5C7BEBE5013FDAF9DC1CF5 /* ScheduleSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B266B36693A00077D64B2E /* ScheduleSettings.swift */; };
+		612E5A9929240011CACAA3E6 /* ChromeConnectionStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9781FB8A91DBAE90D83855A5 /* ChromeConnectionStatus.swift */; };
 		6DEDDE65CC2EB21AB970DC12 /* ProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */; };
 		842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */; };
 		8438D743CA306B3E4BBC3A1F /* CalendarFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F97B5EE146A6BAB9D60A590 /* CalendarFeedTests.swift */; };
@@ -105,6 +106,7 @@
 		8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarProbeTests.swift; sourceTree = "<group>"; };
 		8C275DEBE55B5A50F648666B /* ProfileFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileFields.swift; sourceTree = "<group>"; };
 		95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileLibraryTests.swift; sourceTree = "<group>"; };
+		9781FB8A91DBAE90D83855A5 /* ChromeConnectionStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeConnectionStatus.swift; sourceTree = "<group>"; };
 		A5281DC00EA4C3C1408C946A /* Ytiv.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Ytiv.icns; sourceTree = "<group>"; };
 		C1B266B36693A00077D64B2E /* ScheduleSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSettings.swift; sourceTree = "<group>"; };
 		C1C092CA7574A3528CC7B812 /* ChromeInstallation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeInstallation.swift; sourceTree = "<group>"; };
@@ -191,6 +193,7 @@
 				8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */,
 				DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */,
 				486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */,
+				9781FB8A91DBAE90D83855A5 /* ChromeConnectionStatus.swift */,
 				C1C092CA7574A3528CC7B812 /* ChromeInstallation.swift */,
 				89EA30F71984B77B2175DA10 /* ChromeSession.swift */,
 				FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */,
@@ -479,6 +482,7 @@
 				9DFCFA380C4CB5D2B6DB6F86 /* Bridge.swift in Sources */,
 				B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */,
 				B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */,
+				612E5A9929240011CACAA3E6 /* ChromeConnectionStatus.swift in Sources */,
 				57688EC9C02D082FADDC70FB /* ChromeInstallation.swift in Sources */,
 				549B1F7B6867C29E5C7ABB7A /* ChromeSession.swift in Sources */,
 				895399CD4D66EB9065C4976A /* EndSessionSheet.swift in Sources */,
@@ -625,14 +629,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				INFOPLIST_FILE = Ytiv/Info.plist;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Ytiv 只读访问日历，按日程标签和日历名称自动切换专注模式，或检查指定的测试日历。不会修改日程。";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = local.ytiv.mac;
 				SDKROOT = macosx;
 			};
@@ -731,14 +735,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				INFOPLIST_FILE = Ytiv/Info.plist;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Ytiv 只读访问日历，按日程标签和日历名称自动切换专注模式，或检查指定的测试日历。不会修改日程。";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = local.ytiv.mac;
 				SDKROOT = macosx;
 			};

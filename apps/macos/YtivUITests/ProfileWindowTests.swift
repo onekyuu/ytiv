@@ -150,7 +150,7 @@ final class ProfileWindowTests: XCTestCase {
     settings.click()
     XCTAssertTrue(app.switches["calendarScheduling"].waitForExistence(timeout: 2))
     XCTAssertTrue(app.staticTexts["calendarPermission"].exists)
-    XCTAssertTrue(app.staticTexts["chromeConnection"].exists)
+    XCTAssertEqual(app.staticTexts["chromeConnection"].value as? String, "未连接")
     XCTAssertTrue(app.staticTexts["chromeCoverage"].exists)
     XCTAssertTrue(app.switches["launchAtLogin"].exists)
     app.buttons["doneSettings"].click()
@@ -285,6 +285,9 @@ final class ProfileWindowTests: XCTestCase {
     let later = app.buttons["skipSetup"]
     XCTAssertTrue(later.waitForExistence(timeout: 4))
     XCTAssertTrue(app.buttons["setupCalendar"].exists)
+    let instructions = app.staticTexts.matching(
+      NSPredicate(format: "value CONTAINS %@", "加载未打包的扩展程序"))
+    XCTAssertTrue(instructions.firstMatch.exists)
     XCTAssertTrue(app.buttons["showChromeFolder"].isEnabled)
     later.click()
     XCTAssertTrue(later.waitForNonExistence(timeout: 2))
@@ -324,5 +327,23 @@ final class ProfileWindowTests: XCTestCase {
     calendar.click()
     XCTAssertTrue(app.switches["calendarScheduling"].waitForExistence(timeout: 4))
     XCTAssertTrue(app.staticTexts["calendarPermission"].exists)
+  }
+
+  func testChromeStatusFollowsSyncAndTimeoutWhileSettingsStayOpen() throws {
+    guard ProcessInfo.processInfo.environment["YTIV_TEST_CONNECTION"] == "1" else {
+      throw XCTSkip("Run npm run test:connection with Chrome for Testing.")
+    }
+    let app = try launchIsolatedApp()
+    app.buttons["scheduleSettings"].click()
+    let status = app.staticTexts["chromeConnection"]
+    XCTAssertTrue(status.waitForExistence(timeout: 3))
+    XCTAssertEqual(status.value as? String, "未连接")
+    let lastSync = app.staticTexts["chromeLastSync"]
+    XCTAssertTrue(lastSync.waitForExistence(timeout: 20))
+    XCTAssertEqual(status.value as? String, "已连接")
+    let lost = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "已断开"), object: status)
+    XCTAssertEqual(XCTWaiter.wait(for: [lost], timeout: 24), .completed)
+    XCTAssertTrue(lastSync.exists)
   }
 }

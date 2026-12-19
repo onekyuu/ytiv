@@ -57,6 +57,7 @@ final class ChromeSetup {
 struct SetupGuide: View {
   let setup: ChromeSetup
   let monitor: FocusMonitor
+  let bridgeReady: Bool
   var openCalendar: (() -> Void)?
   @Environment(\.dismiss) private var dismiss
   @State private var confirmRemoval = false
@@ -83,7 +84,7 @@ struct SetupGuide: View {
               Button("设置日历…", action: openCalendar).accessibilityIdentifier("setupCalendar")
               Divider()
             }
-            Label("连接 Chrome", systemImage: "globe").font(.headline)
+            ChromeConnectionStatus(monitor: monitor, bridgeReady: bridgeReady)
             integration
           }
         }
@@ -116,14 +117,8 @@ struct SetupGuide: View {
         Label("扩展已更新，请在 Chrome 扩展管理页重新加载 Ytiv。", systemImage: "arrow.clockwise")
           .foregroundStyle(.orange)
       }
-      Text(
-        monitor.chromeIncognitoAllowed == nil
-          ? "本机宿主和扩展文件已就绪，等待 Chrome 同步。"
-          : "最近已收到 Chrome 同步。请在每个需要保护的配置文件中检查连接。"
-      )
-      .accessibilityIdentifier("setupStatus")
       Text("1. 在 Chrome 打开 chrome://extensions，开启「开发者模式」。").textSelection(.enabled)
-      Text("2. 选择「加载已解压的扩展程序」。复制下方路径，在选择窗口按 ⇧⌘G 粘贴并回车，选中 ChromeExtension 文件夹。")
+      Text("2. 选择「加载未打包的扩展程序」。复制下方路径，在选择窗口按 ⇧⌘G 粘贴并回车，选中 ChromeExtension 文件夹。")
       HStack {
         Button("显示扩展文件夹") {
           NSWorkspace.shared.activateFileViewerSelecting([setup.installation.extensionDirectory])

@@ -12,7 +12,6 @@ struct ScheduleSettings: View {
   @State private var login = LoginItem()
   @State private var requestFailed = false
   @State private var requesting = false
-  @State private var lastHandshake = HandshakeServer.lastHandshake
   @Environment(\.dismiss) private var dismiss
   @State private var duration: Int
   @State private var customMinutes: String
@@ -66,6 +65,22 @@ struct ScheduleSettings: View {
           Text("启用后只读查询所有已授权日历中的日程，在本机匹配日历名和标签。关闭后停止自动专注。")
         }
         Section {
+          ChromeConnectionStatus(monitor: monitor, bridgeReady: bridgeReady)
+          if let setup {
+            Button("安装与修复 Chrome 扩展…") { showSetup = true }
+              .accessibilityIdentifier("chromeSetup")
+              .sheet(isPresented: $showSetup) {
+                SetupGuide(setup: setup, monitor: monitor, bridgeReady: bridgeReady)
+              }
+          }
+          if monitor.chromeDisconnected {
+            Text("网站保护已暂停，Chrome 暂时受限。可临时放行 Chrome 后检查扩展。")
+          }
+        } footer: {
+          Text("每个 Chrome 配置文件需单独启用扩展。要保护无痕窗口，请在扩展详情中开启无痕访问。")
+            .accessibilityIdentifier("chromeCoverage")
+        }
+        Section {
           Picker("临时放行时长", selection: $duration) {
             ForEach(Self.presets, id: \.self) { Text("\($0) 分钟").tag($0) }
             Text("自定义").tag(0)
@@ -91,34 +106,10 @@ struct ScheduleSettings: View {
           }
           if let message = login.errorMessage { Text(message).foregroundStyle(.red) }
         }
-        Section("Chrome 扩展") {
-          if let setup {
-            Button("安装与修复 Chrome 扩展…") { showSetup = true }
-              .accessibilityIdentifier("chromeSetup")
-              .sheet(isPresented: $showSetup) { SetupGuide(setup: setup, monitor: monitor) }
-          }
-          Text(bridgeReady ? "本机通信已就绪" : "本机通信不可用，请检查是否重复启动。")
-            .accessibilityIdentifier("chromeConnection")
-          if let allowed = monitor.chromeIncognitoAllowed {
-            Text(allowed ? "最近同步的配置已授权无痕窗口。" : "最近同步的配置未授权无痕窗口。")
-          } else if bridgeReady {
-            Text("尚未同步或连接已中断，请确认扩展已启用。")
-          }
-          Text("每个 Chrome 配置文件都需单独安装并启用扩展。如需保护无痕窗口，在扩展详情中开启「在无痕模式下启用」。")
-            .foregroundStyle(.secondary).accessibilityIdentifier("chromeCoverage")
-          if monitor.chromeDisconnected {
-            Text("扩展未同步。可临时放行 Chrome，打开 chrome://extensions，启用或重新加载 Ytiv。检查本机宿主注册路径，连接恢复后自动解除此限制。")
-          }
-          if let lastHandshake {
-            LabeledContent(
-              "最近一次握手", value: lastHandshake.formatted(date: .abbreviated, time: .standard))
-          }
-        }
         DisclosureGroup("单个日历只读检查") { CalendarCheck() }
       }.formStyle(.grouped)
     }
     .frame(width: 520, height: 590)
-    .onReceive(HandshakeServer.handshakeUpdates.receive(on: RunLoop.main)) { lastHandshake = $0 }
     .onAppear { monitor.synchronizeCalendarAccess() }
     .onChange(of: enabled) {
       requestFailed = false

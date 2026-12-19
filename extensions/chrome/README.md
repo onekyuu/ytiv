@@ -1,6 +1,6 @@
 # Chrome 扩展
 
-Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受影响页面中的草稿。建议先用[临时 Chrome 配置](../../README.md#使用独立-chrome-配置验证连接)验证。
+Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受影响页面中的草稿。建议先用[临时 Chrome 配置](../../docs/macos-development.md#使用独立-chrome-配置验证连接)验证。
 
 ## Windows 与 Mac
 
@@ -14,7 +14,7 @@ Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受�
 4. 「未连接」表示本次启动尚未收到有效同步。「已断开」表示曾收到同步，随后连续超过 10 秒没有更新。打开 Chrome，在扩展管理页确认 Ytiv 已启用。覆盖升级后按提示重新加载扩展。若文件缺失，重启或点「修复连接」。若同名注册或扩展文件已被其他程序修改，Ytiv 会保留原内容，请先确认来源再备份处理。
 5. 在 Chrome 各配置移除扩展，然后在 Ytiv 选择「移除集成」。应用保留专注模式及停用记录，重新打开不会自动安装，可随时手动恢复。
 
-开发版仍可按[临时配置说明](../../README.md#使用独立-chrome-配置验证连接)使用脚本注册。早期版本若已手动注册，先在仓库根目录用 `node extensions/chrome/scripts/host.js remove "$host"` 移除原注册，`host` 须指向当时注册的绝对路径。此脚本不会移除新版应用管理的注册。
+开发版仍可按[临时配置说明](../../docs/macos-development.md#使用独立-chrome-配置验证连接)使用脚本注册。早期版本若已手动注册，先在仓库根目录用 `node extensions/chrome/scripts/host.js remove "$host"` 移除原注册，`host` 须指向当时注册的绝对路径。此脚本不会移除新版应用管理的注册。
 
 ## 数据与权限
 
@@ -41,12 +41,12 @@ Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受�
 在此目录执行 `npm ci`、`npm test`。Windows 使用 `npm.cmd`。下列浏览器联调脚本使用 Mac 的目录注册方式，不可直接用作 Windows 宿主验收。Windows 请使用一次性账号和独立浏览器配置，核对没有同名注册再启用，完成后仅移除本次创建的文件与注册。浏览器测试使用 Playwright Core 和 Chrome for Testing，可通过 `CHROME_FOR_TESTING` 指定本机可执行文件，或用 `npx playwright-core install chromium` 准备匹配版本。网站内容由测试本地提供。
 
 - `npm run test:browser` 默认使用独立浏览器配置和 Mac 测试宿主。按 [Windows 联合回放](../../docs/windows-development.md#7-联合回放)设置 `YTIV_TEST_PORT=1`，可在临时扩展副本用合成端口覆盖导航、多窗口视频、手动返回、放行、重连与离线到期。此模式不验证原生宿主注册。
-- `YTIV_TEST_CALENDAR=test npm run test:calendar` 使用[两段日程联合回放](../../README.md#两段日程联合回放)检查专注、休息和结束时的菜单栏、前台窗口及标签页。
+- `YTIV_TEST_CALENDAR=test npm run test:calendar` 使用[两段日程联合回放](../../docs/macos-development.md#两段日程联合回放)检查专注、休息和结束时的菜单栏、前台窗口及标签页。
 - `npm run test:connection` 保持 Mac 设置窗口打开，验证真实扩展连接、最后同步时间和关闭浏览器后的超时提示。
 - `npm run test:mac` 通过 Xcode 窗口测试启动模拟日程，使用真实宿主从网页申请放行并连续按住 31 秒。保持桌面解锁，运行期间请勿操作测试窗口。
 - `npm run test:exit` 需要先构建 Debug 客户端和宿主。仅停止临时启动的客户端，等待模拟日程的 3 分钟期限，验证手动返回。
 
-- `npm run test:distribution` 从[本地生成的 DMG](../../README.md#生成分享包)检查安装、覆盖更新和真实浏览器连接。
+- `npm run test:distribution` 从[本地生成的 DMG](../../docs/macos-development.md#构建与验证-dmg)检查安装、覆盖更新和真实浏览器连接。
 
 除测试宿主的独立浏览器测试外，请先退出其他 Ytiv 实例，并逐条运行，避免争用本机端口。
 

@@ -110,7 +110,7 @@
 
 - `xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv -destination "platform=macOS,arch=arm64" -derivedDataPath apps/macos/build test` 通过 23 项，显式启用的真机日历测试默认跳过 1 项。
 - 同一命令改用 `-scheme YtivUI` 通过 4 项。`xcrun swift test --package-path packages/FocusCore` 通过 24 项，`npm --prefix extensions/chrome test` 通过 5 项。
-- 待手动复验：真实测试日历端到端匹配和改期、整机睡眠、系统撤权与恢复、注销后登录自启。操作步骤见[项目说明](../../../README.md#可选的系统验收)。
+- 待手动复验：真实测试日历端到端匹配和改期、整机睡眠、系统撤权与恢复、注销后登录自启。操作步骤见[macOS 开发说明](../../../docs/macos-development.md#可选的系统验收)。
 
 ## 5. 单目标放行与提前结束
 

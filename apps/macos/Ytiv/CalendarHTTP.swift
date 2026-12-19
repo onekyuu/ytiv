@@ -1,6 +1,12 @@
 import Foundation
 
-final class CalendarHTTP {
+protocol CalendarTransport: Sendable {
+  func send(_ request: URLRequest, to endpoint: CalendarHTTP.Endpoint) async throws -> (
+    Data, HTTPURLResponse
+  )
+}
+
+final class CalendarHTTP: CalendarTransport {
   enum Endpoint: String {
     case google = "www.googleapis.com"
     case outlook = "graph.microsoft.com"

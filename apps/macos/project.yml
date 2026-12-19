@@ -44,7 +44,13 @@ targets:
   YtivTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [YtivTests]
+    sources:
+      - YtivTests
+      - path: ../../fixtures/calendars
+        type: folder
+        buildPhase: resources
+      - path: ../../fixtures/chrome-protocol.json
+        buildPhase: resources
     dependencies:
       - target: Ytiv
       - target: YtivHost

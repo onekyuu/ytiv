@@ -78,10 +78,8 @@ final class CloudCalendarTests: XCTestCase {
   }
 
   func testOfflineFixtures() throws {
-    let folder = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("fixtures/calendars")
+    let folder = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "calendars", withExtension: nil))
     func fixture(_ name: String) throws -> [String: Any] {
       let data = try Data(contentsOf: folder.appendingPathComponent(name + ".json"))
       return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])

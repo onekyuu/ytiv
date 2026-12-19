@@ -70,6 +70,7 @@ final class FocusMonitor {
   private static let rescanInterval: TimeInterval = 5 * 60
   private static let retryInterval: TimeInterval = 30
   private(set) var access: CalendarAccess
+  var usesEventKit: () -> Bool = { true }
   private let authorization: () -> CalendarAccess
   private let requestAccess: () async throws -> Bool
   private let profiles: () -> [FocusProfile]
@@ -198,7 +199,11 @@ final class FocusMonitor {
         NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
       )
       .receive(on: RunLoop.main)
-      .sink { [weak self] _ in self?.requestRefresh() }.store(in: &subscriptions)
+      .sink { [weak self] notification in
+        guard let self else { return }
+        if notification.name == .EKEventStoreChanged && !self.usesEventKit() { return }
+        self.requestRefresh()
+      }.store(in: &subscriptions)
     Timer.publish(every: 1, on: .main, in: .common).autoconnect()
       .sink { [weak self] _ in self?.tick() }.store(in: &subscriptions)
     await refresh()
@@ -229,6 +234,17 @@ final class FocusMonitor {
     } else {
       pending?.cancel()
     }
+  }
+
+  func sourceChanged() {
+    pending?.cancel()
+    schedule = FocusSchedule()
+    skipped.removeAll()
+    overlappingEvents.removeAll()
+    current = nil
+    remaining = 0
+    readFailed = false
+    synchronizeCalendarAccess()
   }
 
   func requestRefresh() {

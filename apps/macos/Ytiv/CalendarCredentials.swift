@@ -1,7 +1,11 @@
 import Foundation
 
-enum CalendarCredentialError: Error, Equatable {
+enum CalendarCredentialError: LocalizedError, Equatable {
   case reconnectRequired, superseded
+
+  var errorDescription: String? {
+    self == .reconnectRequired ? "日历授权失效，请重新连接。" : "日历连接已变更。"
+  }
 }
 
 actor CalendarCredentials {

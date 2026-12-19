@@ -18,7 +18,7 @@
 
 ## 云端日历开发配置
 
-第二阶段第 1、2 组提供来源配置、凭据、授权会话和 HTTP 基础。Google、Outlook 的请求拼装、换码接口、日历读取及选择界面由后续任务接入。目前实际调度仍使用 Apple 日历。默认测试使用[合成数据](../../fixtures/calendars/)，无需安装日历客户端或准备个人账号。
+在「设置与连接 → 选择日历来源」中选择 Apple、Google Calendar、Outlook 或 Notion。Google 和 Outlook 需要构建时提供对应的桌面客户端 ID。Notion 使用个人配置的内部连接。默认测试使用[合成数据](../../fixtures/calendars/)，无需安装日历客户端或准备个人账号。
 
 - **Google**　在 Google Cloud 测试项目启用 Calendar API，设置 OAuth 同意屏幕。外部应用处于测试状态时将专用测试账号加入测试用户。按[桌面应用授权文档](https://developers.google.com/identity/protocols/oauth2/native-app)创建「桌面应用」客户端。回调为 `http://127.0.0.1:<临时端口>/`。仅请求 `https://www.googleapis.com/auth/calendar.calendarlist.readonly` 和 `https://www.googleapis.com/auth/calendar.events.readonly`，用于选择日历及读取标题和备注。
 - **Microsoft**　在 Microsoft Entra 的应用注册中选择需要测试的个人及组织账号类型。按[桌面公共客户端说明](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-configuration)在「移动和桌面应用程序」平台注册 `http://localhost`，系统浏览器运行时使用临时端口。为专用测试用户配置委托权限 `Calendars.Read` 和 `offline_access`。基础读取权限不含正文，组织策略可能要求管理员同意。不要设置应用级日历权限。
@@ -34,5 +34,19 @@ xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv -configuration Debug 
 ```
 
 构建后用 `plutil -extract YtivGoogleClientID raw apps/macos/build/Build/Products/Debug/Ytiv.app/Contents/Info.plist` 核对 Google ID，换用 `YtivMicrosoftClientID` 核对 Microsoft ID。普通配置 `calendar-source.json` 保存联动开关、当前来源及各连接的资源选择。令牌仅写入系统钥匙串。切换保留已有授权，主动断开仅移除指定连接。自动化测试使用独立随机服务名和合成令牌，回调测试只访问本机临时端口。
+
+## 选择和验证云端日历
+
+1. 在「设置与连接 → 选择日历来源」中选择平台。新连接完成授权后勾选要读取的日历，点「确认使用」。切换保留当前自动专注开关，首次使用需要手动开启。切换前取消不会替换正在使用的来源。
+2. 在模式编辑器按日历名或标题、备注中的完整标签匹配。若多个日历重名，连接时可按 ID 区分，模式名称仍匹配该账号中所有同名的已选日历。先在网页端创建带测试标签的短时日程，检查 Ytiv 当前状态与预计结束时间。
+3. 每次只使用一个来源。切回时选「使用已保存的选择」，有效凭据可复用，失效时重新授权。主动「断开连接」仅清除该来源在本机的凭据及选择。要在服务端撤权，请按以下说明操作。
+
+| 服务 | 连接和选择 | 撤权与限制 |
+| --- | --- | --- |
+| Google Calendar | 点「在浏览器中授权 Google Calendar」，使用有日历内容读取权的账号登录。勾选目标日历，包括有自定义显示名的日历 | 在 [Google 账号的第三方连接](https://myaccount.google.com/connections) 中移除授权。只提供忙闲信息的日历不支持标签匹配 |
+| Outlook | 用个人或工作、学校账号在浏览器完成登录，选择默认或其他日历。正文用于匹配备注标签 | 在 Microsoft 账号的应用权限或组织的「我的应用」管理授权。若租户拒绝同意，请联系组织管理员，切勿改申请日历写权限 |
+| Notion | 在 [Notion 开发者门户](https://app.notion.com/profile/integrations) 创建仅能读取内容的内部连接，在数据库的连接菜单共享给它。输入令牌和数据库 ID，点「读取数据源」，选择一个数据源、日期列和可选富文本备注列 | 在数据库中移除共享或撤销内部连接。只读取有明确起止时间的页面，跳过纯日期和单时刻提醒。查询达到平台上限且标记不完整时请改用较小的专用数据源 |
+
+Notion 查询使用 [数据源接口](https://developers.notion.com/reference/query-a-data-source)，每个查询最多分页至 10,000 条。它不枚举 Notion Calendar 聚合视图，不应用其视图筛选。Google 或 Apple 的原生日程请直接选择对应来源。未安装任一第三方客户端也能使用。
 
 [返回仓库首页](../../README.md)

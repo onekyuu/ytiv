@@ -13,6 +13,7 @@ struct YtivApp: App {
         bridgeReady: runtime.server != nil, loadCalendarNames: runtime.loadCalendarNames
       )
       .environment(runtime.calendarSources)
+      .environment(runtime.calendarInput)
       .onAppear { runtime.openMain = { openWindow(id: "main") } }
     }
     .defaultSize(width: 840, height: 570)

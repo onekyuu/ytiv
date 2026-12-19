@@ -47,6 +47,7 @@ final class CalendarSources {
     }
   }
 
+  @ObservationIgnored var selectionChanged: (() -> Void)?
   private var staging: UUID?
   private let credentials: CalendarCredentials
   private let file: URL
@@ -92,6 +93,20 @@ final class CalendarSources {
 
   func connection(for source: CalendarSource) -> CalendarConnection? {
     configuration.connections[source.rawValue]
+  }
+
+  func accessToken(for source: CalendarSource, refresh: @escaping CalendarCredentials.Refresh)
+    async throws -> String
+  {
+    guard let connection = connection(for: source) else {
+      throw CalendarCredentialError.reconnectRequired
+    }
+    let value = try await credentials.accessToken(for: connection.id, refresh: refresh)
+    try Task.checkCancellation()
+    guard self.connection(for: source) == connection else {
+      throw CalendarCredentialError.superseded
+    }
+    return value
   }
 
   func select(_ source: CalendarSource) throws {
@@ -173,7 +188,12 @@ final class CalendarSources {
     try FileManager.default.createDirectory(
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try JSONEncoder().encode(next).write(to: file, options: .atomic)
+    let changed =
+      next.selectedSource != selectedSource
+      || next.selectedSource.flatMap { next.connections[$0.rawValue] }
+        != selectedSource.flatMap { connection(for: $0) }
     configuration = next
     errorMessage = nil
+    if changed { selectionChanged?() }
   }
 }

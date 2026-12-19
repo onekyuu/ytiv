@@ -9,7 +9,9 @@ struct ScheduleSettings: View {
   let setup: ChromeSetup?
   @State private var showSetup = false
   @Environment(CalendarSources.self) private var sources
-  private var enabled: Bool { sources.appleEnabled }
+  @Environment(CalendarInput.self) private var input
+  @State private var showSources = false
+  private var enabled: Bool { sources.enabled }
   @State private var login = LoginItem()
   @State private var cleanupFailed = false
   @State private var requestFailed = false
@@ -48,9 +50,16 @@ struct ScheduleSettings: View {
       Divider()
       Form {
         Section {
-          Toggle("按 Apple 日历自动专注", isOn: Binding(get: { enabled }, set: sources.setEnabled))
-            .accessibilityIdentifier("calendarScheduling")
-            .disabled(sources.loadFailed)
+          Button("选择日历来源…") { showSources = true }
+            .accessibilityIdentifier("chooseCalendarSource")
+            .disabled(sources.loadFailed || requesting)
+            .sheet(isPresented: $showSources) { CalendarSourceSetup(input: input) }
+          Toggle(
+            "按 \(sources.selectedSource?.name ?? "日历") 自动专注",
+            isOn: Binding(get: { enabled }, set: sources.setEnabled)
+          )
+          .accessibilityIdentifier("calendarScheduling")
+          .disabled(sources.loadFailed || sources.selectedSource == nil)
           if let error = sources.errorMessage { Text(error).foregroundStyle(.red) }
           if !sources.pendingCleanup.isEmpty {
             Button("重试清理已断开的日历凭据") {
@@ -74,7 +83,7 @@ struct ScheduleSettings: View {
             }
           }
         } footer: {
-          Text("启用后只读查询所有已授权日历中的日程，在本机匹配日历名和标签。关闭后停止自动专注。")
+          Text("只读取当前来源的日程，在本机匹配日历名和标签。切换来源会保留原授权。")
         }
         Section {
           ChromeConnectionStatus(monitor: monitor, bridgeReady: bridgeReady)
@@ -118,7 +127,7 @@ struct ScheduleSettings: View {
           }
           if let message = login.errorMessage { Text(message).foregroundStyle(.red) }
         }
-        DisclosureGroup("单个日历只读检查") { CalendarCheck() }
+        if sources.selectedSource == .apple { DisclosureGroup("单个日历只读检查") { CalendarCheck() } }
       }.formStyle(.grouped)
     }
     .frame(width: 520, height: 590)
@@ -146,6 +155,10 @@ struct ScheduleSettings: View {
   }
 
   private var permissionMessage: String {
+    if sources.selectedSource == nil { return "请选择日历来源。" }
+    if sources.selectedSource != .apple {
+      return enabled ? (input.issue ?? "已选择云端日历，按所选日历自动专注。") : "日历联动已关闭。"
+    }
     if requestFailed && monitor.access == .needsAuthorization { return "日历授权请求失败，请重试。" }
     switch monitor.access {
     case .granted: return "日历权限已授予"

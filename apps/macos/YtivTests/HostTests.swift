@@ -116,10 +116,8 @@ final class HostTests: XCTestCase {
 
   @MainActor
   func testSharedProtocolReplacesRulesAndClearsAtEnd() async throws {
-    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-      .deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
-        "fixtures/chrome-protocol.json")
+    let file = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "chrome-protocol", withExtension: "json"))
     let samples = try XCTUnwrap(
       try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
     let sync = try JSONSerialization.data(withJSONObject: XCTUnwrap(samples["sync"]))

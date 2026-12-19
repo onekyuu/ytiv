@@ -2,6 +2,23 @@ import XCTest
 
 @MainActor
 final class ProfileWindowTests: XCTestCase {
+  func testCloudSetupDoesNotChangeSourceOnCancel() throws {
+    let app = try launchIsolatedApp()
+    app.buttons["scheduleSettings"].click()
+    let choose = app.buttons["chooseCalendarSource"]
+    XCTAssertTrue(choose.waitForExistence(timeout: 3))
+    choose.click()
+    let notion = app.buttons["source-notion"]
+    XCTAssertTrue(notion.waitForExistence(timeout: 3))
+    XCTAssertTrue(app.buttons["source-google"].exists)
+    XCTAssertTrue(app.buttons["source-outlook"].exists)
+    notion.click()
+    XCTAssertTrue(app.secureTextFields["notionToken"].waitForExistence(timeout: 2))
+    XCTAssertFalse(app.buttons["loadNotion"].isEnabled)
+    app.buttons["cancelCalendarSetup"].click()
+    XCTAssertTrue(choose.waitForExistence(timeout: 3))
+    XCTAssertTrue(app.switches["calendarScheduling"].exists)
+  }
   private func launchIsolatedApp(
     withSchedule: Bool = false, blockSite: Bool = false,
     calendars: [String]? = nil

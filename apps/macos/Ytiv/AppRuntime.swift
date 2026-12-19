@@ -7,7 +7,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
   let calendarSources: CalendarSources
   let library: ProfileLibrary
   let monitor: FocusMonitor
-  private let feed = CalendarFeed()
+  let calendarInput: CalendarInput
   let applicationGuard: ApplicationGuard
   let setup: ChromeSetup?
   let server: HandshakeServer?
@@ -27,6 +27,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
       }
     #endif
     calendarSources = CalendarSources(directory: directory)
+    calendarInput = CalendarInput(
+      sources: calendarSources, cloud: CloudCalendarFeed(sources: calendarSources))
     let library = ProfileLibrary(url: directory.appendingPathComponent("settings.json"))
     self.library = library
     #if DEBUG
@@ -45,7 +47,12 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
       setup = ChromeSetup(app: app, support: .applicationSupportDirectory, canInstall: installed)
     #endif
     monitor = Self.makeMonitor(
-      library: library, environment: environment, feed: feed, sources: calendarSources)
+      library: library, environment: environment, input: calendarInput)
+    monitor.usesEventKit = { [calendarSources] in calendarSources.appleEnabled }
+    calendarSources.selectionChanged = { [weak monitor, weak calendarInput] in
+      calendarInput?.reset()
+      monitor?.sourceChanged()
+    }
     server = HandshakeServer(monitor: monitor)
     applicationGuard = ApplicationGuard(monitor: monitor, frontmost: ForegroundApp.current)
     super.init()
@@ -62,12 +69,11 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
         return try JSONDecoder().decode([String].self, from: Data(names.utf8))
       }
     #endif
-    return try await feed.calendarNames()
+    return try await calendarInput.names()
   }
 
   private static func makeMonitor(
-    library: ProfileLibrary, environment: [String: String], feed: CalendarFeed,
-    sources: CalendarSources
+    library: ProfileLibrary, environment: [String: String], input: CalendarInput
   )
     -> FocusMonitor
   {
@@ -115,13 +121,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     #endif
     return FocusMonitor(
       profiles: profiles, now: Date.init,
-      access: {
-        guard sources.appleEnabled else {
-          return .disabled
-        }
-        return .system
-      }, requestAccess: { try await feed.requestFullAccess() },
-      accessMinutes: accessMinutes, read: { try await feed.events(at: $0) })
+      access: { input.access }, requestAccess: { try await input.apple.requestFullAccess() },
+      accessMinutes: accessMinutes, read: input.events)
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {

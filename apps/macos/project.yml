@@ -1,0 +1,47 @@
+name: Ytiv
+options:
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_IDENTITY: "-"
+packages:
+  FocusCore:
+    path: ../../packages/FocusCore
+targets:
+  Ytiv:
+    type: application
+    platform: macOS
+    sources: [Ytiv, Shared]
+    dependencies:
+      - package: FocusCore
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.mac
+      INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Ytiv 需要日历读取权限，以检查你指定的测试日历中的定时日程。不会修改日历。"
+      MARKETING_VERSION: "0.1.0"
+      CURRENT_PROJECT_VERSION: 1
+  YtivHost:
+    type: tool
+    platform: macOS
+    sources: [NativeMessagingHost, Shared]
+  YtivTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [YtivTests]
+    dependencies:
+      - target: Ytiv
+      - target: YtivHost
+        link: false
+        embed: false
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.tests
+schemes:
+  Ytiv:
+    build:
+      targets:
+        Ytiv: all
+        YtivHost: all
+    test:
+      targets: [YtivTests]

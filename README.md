@@ -1,8 +1,10 @@
 # Ytiv
 
+Ytiv 取自 **Your Time Is Valuable** 的首字母，意为「你的时间很宝贵」。
+
 Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历中安排时间，在 Ytiv 中配置专注模式。比如给一段日程加上 `#jp` 标签，到点后只允许使用 Obsidian、mpz、mpv 和 Chrome 中的 ChatGPT，日程结束后解除限制。
 
-**当前进度为 Phase 0，仓库初始化。** 仓库已建立模块目录和职责说明。尚无可运行的应用、Swift 包或浏览器扩展，也没有构建和测试命令。工程搭建属于 Phase 1。
+**当前进度为 Phase 1，平台接入验证。** 现在可以启动 Mac 客户端、检查指定日历的读取权限，并从 Chrome 扩展发起本机握手。下列第一版功能仍在规划中，当前版本不会自动专注、隐藏应用或限制网站。
 
 ## 第一版范围
 
@@ -23,6 +25,8 @@ Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历�
 
 ## 开发环境检查
 
+客户端目标为 macOS 14 及以上。本机验证环境为 Xcode 26.2、Swift 6.2.3、Node.js 24 和 npm 11。仓库包含 Xcode 工程和共享方案，可直接构建。调整目标或源文件列表时，修改 `apps/macos/project.yml`，在该目录运行 `xcodegen generate` 并核对工程差异（本机使用 XcodeGen 2.44.1）。
+
 在 macOS 的仓库根目录运行以下命令。Xcode 提供 Swift 工具链，Node.js 和 npm 用于扩展开发。最后一条命令假定 Chrome 安装在系统的「应用程序」目录。
 
 ```sh
@@ -34,6 +38,71 @@ node --version
 npm --version
 plutil -extract CFBundleShortVersionString raw "/Applications/Google Chrome.app/Contents/Info.plist"
 ```
+
+## 构建与测试
+
+以下命令均从仓库根目录执行。先退出其他 Ytiv 实例，避免占用本机通信端口。常规测试不会请求真实日历权限。
+
+```sh
+xcrun swift test --package-path packages/FocusCore
+npm --prefix extensions/chrome ci
+npm --prefix extensions/chrome test
+xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv \
+  -destination "platform=macOS,arch=$(uname -m)" \
+  -derivedDataPath apps/macos/build build test
+```
+
+扩展测试会编译 TypeScript 并将可加载的扩展输出到 `extensions/chrome/dist/`。只重新构建扩展可运行 `npm --prefix extensions/chrome run build`。Xcode 生成的客户端和宿主分别是 `apps/macos/build/Build/Products/Debug/Ytiv.app` 和同目录的 `YtivHost`。
+
+### 可选的真机日历检查
+
+准备一个名称唯一、未来 7 天内至少有一条非全天日程的测试日历。运行以下命令时将 `test` 替换为该日历名称。系统提示时需允许日历完全访问。应用仅查询指定日历的事件，不修改日历，不记录事件内容。该测试比对读取前后的事件标识、开始时间和修改时间。常规测试中此项默认跳过。
+
+```sh
+TEST_RUNNER_YTIV_TEST_CALENDAR=test xcodebuild \
+  -project apps/macos/Ytiv.xcodeproj -scheme Ytiv \
+  -destination "platform=macOS,arch=$(uname -m)" \
+  -derivedDataPath apps/macos/build test -only-testing:YtivTests/LiveCalendarTests
+```
+
+也可在下方启动客户端后输入测试日历名称，点击「授权并检查」。拒绝后可在「系统设置 → 隐私与安全性 → 日历」中更改授权。
+
+### 使用独立 Chrome 配置验证连接
+
+在同一个终端中依次执行以下步骤。宿主注册文件只写入新建的临时浏览器数据目录。Chrome 会按需启动宿主，宿主将握手请求转发给运行中的 Mac 客户端。扩展仅申请 `nativeMessaging` 权限。
+
+```sh
+profile="$(mktemp -d)" &&
+host="$PWD/apps/macos/build/Build/Products/Debug/YtivHost" &&
+node extensions/chrome/scripts/host.js install "$host" "$profile" &&
+open apps/macos/build/Build/Products/Debug/Ytiv.app
+open -na "Google Chrome" --args --user-data-dir="$profile" --no-first-run
+```
+
+1. 在新窗口访问 `chrome://extensions`，开启开发者模式，选择「加载已解压的扩展程序」，选中仓库下的 `extensions/chrome/dist/`。
+2. 确认扩展 ID 是 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。从工具栏打开 Ytiv 扩展，成功时显示「已连接到 Ytiv」。
+3. 退出 Ytiv 后点击「重新检查」，确认提示启动客户端。重新打开应用后再试。若仍失败，检查当前浏览器的数据目录以及注册时的宿主路径是否与构建产物一致。
+
+使用 Chrome for Testing 时，也可将上面的 Chrome 启动命令替换为下列命令。先把 `CHROME_FOR_TESTING` 设为浏览器可执行文件的绝对路径。
+
+```sh
+"$CHROME_FOR_TESTING" --user-data-dir="$profile" --no-first-run \
+  --load-extension="$PWD/extensions/chrome/dist" \
+  chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/popup.html
+```
+
+### 清理
+
+在临时配置的扩展管理页移除 Ytiv，退出该测试浏览器实例和 Ytiv。回到原终端移除本次注册。脚本拒绝覆盖已有文件，也拒绝删除与本次安装内容不同的文件。
+
+```sh
+node extensions/chrome/scripts/host.js remove "${host:?}" "${profile:?}"
+test ! -e "$profile/NativeMessagingHosts/local.ytiv.mac.json"
+printf '本次临时配置目录 %s\n' "$profile"
+git status --short
+```
+
+核对路径后可在 Finder 删除本次临时配置目录。如需撤销日历访问，请使用系统设置。构建产物和依赖缓存均由 Git 忽略。
 
 ## 开发流程
 

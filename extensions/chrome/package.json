@@ -1,0 +1,13 @@
+{
+  "name": "ytiv-chrome",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && cp manifest.json popup.html dist/",
+    "test": "npm run build && node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "typescript": "5.9.3"
+  }
+}

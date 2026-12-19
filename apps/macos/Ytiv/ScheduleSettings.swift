@@ -70,10 +70,17 @@ struct ScheduleSettings: View {
             if cleanupFailed { Text("凭据清理失败，请检查钥匙串后重试。").foregroundStyle(.red) }
           }
           Text(permissionMessage).accessibilityIdentifier("calendarPermission")
-          if enabled && monitor.access == .needsAuthorization {
+          if let notice = sources.renameNotice {
+            Text(notice).foregroundStyle(.orange).accessibilityIdentifier("calendarRename")
+            Button("知道了") { sources.dismissRenameNotice() }
+          }
+          if enabled && sources.selectedSource != .apple {
+            cloudStatus
+          }
+          if enabled && sources.selectedSource == .apple && monitor.access == .needsAuthorization {
             Button("请求日历权限") { requesting = true }.disabled(requesting)
           }
-          if monitor.access == .denied {
+          if sources.selectedSource == .apple && monitor.access == .denied {
             Button("打开日历隐私设置") {
               if let url = URL(
                 string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
@@ -154,10 +161,40 @@ struct ScheduleSettings: View {
     }
   }
 
+  @ViewBuilder
+  private var cloudStatus: some View {
+    if let last = monitor.lastSuccess {
+      LabeledContent("最近成功刷新") {
+        Text(last, format: .dateTime.month().day().hour().minute().second())
+      }
+      .accessibilityIdentifier("calendarLastSuccess")
+    }
+    if let deadline = monitor.temporaryEnd {
+      LabeledContent("离线限制最迟解除") { Text(deadline, style: .time) }
+    }
+    if let issue = input.issue, !monitor.needsReconnect {
+      Text(issue).foregroundStyle(.orange)
+    }
+    if let retry = monitor.retryAt {
+      LabeledContent("下次重试") { Text(retry, format: .dateTime.hour().minute().second()) }
+    }
+    HStack {
+      if !monitor.needsReconnect {
+        Button("立即刷新") { monitor.requestRefresh() }
+          .disabled(monitor.isRefreshing || monitor.retryAt != nil)
+          .accessibilityIdentifier("refreshCalendar")
+      }
+      if monitor.readFailed {
+        Button(monitor.needsReconnect ? "重新连接…" : "检查日历设置…") { showSources = true }
+          .accessibilityIdentifier("repairCalendar")
+      }
+    }
+  }
+
   private var permissionMessage: String {
     if sources.selectedSource == nil { return "请选择日历来源。" }
     if sources.selectedSource != .apple {
-      return enabled ? (input.issue ?? "已选择云端日历，按所选日历自动专注。") : "日历联动已关闭。"
+      return enabled ? monitor.refreshSummary : "日历联动已关闭。"
     }
     if requestFailed && monitor.access == .needsAuthorization { return "日历授权请求失败，请重试。" }
     switch monitor.access {

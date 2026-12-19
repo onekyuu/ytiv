@@ -98,6 +98,12 @@ struct NotionCalendar {
   }
 
   func events(connection: CalendarConnection, window: CalendarWindow) async throws -> [FocusEvent] {
+    try await snapshot(connection: connection, window: window).events
+  }
+
+  func snapshot(connection: CalendarConnection, window: CalendarWindow) async throws -> (
+    resource: CalendarResource, events: [FocusEvent]
+  ) {
     guard let id = connection.resourceIDs.first, let dateID = connection.datePropertyID else {
       throw CalendarAPIError.missingResource
     }
@@ -145,6 +151,9 @@ struct NotionCalendar {
       }
       body["start_cursor"] = cursor
     }
-    return window.events(events, connectionID: connection.id, resourceID: id)
+    return (
+      CalendarResource(id: id, name: schema.name),
+      window.events(events, connectionID: connection.id, resourceID: id)
+    )
   }
 }

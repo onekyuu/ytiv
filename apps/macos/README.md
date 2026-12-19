@@ -2,7 +2,7 @@
 
 这里包含 Ytiv 的 Xcode 工程、SwiftUI 界面、Native Messaging 宿主和 Mac 端测试。
 
-应用级的 `AppRuntime` 持有模式库、调度器和菜单栏入口，窗口关闭不会停止调度。启用日历联动后，`CalendarFeed` 在独立 actor 中读取未来七天内及当前仍在进行的事件，转换为 [FocusCore](../../packages/FocusCore/README.md) 的输入。重复日程用条目标识和原定发生时间区分实例。
+应用级的 `AppRuntime` 持有模式库、调度器和菜单栏入口，窗口关闭不会停止调度。启用日历联动后，`CalendarInput` 只向当前选定的 `CalendarFeed` 或 `CloudCalendarFeed` 请求未来七天内及当前仍在进行的事件，转换为 [FocusCore](../../packages/FocusCore/README.md) 的输入。重复日程用条目标识和原定发生时间区分实例。
 
 `FocusMonitor` 以实际时间计算剩余秒数，按下一次状态变化、日历通知和唤醒事件重算，并定期刷新查询窗口。权限丢失时清空当前会话和规则快照，旧请求的结果不会覆盖新状态。日历只读检查与自动联动分开控制。
 
@@ -48,5 +48,11 @@ xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv -configuration Debug 
 | Notion | 在 [Notion 开发者门户](https://app.notion.com/profile/integrations) 创建仅能读取内容的内部连接，在数据库的连接菜单共享给它。输入令牌和数据库 ID，点「读取数据源」，选择一个数据源、日期列和可选富文本备注列 | 在数据库中移除共享或撤销内部连接。只读取有明确起止时间的页面，跳过纯日期和单时刻提醒。查询达到平台上限且标记不完整时请改用较小的专用数据源 |
 
 Notion 查询使用 [数据源接口](https://developers.notion.com/reference/query-a-data-source)，每个查询最多分页至 10,000 条。它不枚举 Notion Calendar 聚合视图，不应用其视图筛选。Google 或 Apple 的原生日程请直接选择对应来源。未安装任一第三方客户端也能使用。
+
+## 运行时刷新和隐私
+
+按[切换与恢复说明](../../README.md#切换来源和恢复连接)验证。云端正常五分钟轮询，单次请求超时 15 秒，每个资源的完整分页共享 120 秒预算。服务拒绝访问令牌时可静默续期并重试一次。遇限流优先遵守 `Retry-After`，否则从 30 秒开始指数退避，最多五分钟。离线有效期包含睡眠，应用和 Chrome 采用相同的安全截止，日程原结束时间仍保留给提早结束判断。
+
+日历配置按连接保存资源 ID、字段和所选日历最近的名称，用于提示改名。调用失败只显示错误类别和状态码。标题、正文、解锁理由和授权令牌不进入普通配置或 Chrome 同步报文。单独断开未使用的来源不影响当前专注。
 
 [返回仓库首页](../../README.md)

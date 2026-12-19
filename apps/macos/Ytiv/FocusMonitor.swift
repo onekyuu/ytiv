@@ -67,8 +67,6 @@ final class FocusMonitor {
     chromeDisconnected = time - max(lastChromeSync ?? start, start) > Self.connectionGrace
   }
 
-  private static let rescanInterval: TimeInterval = 5 * 60
-  private static let retryInterval: TimeInterval = 30
   private(set) var access: CalendarAccess
   var usesEventKit: () -> Bool = { true }
   private let authorization: () -> CalendarAccess
@@ -83,8 +81,41 @@ final class FocusMonitor {
   private var skipped: [String: Date] = [:]
   private let read: (Date) async throws -> [FocusEvent]
   private var schedule = FocusSchedule()
-  private var overlappingEvents: [FocusEvent] = []
+  private var knownEvents: [FocusEvent] = []
+  private var nextBoundary = Date.distantFuture
+  private var evaluatedAt = Date.distantPast
+  private(set) var isRefreshing = false
+  private var cloudPolicy = CloudRefreshPolicy()
+  var retryAt: Date? { cloudPolicy.retryAt }
+  var needsReconnect: Bool { cloudPolicy.needsReconnect }
+  private(set) var lastSuccess: Date?
+  private(set) var eventCount = 0
   private var nextRefresh = Date.distantPast
+
+  func restrictionEnd(_ event: FocusEvent) -> Date {
+    min(event.end, cloudPolicy.validUntil ?? event.end)
+  }
+
+  var refreshSummary: String {
+    if access == .disabled { return "日历联动已关闭。" }
+    if needsReconnect { return "日历授权已失效，请重新连接。" }
+    if isRefreshing { return "正在刷新日程…" }
+    if readFailed { return "日历刷新失败。" }
+    if lastSuccess == nil { return "等待首次读取。" }
+    return eventCount == 0 ? "未来七天没有定时日程。" : "已读取 \(eventCount) 条定时日程。"
+  }
+
+  var temporaryEnd: Date? {
+    guard readFailed, let current else { return nil }
+    return restrictionEnd(current.event)
+  }
+
+  private func expireCloud(at time: Date) {
+    guard cloudPolicy.expireIfNeeded(at: time, tick: uptime()) else { return }
+    knownEvents.removeAll()
+    evaluateKnown(at: time)
+  }
+
   private var subscriptions = Set<AnyCancellable>()
   private var pending: Task<Void, Never>?
   private var revision = 0
@@ -134,16 +165,52 @@ final class FocusMonitor {
     self.read = read
   }
 
+  private func cloudFailure(_ error: Error) {
+    readFailed = true
+    let time = now()
+    expireCloud(at: time)
+    cloudPolicy.failed(error, at: time, tick: uptime())
+    nextRefresh =
+      needsReconnect || retryAt != nil
+      ? .distantFuture : time.addingTimeInterval(CloudRefreshPolicy.pollInterval)
+    // Only the occurrence that was actually active may survive a failed read.
+    if retryAt != nil, let current, cloudPolicy.validUntil != nil, current.event.start <= time,
+      current.event.end > time
+    {
+      knownEvents = [current.event]
+    } else {
+      knownEvents.removeAll()
+    }
+    evaluateKnown(at: time)
+  }
+
+  private func evaluateKnown(at time: Date) {
+    skipped = skipped.filter { $0.value > time }
+    let eligible = knownEvents.filter { skipped[$0.id] == nil }
+    let decision = schedule.evaluate(events: eligible, profiles: profiles(), at: time)
+    current = decision.current
+    if readFailed, !usesEventKit(), current == nil { knownEvents.removeAll() }
+    nextBoundary = decision.nextChange ?? .distantFuture
+    evaluatedAt = time
+    updateCountdown(at: time)
+  }
+
   func refresh() async {
-    guard !Task.isCancelled else { return }
+    guard !Task.isCancelled, checkAccess() else { return }
+    let requestedAt = now()
+    let cloud = !usesEventKit()
+    if cloud {
+      expireCloud(at: requestedAt)
+      evaluateKnown(at: requestedAt)
+      guard !isRefreshing, cloudPolicy.begin(at: uptime()) else { return }
+    } else if let current, requestedAt >= current.event.end {
+      evaluateKnown(at: requestedAt)
+    }
     revision += 1
     let request = revision
     nextRefresh = .distantFuture
-    guard checkAccess() else { return }
-    let requestedAt = now()
-    if let current, requestedAt >= current.event.end {
-      selectKnownSuccessor(at: requestedAt)
-    }
+    isRefreshing = true
+    defer { if request == revision { isRefreshing = false } }
     do {
       let events = try await read(requestedAt)
       let time = now()
@@ -151,29 +218,23 @@ final class FocusMonitor {
       for event in events where skipped[event.id] != nil {
         skipped[event.id] = event.end
       }
-      skipped = skipped.filter { $0.value > time }
-      let eligible = events.filter { skipped[$0.id] == nil }
-      let decision = schedule.evaluate(events: eligible, profiles: profiles(), at: time)
-      current = decision.current
-      // A lower-priority event can start without scheduling a calendar refresh.
-      if let winner = decision.current?.event {
-        overlappingEvents = eligible.filter {
-          $0.id != winner.id && !$0.isAllDay && !$0.isCancelled
-            && $0.start <= winner.end && time < $0.end
-        }
-      } else {
-        overlappingEvents = []
-      }
-      nextRefresh = min(
-        decision.nextChange ?? .distantFuture, time.addingTimeInterval(Self.rescanInterval))
-      updateCountdown(at: time)
+      lastSuccess = time
+      eventCount = events.count
+      if cloud { cloudPolicy.succeeded(at: time, tick: uptime()) }
+      knownEvents = events
       readFailed = false
+      evaluateKnown(at: time)
+      nextRefresh = time.addingTimeInterval(CloudRefreshPolicy.pollInterval)
+      if !cloud { nextRefresh = min(nextBoundary, nextRefresh) }
     } catch {
       guard !Task.isCancelled, request == revision, checkAccess() else { return }
-      nextRefresh = now().addingTimeInterval(Self.retryInterval)
-      overlappingEvents = []
-      current = nil
-      remaining = 0
+      if cloud {
+        cloudFailure(error)
+        return
+      }
+      nextRefresh = now().addingTimeInterval(CloudRefreshPolicy.firstRetry)
+      knownEvents = []
+      evaluateKnown(at: now())
       readFailed = true
     }
   }
@@ -182,7 +243,9 @@ final class FocusMonitor {
     access = authorization()
     guard access != .granted else { return true }
     schedule = FocusSchedule()
-    overlappingEvents = []
+    isRefreshing = false
+    knownEvents = []
+    nextBoundary = .distantFuture
     current = nil
     remaining = 0
     readFailed = false
@@ -206,12 +269,14 @@ final class FocusMonitor {
       }.store(in: &subscriptions)
     Timer.publish(every: 1, on: .main, in: .common).autoconnect()
       .sink { [weak self] _ in self?.tick() }.store(in: &subscriptions)
-    await refresh()
+    requestRefresh()
+    await pending?.value
   }
 
   func stop() {
     exceptions = FocusExceptions()
     revision += 1
+    isRefreshing = false
     subscriptions.removeAll()
     pending?.cancel()
     pending = nil
@@ -228,6 +293,7 @@ final class FocusMonitor {
 
   // Publish permission changes before dismissing settings, without waiting for calendar I/O.
   func synchronizeCalendarAccess() {
+    if !usesEventKit(), authorization() == access, access == .granted { return }
     revision += 1
     if checkAccess() {
       requestRefresh()
@@ -240,21 +306,34 @@ final class FocusMonitor {
     pending?.cancel()
     schedule = FocusSchedule()
     skipped.removeAll()
-    overlappingEvents.removeAll()
+    cloudPolicy = CloudRefreshPolicy()
+    lastSuccess = nil
+    eventCount = 0
+    isRefreshing = false
+    knownEvents.removeAll()
+    nextBoundary = .distantFuture
     current = nil
     remaining = 0
     readFailed = false
+    access = .disabled
     synchronizeCalendarAccess()
   }
 
   func requestRefresh() {
+    if !usesEventKit(), isRefreshing {
+      expireCloud(at: now())
+      evaluateKnown(at: now())
+      return
+    }
     pending?.cancel()
     pending = Task { [weak self] in await self?.refresh() }
   }
 
-  private func tick() {
+  func tick() {
     let time = now()
-    if authorization() != access || time >= nextRefresh {
+    expireCloud(at: time)
+    if !usesEventKit(), time >= nextBoundary || time < evaluatedAt { evaluateKnown(at: time) }
+    if authorization() != access || time >= nextRefresh || cloudPolicy.retryDue(at: uptime()) {
       nextRefresh = .distantFuture
       requestRefresh()
     }
@@ -264,7 +343,8 @@ final class FocusMonitor {
   private func updateCountdown(at time: Date) {
     checkChromeConnection()
     if !exceptions.grants.isEmpty { exceptions.expire(at: uptime()) }
-    let seconds = current.map { max(0, Int(ceil($0.event.end.timeIntervalSince(time)))) } ?? 0
+    let seconds =
+      current.map { max(0, Int(ceil((temporaryEnd ?? $0.event.end).timeIntervalSince(time)))) } ?? 0
     if remaining != seconds { remaining = seconds }
   }
 
@@ -289,10 +369,10 @@ final class FocusMonitor {
     let tick = uptime()
     let origin = now().addingTimeInterval(-tick)
     if let previous = wallOrigin, abs(origin.timeIntervalSince(previous)) < 0.1 {
-      return deadlines(at: tick, origin: previous, end: session.event.end)
+      return deadlines(at: tick, origin: previous, end: restrictionEnd(session.event))
     }
     wallOrigin = origin
-    return deadlines(at: tick, origin: origin, end: session.event.end)
+    return deadlines(at: tick, origin: origin, end: restrictionEnd(session.event))
   }
 
   private func deadlines(at tick: TimeInterval, origin: Date, end: Date) -> [String: Int64] {
@@ -318,7 +398,8 @@ final class FocusMonitor {
 
   private var active: FocusSession? {
     let time = now()
-    guard let current, current.event.start <= time, time < current.event.end,
+    guard let current, current.event.start <= time, time < restrictionEnd(current.event),
+      !cloudPolicy.isExpired(at: time, tick: uptime()),
       authorization() == .granted
     else { return nil }
     return current
@@ -355,15 +436,8 @@ final class FocusMonitor {
   func confirmEnd() async {
     guard let active, exceptions.confirmEnd(at: uptime()) else { return }
     skipped[active.event.id] = active.event.end
-    selectKnownSuccessor(at: now())
+    evaluateKnown(at: now())
     await refresh()
   }
 
-  // Keep the menu, app guard and Chrome on the same rules during EventKit I/O.
-  // The fresh read still reconciles edits, cancellations and new arrivals.
-  private func selectKnownSuccessor(at time: Date) {
-    current = schedule.evaluate(events: overlappingEvents, profiles: profiles(), at: time).current
-    overlappingEvents.removeAll { $0.id == current?.event.id }
-    updateCountdown(at: time)
-  }
 }

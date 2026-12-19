@@ -29,13 +29,17 @@ actor CalendarCredentials {
     try store.delete(id)
   }
 
-  func accessToken(for id: UUID, refresh: @escaping Refresh) async throws -> String {
+  func accessToken(for id: UUID, rejecting rejected: String? = nil, refresh: @escaping Refresh)
+    async throws -> String
+  {
     try Task.checkCancellation()
     if let task = refreshing[id] { return try await task.value }
     guard let token = try store.read(id), !token.requiresAuthorization else {
       throw CalendarCredentialError.reconnectRequired
     }
-    guard let expiry = token.expiresAt, expiry <= Date() else { return token.accessToken }
+    if token.accessToken != rejected, token.expiresAt.map({ $0 > Date() }) ?? true {
+      return token.accessToken
+    }
     guard let secret = token.refreshToken, !secret.isEmpty else {
       throw CalendarCredentialError.reconnectRequired
     }

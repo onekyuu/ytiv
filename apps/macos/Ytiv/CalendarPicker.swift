@@ -31,7 +31,7 @@ struct CalendarPicker: View {
       case .failed:
         Text("无法读取日历列表，请稍后重试或手动填写名称。")
       case .calendars(let names) where names.isEmpty:
-        Text("没有可选择的日历。可以先在 Apple 日历中新建，或手动填写名称。")
+        Text("当前来源没有可选择的日历。请检查来源设置或手动填写名称。")
           .accessibilityIdentifier("calendarListEmpty")
       case .calendars(let names):
         ScrollView {

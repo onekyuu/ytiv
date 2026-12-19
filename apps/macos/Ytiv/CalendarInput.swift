@@ -24,11 +24,13 @@ import Observation
   func names() async throws -> [String] {
     guard let source = sources.selectedSource else { return [] }
     if source == .apple { return try await apple.calendarNames() }
-    return try await cloud.resourceNames(for: source)
+    let names = try await cloud.resourceNames(for: source)
+    return Set(names).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
   }
 
   func events(at now: Date) async throws -> [FocusEvent] {
     guard sources.enabled, let source = sources.selectedSource else { return [] }
+    let revision = sources.revision
     do {
       let result: [FocusEvent]
       if source == .apple {
@@ -37,10 +39,11 @@ import Observation
         result = try await cloud.events(at: now)
       }
       try Task.checkCancellation()
-      issue = nil
+      guard revision == sources.revision else { throw CalendarCredentialError.superseded }
+      issue = source == .apple ? nil : cloud.resourceWarning
       return result
     } catch {
-      if !Task.isCancelled && sources.selectedSource == source {
+      if !Task.isCancelled && revision == sources.revision && sources.selectedSource == source {
         issue =
           (error as? CalendarAPIError)?.errorDescription
           ?? (error as? CalendarCredentialError)?.errorDescription

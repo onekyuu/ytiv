@@ -23,6 +23,38 @@ private final class RedirectProtocol: URLProtocol {
 }
 
 final class CalendarHTTPTests: XCTestCase {
+  func testEveryReadOnlyProviderRouteIsAllowed() throws {
+    for (endpoint, path, method) in [
+      (CalendarHTTP.Endpoint.google, "/calendar/v3/users/me/calendarList", "GET"),
+      (.google, "/calendar/v3/calendars/a%2Fb%40example.com/events", "GET"),
+      (.googleToken, "/token", "POST"),
+      (.outlook, "/v1.0/me/calendars", "GET"),
+      (.outlook, "/v1.0/me/calendars/a%3D/calendarView", "GET"),
+      (.microsoftToken, "/common/oauth2/v2.0/token", "POST"),
+      (.notion, "/v1/databases/db", "GET"),
+      (.notion, "/v1/data_sources/tasks", "GET"),
+      (.notion, "/v1/data_sources/tasks/query", "POST"),
+    ] {
+      XCTAssertTrue(
+        endpoint.allows(method: method, url: try CalendarAPI.url(endpoint, path: path)), path)
+    }
+  }
+  func testCalendarWritesAreRejectedBeforeTransport() async throws {
+    let http = CalendarHTTP(protocolClass: RedirectProtocol.self)
+    for (endpoint, path, method) in [
+      (CalendarHTTP.Endpoint.google, "/calendar/v3/calendars/id/events", "POST"),
+      (.outlook, "/v1.0/me/calendars/a", "DELETE"), (.notion, "/v1/pages", "POST"),
+      (.notion, "/v1/data_sources/tasks/query", "PATCH"), (.googleToken, "/not-a-token", "POST"),
+    ] {
+      let url = try CalendarAPI.url(endpoint, path: path)
+      var request = URLRequest(url: url)
+      request.httpMethod = method
+      do {
+        _ = try await http.send(request, to: endpoint)
+        XCTFail("Unexpected network access")
+      } catch { XCTAssertEqual((error as? URLError)?.code, .unsupportedURL) }
+    }
+  }
   func testDefaultTransportIsOfflineInUnitTests() async throws {
     let url = try XCTUnwrap(URL(string: "https://graph.microsoft.com/v1.0/me/calendars"))
     do {

@@ -20,6 +20,7 @@ final class CalendarSources {
     var enabled = false
     var pendingDeletion: Set<UUID> = []
     var connections: [String: CalendarConnection] = [:]
+    var resourceNames: [String: [String: String]]?
 
     func validate() throws {
       guard version == 1, !enabled || selectedSource != nil,
@@ -47,6 +48,7 @@ final class CalendarSources {
     }
   }
 
+  private(set) var revision = 0
   @ObservationIgnored var selectionChanged: (() -> Void)?
   private var staging: UUID?
   private let credentials: CalendarCredentials
@@ -54,6 +56,7 @@ final class CalendarSources {
   private var configuration = Configuration()
   private(set) var errorMessage: String?
   private(set) var loadFailed = false
+  private(set) var renameNotice: String?
 
   var selectedSource: CalendarSource? { configuration.selectedSource }
   var enabled: Bool { configuration.enabled }
@@ -95,18 +98,57 @@ final class CalendarSources {
     configuration.connections[source.rawValue]
   }
 
-  func accessToken(for source: CalendarSource, refresh: @escaping CalendarCredentials.Refresh)
+  func accessToken(
+    for source: CalendarSource, rejecting rejected: String? = nil,
+    refresh: @escaping CalendarCredentials.Refresh
+  )
     async throws -> String
   {
     guard let connection = connection(for: source) else {
       throw CalendarCredentialError.reconnectRequired
     }
-    let value = try await credentials.accessToken(for: connection.id, refresh: refresh)
+    let originalRevision = revision
+    let value = try await credentials.accessToken(
+      for: connection.id, rejecting: rejected, refresh: refresh)
     try Task.checkCancellation()
-    guard self.connection(for: source) == connection else {
+    guard revision == originalRevision, self.connection(for: source) == connection else {
       throw CalendarCredentialError.superseded
     }
     return value
+  }
+
+  func remember(
+    _ resources: [CalendarResource], for source: CalendarSource, connection: CalendarConnection
+  ) {
+    guard selectedSource == source, self.connection(for: source) == connection else { return }
+    let old = configuration.resourceNames?[source.rawValue] ?? [:]
+    var names = old
+    for resource in resources where connection.resourceIDs.contains(resource.id) {
+      if let previous = old[resource.id], previous != resource.name {
+        renameNotice = "日历「" + previous + "」已改名为「" + resource.name + "」，请检查模式中的日历名称。"
+      }
+      names[resource.id] = resource.name
+    }
+    names = names.filter { connection.resourceIDs.contains($0.key) }
+    guard names != old else { return }
+    var next = configuration
+    if next.resourceNames == nil { next.resourceNames = [:] }
+    next.resourceNames?[source.rawValue] = names
+    do { try save(next) } catch { errorMessage = "无法更新日历名称记录。" }
+  }
+
+  func dismissRenameNotice() { renameNotice = nil }
+
+  func update(
+    _ source: CalendarSource, existing: CalendarConnection, resourceIDs: [String], dateID: String?,
+    notesID: String?
+  ) throws {
+    guard connection(for: source) == existing else { throw CalendarCredentialError.superseded }
+    var next = configuration
+    next.connections[source.rawValue] = CalendarConnection(
+      id: existing.id, resourceIDs: resourceIDs, datePropertyID: dateID, notesPropertyID: notesID)
+    next.selectedSource = source
+    try save(next)
   }
 
   func select(_ source: CalendarSource) throws {
@@ -124,6 +166,7 @@ final class CalendarSources {
     else {
       throw CalendarCredentialError.reconnectRequired
     }
+    let originalRevision = revision
     let previous = connection(for: source)
     let candidate = CalendarConnection(
       id: UUID(), resourceIDs: resourceIDs, datePropertyID: datePropertyID,
@@ -137,9 +180,12 @@ final class CalendarSources {
     do {
       try await credentials.save(token, for: candidate.id)
       try Task.checkCancellation()
-      guard previous == connection(for: source) else { throw CalendarCredentialError.superseded }
+      guard originalRevision == revision, previous == connection(for: source) else {
+        throw CalendarCredentialError.superseded
+      }
       var next = configuration
       next.pendingDeletion.remove(candidate.id)
+      next.resourceNames?[source.rawValue] = nil
       next.connections[source.rawValue] = candidate
       next.selectedSource = source
       if let previous { next.pendingDeletion.insert(previous.id) }
@@ -162,6 +208,7 @@ final class CalendarSources {
   func disconnect(_ source: CalendarSource) async throws {
     var next = configuration
     guard let connection = next.connections.removeValue(forKey: source.rawValue) else { return }
+    next.resourceNames?[source.rawValue] = nil
     if next.selectedSource == source {
       next.selectedSource = nil
       next.enabled = false
@@ -189,11 +236,15 @@ final class CalendarSources {
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try JSONEncoder().encode(next).write(to: file, options: .atomic)
     let changed =
-      next.selectedSource != selectedSource
+      next.enabled != enabled || next.selectedSource != selectedSource
       || next.selectedSource.flatMap { next.connections[$0.rawValue] }
         != selectedSource.flatMap { connection(for: $0) }
     configuration = next
     errorMessage = nil
-    if changed { selectionChanged?() }
+    if changed {
+      renameNotice = nil
+      revision += 1
+      selectionChanged?()
+    }
   }
 }

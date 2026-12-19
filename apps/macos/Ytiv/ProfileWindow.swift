@@ -91,6 +91,10 @@ struct ProfileWindow: View {
             Text(monitor.countdown).font(.system(size: 42, weight: .medium, design: .rounded))
               .monospacedDigit()
             LabeledContent("结束时间") { Text(session.event.end, style: .time) }
+            if let deadline = monitor.temporaryEnd {
+              LabeledContent("离线限制最迟解除") { Text(deadline, style: .time) }
+              Button("检查日历连接") { showConnection = true }
+            }
           }
           Section {
             HStack {
@@ -194,7 +198,9 @@ struct ProfileWindow: View {
   }
 
   private var idleMessage: String {
-    if monitor.readFailed { return "日历读取失败，稍后将自动重试。" }
+    if monitor.readFailed {
+      return monitor.needsReconnect ? monitor.refreshSummary : "日历读取失败，稍后将自动重试。"
+    }
     switch monitor.access {
     case .disabled: return "开启日历联动，让日程自动切换专注模式。"
     case .denied, .needsAuthorization: return "日历访问不可用，请重新授权。自动专注已暂停。"

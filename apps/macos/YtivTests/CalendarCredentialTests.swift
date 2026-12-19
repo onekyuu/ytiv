@@ -3,6 +3,44 @@ import XCTest
 @testable import Ytiv
 
 final class CalendarCredentialTests: XCTestCase {
+  @MainActor
+  func testLateRefreshCanRotateOnlyTheStillSavedCredential() async throws {
+    for disconnect in [false, true] {
+      let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: dir) }
+      let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+      let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+      try await sources.connect(
+        .google, token: .init(accessToken: "expired", refreshToken: "old", expiresAt: .distantPast),
+        resourceIDs: ["work"])
+      let id = try XCTUnwrap(sources.connection(for: .google)?.id)
+      defer { try? store.delete(id) }
+      let started = expectation(description: "token requested")
+      let (responses, sink) = AsyncStream<CalendarToken>.makeStream()
+      let request = Task {
+        try await sources.accessToken(for: .google) { _ in
+          started.fulfill()
+          var iterator = responses.makeAsyncIterator()
+          guard let value = await iterator.next() else { throw CancellationError() }
+          return value
+        }
+      }
+      await fulfillment(of: [started], timeout: 2)
+      try sources.select(.apple)
+      if disconnect { try await sources.disconnect(.google) } else { try sources.select(.google) }
+      sink.yield(
+        CalendarToken(accessToken: "renewed", refreshToken: "new", expiresAt: .distantFuture))
+      sink.finish()
+      do {
+        _ = try await request.value
+        XCTFail("Stale requester got a token")
+      } catch {
+        XCTAssertTrue(
+          error is CancellationError || error as? CalendarCredentialError == .superseded)
+      }
+      XCTAssertEqual(try store.read(id)?.refreshToken, disconnect ? nil : "new")
+    }
+  }
   func testInvalidRefreshCannotOverwriteStoredCredential() async throws {
     let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
     let id = UUID()

@@ -26,6 +26,15 @@ struct CalendarSourceSetup: View {
   @State private var work: Task<Void, Never>?
   @State private var disconnecting = false
 
+  private func available(_ choice: CalendarSource) -> Bool {
+    if input.sources.connection(for: choice) != nil { return true }
+    switch choice {
+    case .google: return DesktopCalendarClient.google.clientID != nil
+    case .outlook: return DesktopCalendarClient.microsoft.clientID != nil
+    case .apple, .notion: return true
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("日历来源").font(.title2.bold())
@@ -43,11 +52,17 @@ struct CalendarSourceSetup: View {
             database = ""
             errorMessage = nil
           } label: {
-            Text(choice.name).foregroundStyle(choice == source ? Color.accentColor : .primary)
+            Label(choice.name, systemImage: choice == source ? "largecircle.fill.circle" : "circle")
+              .foregroundStyle(choice == source ? Color.accentColor : .primary)
           }
+          .disabled(!available(choice))
+          .accessibilityAddTraits(choice == source ? .isSelected : [])
           .accessibilityIdentifier("source-" + choice.rawValue)
         }
       }.disabled(work != nil)
+      if !available(.google) || !available(.outlook) {
+        Text("灰色选项尚未配置客户端 ID。其他来源可正常使用。").font(.caption).foregroundStyle(.secondary)
+      }
       Divider()
       ScrollView {
         VStack(alignment: .leading, spacing: 12) {
@@ -88,7 +103,8 @@ struct CalendarSourceSetup: View {
         }
       }
     }
-    .padding(20).frame(width: 530, height: 425)
+    .padding(20).frame(width: 600, height: 455)
+    .onAppear { source = input.sources.selectedSource }
     .onDisappear { work?.cancel() }
     .confirmationDialog("断开此来源将删除本机保存的授权和选择。", isPresented: $disconnecting) {
       Button("断开连接", role: .destructive) {
@@ -123,18 +139,34 @@ struct CalendarSourceSetup: View {
         HStack {
           Button("使用已保存的选择") {
             run {
-              _ = try await input.cloud.resourceNames(for: source)
-              try Task.checkCancellation()
-              try input.sources.select(source)
+              try await input.cloud.activate(source)
               dismiss()
             }
           }
+          Button(source == .notion ? "修改日期和备注列…" : "修改日历选择…") {
+            run {
+              let editing = try await input.cloud.edit(source)
+              let validIDs = Set(editing.resources.map(\.id))
+              selected = Set(saved.resourceIDs).intersection(validIDs)
+              if source == .notion, let id = selected.first {
+                let fields = try await input.cloud.properties(for: id, in: editing)
+                schema = fields
+                dateID =
+                  fields.dates.contains { $0.id == saved.datePropertyID }
+                  ? saved.datePropertyID : nil
+                notesID =
+                  fields.notes.contains { $0.id == saved.notesPropertyID }
+                  ? saved.notesPropertyID : nil
+              }
+              candidate = editing
+            }
+          }.accessibilityIdentifier("manageCalendarResources")
           Button("断开连接…", role: .destructive) { disconnecting = true }
         }
         Divider()
       }
       if source == .notion {
-        Text("将数据库共享给只读内部连接。只读取有起止时间的页面，不包含 Notion Calendar 聚合的外部日历。")
+        Text("将数据库共享给只读内部连接。只读取有起止时间的页面，不包含 Notion Calendar 聚合的外部日历。更换数据库时请重新输入令牌和数据库 ID。")
         SecureField("内部连接令牌", text: $token).accessibilityIdentifier("notionToken")
         TextField("数据库 ID", text: $database)
         Button("读取数据源") {
@@ -213,7 +245,9 @@ struct CalendarSourceSetup: View {
       } catch is CancellationError {
         errorMessage = "已取消授权。"
       } catch {
-        errorMessage = (error as? LocalizedError)?.errorDescription ?? "无法连接日历，请检查授权和网络后重试。"
+        errorMessage =
+          (error as? CalendarAPIError)?.errorDescription ?? (error as? CalendarCredentialError)?
+          .errorDescription ?? "无法连接日历，请检查授权和网络后重试。"
       }
     }
   }

@@ -5,11 +5,22 @@ import XCTest
 @testable import Ytiv
 
 private actor CalendarScript: CalendarTransport {
+  private let headers: [String: String]
   private var replies: [(Int, String)]
   private(set) var requests: [URLRequest] = []
 
-  init(_ replies: String...) { self.replies = replies.map { (200, $0) } }
-  init(status: Int, body: String = "{}") { replies = [(status, body)] }
+  init(sequence: [(Int, String)]) {
+    headers = [:]
+    replies = sequence
+  }
+  init(_ replies: String...) {
+    headers = [:]
+    self.replies = replies.map { (200, $0) }
+  }
+  init(status: Int, body: String = "{}", headers: [String: String] = [:]) {
+    self.headers = headers
+    replies = [(status, body)]
+  }
 
   func send(_ request: URLRequest, to endpoint: CalendarHTTP.Endpoint) throws -> (
     Data, HTTPURLResponse
@@ -23,7 +34,7 @@ private actor CalendarScript: CalendarTransport {
     return (
       Data(json.utf8),
       try XCTUnwrap(
-        HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
+        HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers))
     )
   }
 }
@@ -63,6 +74,281 @@ private final class ConsentBrowser: AuthorizationBrowser {
 }
 
 final class ProviderTests: XCTestCase {
+  @MainActor
+  func testRestartAndSwitchBackRefreshesOnlySelectedAccount() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    try await sources.connect(
+      .google, token: .init(accessToken: "expired", refreshToken: "R", expiresAt: .distantPast),
+      resourceIDs: ["g"])
+    let google = try XCTUnwrap(sources.connection(for: .google))
+    defer { try? store.delete(google.id) }
+    try await sources.connect(
+      .outlook, token: .init(accessToken: "out", refreshToken: "S", expiresAt: .distantFuture),
+      resourceIDs: ["o"])
+    let outlook = try XCTUnwrap(sources.connection(for: .outlook))
+    defer { try? store.delete(outlook.id) }
+    sources.setEnabled(true)
+    let restarted = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    let directory = #"{"items":[{"id":"g","summary":"学习"}]}"#
+    let http = CalendarScript(
+      #"{"value":[{"id":"o","name":"工作"}]}"#, try sample("outlook"),
+      #"{"access_token":"renewed","expires_in":3600}"#, directory, directory, try sample("google"))
+    let cloud = CloudCalendarFeed(sources: restarted, http: http, clientID: { _ in "client" })
+    let initial = try await cloud.events(at: window.start)
+    XCTAssertEqual(initial.first?.calendarName, "工作")
+    XCTAssertEqual(try store.read(google.id)?.accessToken, "expired")
+    try await cloud.activate(.google)
+    let result = try await cloud.events(at: window.start)
+    XCTAssertEqual(result.first?.calendarName, "学习")
+    XCTAssertEqual(restarted.connection(for: .google), google)
+    XCTAssertEqual(try store.read(outlook.id)?.accessToken, "out")
+    let calls = await http.requests
+    XCTAssertEqual(
+      calls.compactMap { $0.url?.host },
+      [
+        "graph.microsoft.com", "graph.microsoft.com", "oauth2.googleapis.com", "www.googleapis.com",
+        "www.googleapis.com", "www.googleapis.com",
+      ])
+  }
+  @MainActor
+  func testCatalogAndSwitchBackRespectConnectionRateLimit() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    try await sources.connect(
+      .google, token: .init(accessToken: "a", refreshToken: "b", expiresAt: .distantFuture),
+      resourceIDs: ["id"])
+    let saved = try XCTUnwrap(sources.connection(for: .google))
+    defer { try? store.delete(saved.id) }
+    let http = CalendarScript(status: 429, headers: ["Retry-After": "180"])
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    sources.setEnabled(true)
+    do {
+      _ = try await cloud.events(at: window.start)
+      XCTFail()
+    } catch { XCTAssertEqual(error as? CalendarAPIError, .limited(180)) }
+    try sources.select(.apple)
+    do {
+      try await cloud.activate(.google)
+      XCTFail()
+    } catch {
+      guard case CalendarAPIError.limited = error else { return XCTFail("Unexpected retry") }
+    }
+    XCTAssertEqual(sources.selectedSource, .apple)
+    let calls = await http.requests
+    XCTAssertEqual(calls.count, 1)
+  }
+  func testExpiredPageBudgetCannotSendAnotherPage() async throws {
+    let http = CalendarScript(#"{"items":[]}"#)
+    let api = CalendarAPI(
+      http: http, token: "T", deadline: ContinuousClock.now.advanced(by: .seconds(-1)))
+    do {
+      _ = try await GoogleCalendar(api: api).calendars()
+      XCTFail()
+    } catch { XCTAssertEqual((error as? URLError)?.code, .timedOut) }
+    let requests = await http.requests
+    XCTAssertTrue(requests.isEmpty)
+  }
+  @MainActor
+  func testMissingCalendarDoesNotDiscardAnotherSelectedCalendar() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    try await sources.connect(
+      .google, token: .init(accessToken: "T", refreshToken: "R", expiresAt: .distantFuture),
+      resourceIDs: ["removed", "existing"])
+    let id = try XCTUnwrap(sources.connection(for: .google)?.id)
+    defer { try? store.delete(id) }
+    sources.setEnabled(true)
+    let http = CalendarScript(
+      #"{"items":[{"id":"existing","summary":"学习"}]}"#, try sample("google"))
+    let feed = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "client" })
+    let events = try await feed.events(at: window.start)
+    XCTAssertEqual(events.map(\.title), ["口语"])
+    let calls = await http.requests
+    XCTAssertEqual(calls.count, 2)
+    XCTAssertFalse(calls.contains { $0.url?.path.contains("removed") == true })
+  }
+  @MainActor
+  func testManageSavedCalendarsWithoutReauthorization() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    let token = CalendarToken(accessToken: "out", refreshToken: "R", expiresAt: .distantFuture)
+    try await sources.connect(.outlook, token: token, resourceIDs: ["a"])
+    let saved = try XCTUnwrap(sources.connection(for: .outlook))
+    defer { try? store.delete(saved.id) }
+    sources.setEnabled(false)
+    try sources.select(.apple)
+    let http = CalendarScript(#"{"value":[{"id":"a","name":"个人"},{"id":"b","name":"工作"}]}"#)
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    let existing = try await cloud.edit(.outlook)
+    XCTAssertEqual(sources.selectedSource, .apple)
+    try await cloud.confirm(existing, resourceIDs: ["b"])
+    XCTAssertFalse(sources.enabled)
+    let restored = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    XCTAssertEqual(restored.selectedSource, .outlook)
+    XCTAssertEqual(restored.connection(for: .outlook)?.resourceIDs, ["b"])
+    XCTAssertEqual(restored.connection(for: .outlook)?.id, saved.id)
+    XCTAssertEqual(try store.read(saved.id), token)
+  }
+  @MainActor
+  func testDirectoryRenameUpdatesCandidatesWithoutChangingRules() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    try await sources.connect(
+      .google, token: .init(accessToken: "T", refreshToken: "R", expiresAt: .distantFuture),
+      resourceIDs: ["a", "b"])
+    let saved = try XCTUnwrap(sources.connection(for: .google))
+    defer { try? store.delete(saved.id) }
+    let original =
+      #"{"items":[{"id":"a","summary":"学习"},{"id":"b","summary":"学习"},{"id":"hidden","summary":"隐藏"}]}"#
+    let changed = original.replacingOccurrences(of: "学习", with: "课程")
+    let http = CalendarScript(original, changed)
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    let input = CalendarInput(sources: sources, cloud: cloud)
+    let profileFile = dir.appendingPathComponent("settings.json")
+    let settings = Data("unchanged".utf8)
+    try settings.write(to: profileFile)
+    let before = try await input.names()
+    XCTAssertEqual(before, ["学习"])
+    let after = try await input.names()
+    XCTAssertEqual(after, ["课程"])
+    XCTAssertNotNil(sources.renameNotice)
+    XCTAssertEqual(try Data(contentsOf: profileFile), settings)
+  }
+  @MainActor
+  func testSensitiveValuesNeverReachConfigurationDiagnosticsOrChrome() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    let secret = "private-marker"
+    try await sources.connect(
+      .google, token: .init(accessToken: secret, refreshToken: "r", expiresAt: .distantFuture),
+      resourceIDs: ["work"])
+    let saved = try XCTUnwrap(sources.connection(for: .google))
+    defer { try? store.delete(saved.id) }
+    sources.setEnabled(true)
+    let event = try sample("google").replacingOccurrences(of: "口语", with: secret)
+      .replacingOccurrences(of: "#jp", with: "#jp " + secret)
+    let http = CalendarScript(sequence: [
+      (200, #"{"items":[{"id":"work","summary":"学习"}]}"#), (200, event), (503, secret),
+    ])
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    let input = CalendarInput(sources: sources, cloud: cloud)
+    var profile = FocusProfile(name: "面试")
+    profile.tags = ["#jp"]
+    profile.websiteMode = .block
+    profile.domains = ["video.test"]
+    let monitor = FocusMonitor(
+      profiles: { [profile] }, now: { self.window.start }, read: input.events)
+    monitor.usesEventKit = { false }
+    await monitor.refresh()
+    XCTAssertEqual(monitor.current?.event.title, secret)
+    let sync = Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8)
+    let chrome = ChromeSession(monitor: monitor)
+    for _ in 0..<2 {
+      let message = try XCTUnwrap(chrome.reply(to: sync))
+      XCTAssertFalse(String(decoding: message, as: UTF8.self).contains(secret))
+      await monitor.refresh()
+    }
+    XCTAssertFalse(try XCTUnwrap(input.issue).contains(secret))
+    for file in try FileManager.default.contentsOfDirectory(
+      at: dir, includingPropertiesForKeys: nil)
+    {
+      XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains(secret))
+    }
+    let requests = await http.requests
+    XCTAssertTrue(requests.allSatisfy { $0.httpMethod == "GET" })
+  }
+  @MainActor
+  func testSavedConnectionRevalidatesOnceAfter401WithoutReplacingOriginalOnFailure() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    try await sources.connect(
+      .google, token: .init(accessToken: "old", refreshToken: "refresh", expiresAt: .distantFuture),
+      resourceIDs: ["one"])
+    let saved = try XCTUnwrap(sources.connection(for: .google))
+    defer { try? store.delete(saved.id) }
+    try sources.select(.apple)
+    let grant = #"{"access_token":"new","expires_in":3600}"#
+    let http = CalendarScript(sequence: [
+      (401, "{}"), (200, grant), (200, #"{"items":[{"id":"one","summary":"学习"}]}"#), (401, "{}"),
+      (200, grant), (401, "{}"),
+    ])
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "client" })
+    let names = try await cloud.resourceNames(for: .google)
+    XCTAssertEqual(names, ["学习"])
+    XCTAssertEqual(try store.read(saved.id)?.refreshToken, "refresh")
+    do {
+      _ = try await cloud.resourceNames(for: .google)
+      XCTFail()
+    } catch { XCTAssertEqual(error as? CalendarCredentialError, .reconnectRequired) }
+    XCTAssertEqual(sources.selectedSource, .apple)
+    let requests = await http.requests
+    XCTAssertEqual(requests.count, 6)
+  }
+  func testGoogleRateLimitDiffersFromRevokedPermission() async throws {
+    let json = #"{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}"#
+    for (status, body, expected) in [
+      (403, json, CalendarAPIError.limited(90)), (429, "{}", .limited(90)), (403, "{}", .http(403)),
+    ] {
+      let service = CalendarScript(status: status, body: body, headers: ["Retry-After": "90"])
+      let google = GoogleCalendar(api: .init(http: service, token: "T"))
+      do {
+        _ = try await google.calendars()
+        XCTFail()
+      } catch { XCTAssertEqual(error as? CalendarAPIError, expected) }
+    }
+  }
+  @MainActor
+  func testCancelledOrInvalidSelectionKeepsActiveChoiceAndCredentials() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+    let token = CalendarToken(accessToken: "original", refreshToken: "r", expiresAt: .distantFuture)
+    try await sources.connect(.google, token: token, resourceIDs: ["work"])
+    let saved = try XCTUnwrap(sources.connection(for: .google))
+    defer { try? store.delete(saved.id) }
+    sources.setEnabled(true)
+    let http = CalendarScript(#"{"data_sources":[{"id":"table","name":"作业"}]}"#)
+    let cloud = CloudCalendarFeed(sources: sources, http: http)
+    let pending = try await cloud.discoverNotion(token: "candidate", databaseID: "db")
+    do {
+      try await cloud.confirm(pending, resourceIDs: ["other"], dateID: "when")
+      XCTFail()
+    } catch { XCTAssertEqual(error as? CalendarAPIError, .missingResource) }
+    let work = Task { try await cloud.confirm(pending, resourceIDs: ["table"], dateID: "when") }
+    work.cancel()
+    do {
+      try await work.value
+      XCTFail()
+    } catch { XCTAssertTrue(error is CancellationError) }
+    let requests = await http.requests
+    XCTAssertEqual(requests.count, 1)
+    XCTAssertEqual(sources.selectedSource, .google)
+    XCTAssertTrue(sources.enabled)
+    XCTAssertEqual(try store.read(saved.id), token)
+    XCTAssertNil(sources.connection(for: .notion))
+    let file = dir.appendingPathComponent("calendar-source.json")
+    try FileManager.default.moveItem(at: file, to: dir.appendingPathComponent("backup"))
+    try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+    XCTAssertThrowsError(try sources.select(.apple))
+    XCTAssertEqual(sources.selectedSource, .google)
+    XCTAssertEqual(try store.read(saved.id), token)
+  }
   func testHiddenMarkupCannotTriggerTags() {
     let html =
       #"<html><head><style>.test{color:red}</style></head><body><div style="display: none">#hidden</div><p>学习</p><span hidden>#hidden</span><span style="visibility:hidden">#private</span><p>#jp</p></body></html>"#

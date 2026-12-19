@@ -73,6 +73,7 @@ struct CalendarOAuth {
     request.httpBody = Data(
       form.map { "\($0.key)=\(CalendarAPI.escaped($0.value))" }.joined(separator: "&").utf8)
     let (data, response) = try await http.send(request, to: endpoint)
+    try CalendarAPIError.checkLimit(response, data: data, google: client == .google)
     if response.statusCode == 400,
       let failure = try? JSONDecoder().decode(OAuthError.self, from: data),
       failure.error == "invalid_grant" || failure.error == "interaction_required"

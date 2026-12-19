@@ -6,6 +6,14 @@ enum DesktopCalendarClient: String, CaseIterable {
   case microsoft = "YtivMicrosoftClientID"
 
   var clientID: String? {
+    #if DEBUG
+      let environment = ProcessInfo.processInfo.environment
+      if environment["YTIV_UI_TEST_DIRECTORY"] != nil
+        && environment["YTIV_UI_TEST_NO_CALENDAR_CLIENTS"] == "1"
+      {
+        return nil
+      }
+    #endif
     guard let value = Bundle.main.object(forInfoDictionaryKey: rawValue) as? String,
       !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else { return nil }

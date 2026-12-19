@@ -40,7 +40,8 @@ final class ChromeSession {
     else { return nil }
     let rules = monitor.websiteSession.map {
       Rules(
-        generation: monitor.sessionGeneration, profile: $0.profile, end: $0.event.end,
+        generation: monitor.sessionGeneration, profile: $0.profile,
+        end: monitor.restrictionEnd($0.event),
         grants: monitor.websiteGrants)
     }
     if rules != last {

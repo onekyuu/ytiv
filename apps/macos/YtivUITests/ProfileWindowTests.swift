@@ -12,6 +12,10 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(notion.waitForExistence(timeout: 3))
     XCTAssertTrue(app.buttons["source-google"].exists)
     XCTAssertTrue(app.buttons["source-outlook"].exists)
+    XCTAssertFalse(app.buttons["source-google"].isEnabled)
+    XCTAssertFalse(app.buttons["source-outlook"].isEnabled)
+    XCTAssertTrue(app.buttons["source-apple"].isEnabled)
+    XCTAssertTrue(notion.isEnabled)
     notion.click()
     XCTAssertTrue(app.secureTextFields["notionToken"].waitForExistence(timeout: 2))
     XCTAssertFalse(app.buttons["loadNotion"].isEnabled)
@@ -33,6 +37,7 @@ final class ProfileWindowTests: XCTestCase {
       try FileManager.default.removeItem(at: folder)
     }
     app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
+    app.launchEnvironment["YTIV_UI_TEST_NO_CALENDAR_CLIENTS"] = "1"
     if let calendars {
       app.launchEnvironment["YTIV_UI_TEST_CALENDARS"] = String(
         decoding: try JSONEncoder().encode(calendars), as: UTF8.self)

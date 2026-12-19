@@ -13,6 +13,33 @@ final class CalendarHTTP: CalendarTransport {
     case notion = "api.notion.com"
     case googleToken = "oauth2.googleapis.com"
     case microsoftToken = "login.microsoftonline.com"
+
+    func allows(method: String?, url: URL) -> Bool {
+      let path = url.path(percentEncoded: true)
+      let parts = path.split(separator: "/")
+      guard !parts.contains("."), !parts.contains("..") else { return false }
+      switch self {
+      case .googleToken: return method == "POST" && path == "/token"
+      case .microsoftToken: return method == "POST" && path == "/common/oauth2/v2.0/token"
+      case .google:
+        return method == "GET"
+          && (path == "/calendar/v3/users/me/calendarList"
+            || (parts.count == 5 && path.hasPrefix("/calendar/v3/calendars/")
+              && parts.last == "events"))
+      case .outlook:
+        return method == "GET"
+          && (path == "/v1.0/me/calendars"
+            || (parts.count == 5 && path.hasPrefix("/v1.0/me/calendars/")
+              && parts.last == "calendarView"))
+      case .notion:
+        guard parts.first == "v1", parts.count >= 3 else { return false }
+        if method == "GET" {
+          return parts.count == 3 && ["databases", "data_sources"].contains(parts[1])
+        }
+        return method == "POST" && parts.count == 4 && parts[1] == "data_sources"
+          && parts.last == "query"
+      }
+    }
   }
 
   private final class RejectRedirects: NSObject, URLSessionTaskDelegate {
@@ -56,6 +83,9 @@ final class CalendarHTTP: CalendarTransport {
       url.port == nil || url.port == 443, url.user == nil, url.password == nil,
       request.value(forHTTPHeaderField: "Host") == nil
     else { throw URLError(.badURL) }
+    guard endpoint.allows(method: request.httpMethod, url: url) else {
+      throw URLError(.unsupportedURL)
+    }
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     return (data, http)

@@ -8,7 +8,7 @@ namespace Ytiv.Desktop;
 
 public sealed record DesktopSettings(ImmutableArray<FocusProfile> Profiles,
     int TemporaryAccessMinutes = 3, bool LinkEnabled = false, [property: JsonRequired] int Version = 1,
-    Cloud.CalendarSettings? Calendars = null);
+    Cloud.CalendarSettings? Calendars = null, bool GuideDismissed = false);
 
 public sealed class SettingsStore(string directory)
 {
@@ -52,6 +52,8 @@ public sealed class SettingsStore(string directory)
             throw new InvalidDataException();
         Write(settings, FilePath + ".bak");
     }
+
+    internal DesktopSettings? Backup() => File.Exists(FilePath + ".bak") ? Read(FilePath + ".bak") : null;
 
     public DesktopSettings Recover(bool useBackup)
     {

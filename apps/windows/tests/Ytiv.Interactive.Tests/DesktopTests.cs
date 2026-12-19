@@ -298,4 +298,20 @@ public class DesktopTests
         }
         finally { window.Close(); folder.Delete(true); }
     });
+
+    [InteractiveFact]
+    public Task SkipAndReopenGuideWithoutChrome() => InWindow((window, store) =>
+    {
+        var guide = Control<FrameworkElement>(window, "Guide");
+        Assert.True(guide.IsVisible);
+        Click(window, "SkipGuide");
+        Assert.False(guide.IsVisible);
+        Assert.Equal(1, Control<TabControl>(window, "Workspace").SelectedIndex);
+        Assert.False(store.Load().LinkEnabled);
+        Assert.Null(store.Load().Calendars);
+        Click(window, "ShowGuide");
+        Assert.True(guide.IsVisible);
+        Click(window, "GuideChrome");
+        Assert.True(Control<TabItem>(window, "ChromeTab").IsSelected);
+    });
 }

@@ -30,6 +30,8 @@ public partial class MainWindow : Window
     {
         RefreshStatus();
         RecoveryPanel.Visibility = session.NeedsRecovery ? Visibility.Visible : Visibility.Collapsed;
+        Guide.Visibility = session.NeedsRecovery || session.Settings.GuideDismissed
+            ? Visibility.Collapsed : Visibility.Visible;
         Workspace.IsEnabled = !session.NeedsRecovery;
         Minutes.Text = session.Settings.TemporaryAccessMinutes.ToString();
         LinkEnabled.IsChecked = session.Settings.LinkEnabled;
@@ -38,6 +40,15 @@ public partial class MainWindow : Window
         Profiles.ItemsSource = session.Settings.Profiles;
         Profiles.SelectedIndex = Math.Min(selectedIndex, Profiles.Items.Count - 1);
         ShowEditor();
+    }
+
+    private void ReopenGuide(object sender, RoutedEventArgs e) => Guide.Visibility = Visibility.Visible;
+
+    private void DismissGuide(object sender, RoutedEventArgs e)
+    {
+        TryUpdate(() => session.Save(session.Settings with { GuideDismissed = true }));
+        if (session.Settings.GuideDismissed)
+            Workspace.SelectedIndex = sender == SkipGuide ? 1 : sender == GuideChrome ? Workspace.Items.IndexOf(ChromeTab) : 3;
     }
 
     private void Recover(object sender, RoutedEventArgs e) =>

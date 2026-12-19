@@ -29,6 +29,16 @@
         </Border>
         <TextBlock DockPanel.Dock="Bottom" x:Name="Message" Margin="0,8,0,0" Foreground="#98451A"
                    TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        <Border DockPanel.Dock="Top" x:Name="Guide" Background="White" Padding="10" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock TextWrapping="Wrap" Text="欢迎使用 Ytiv。先创建模式，再连接只读日历。网站限制另需安装 Chrome 扩展。"/>
+                <WrapPanel>
+                    <Button x:Name="SkipGuide" Content="跳过并编辑模式" Click="DismissGuide"/>
+                    <Button Content="连接日历" Click="DismissGuide"/>
+                    <Button x:Name="GuideChrome" Content="了解 Chrome 集成" Click="DismissGuide"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
         <TabControl x:Name="Workspace" Padding="14" BorderBrush="#D4E1E6">
             <TabItem Header=" 专注状态 ">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -167,6 +177,7 @@
             <TabItem Header=" 通用设置 ">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="8">
+                        <Button x:Name="ShowGuide" Content="重新打开使用引导" HorizontalAlignment="Left" Click="ReopenGuide"/>
                         <CheckBox x:Name="Login" Content="登录后在通知区域启动（立即应用）"
                                   Margin="0,6,0,14" Click="SetLogin"/>
                         <CheckBox x:Name="LinkEnabled" Content="按日程自动切换专注模式" Margin="0,6"/>
@@ -230,6 +241,11 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="6">
                         <TextBlock Text="Chrome 集成" FontSize="20" FontWeight="SemiBold"/>
+                        <WrapPanel>
+                            <Button Content="启用或修复集成" Click="InstallChrome"/>
+                            <Button x:Name="RemoveIntegration" Content="移除集成" Click="InstallChrome"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="IntegrationMessage" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                         <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap" Margin="0,12"/>
                         <TextBlock TextWrapping="Wrap" Text="在 chrome://extensions 检查 Ytiv 是否已启用。每个配置需独立加载，无痕访问需另行授权。"/>
                     </StackPanel>

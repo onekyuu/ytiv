@@ -18,17 +18,44 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--deploy", var target])
+        {
+            try
+            {
+                var location = System.IO.Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData), "Programs", "Ytiv");
+                if (!string.Equals(location, target, StringComparison.OrdinalIgnoreCase))
+                    throw new System.IO.InvalidDataException();
+                Distribution.ReleaseSwitch.Apply(AppContext.BaseDirectory, location);
+                Shutdown(0);
+            }
+            catch (Exception) { Shutdown(1); }
+            return;
+        }
         instance = new SingleInstance("Ytiv.Desktop", () =>
             Dispatcher.BeginInvoke(() => tray?.Open()));
         if (!instance.IsPrimary)
         {
-            Shutdown();
+            Shutdown(e.Args.Contains("--cleanup") ? 1 : 0);
             return;
         }
         var store = SettingsStore.ForCurrentUser();
-        var session = new DesktopSession(store);
         var login = new LoginStartup(new CurrentUserRunEntry(), Environment.ProcessPath!);
+        var integration = new Distribution.ChromeIntegration(AppContext.BaseDirectory,
+            System.IO.Path.GetDirectoryName(store.FilePath)!, new Distribution.HostRegistration());
+        if (e.Args is ["--cleanup", "keep" or "delete"])
+        {
+            try
+            {
+                Distribution.Cleanup.Run(store, login, integration, e.Args[1] == "keep");
+                Shutdown(0);
+            }
+            catch (Exception) { Shutdown(1); }
+            return;
+        }
+        var session = new DesktopSession(store);
         var window = new MainWindow(session, login);
+        window.AttachIntegration(integration);
         var accounts = new Accounts(http);
         var cloud = new CloudManager(session, new(System.IO.Path.GetDirectoryName(store.FilePath)!),
             new(http), accounts.Silent);

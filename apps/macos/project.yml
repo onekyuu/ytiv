@@ -37,6 +37,14 @@ targets:
         embed: false
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.tests
+  YtivUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [YtivUITests]
+    dependencies:
+      - target: Ytiv
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.ui-tests
 schemes:
   Ytiv:
     build:
@@ -45,3 +53,9 @@ schemes:
         YtivHost: all
     test:
       targets: [YtivTests]
+  YtivUI:
+    build:
+      targets:
+        Ytiv: all
+    test:
+      targets: [YtivUITests]

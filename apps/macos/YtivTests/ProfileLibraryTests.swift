@@ -1,0 +1,105 @@
+import FocusCore
+import XCTest
+
+@testable import Ytiv
+
+@MainActor
+final class ProfileLibraryTests: XCTestCase {
+  private func location() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+    return directory.appendingPathComponent("settings.json")
+  }
+
+  func testCreateEditAndCancelDraft() throws {
+    let url = try location()
+    let library = ProfileLibrary(url: url)
+    library.create()
+    var draft = try XCTUnwrap(library.draft)
+    draft.name = "新模式"
+    library.save(draft)
+    XCTAssertEqual(library.profiles.map(\.name), ["新模式"])
+    XCTAssertNil(library.draft)
+    XCTAssertEqual(library.selection, draft.id)
+    library.edit(draft)
+    library.draft?.name = "放弃修改"
+    library.cancel()
+    XCTAssertEqual(library.profiles.first?.name, "新模式")
+    library.edit(draft)
+    draft.name = "阅读"
+    library.save(draft)
+    XCTAssertEqual(ProfileLibrary(url: url).profiles.map(\.name), ["阅读"])
+  }
+
+  func testDuplicateToggleReorderAndRemove() throws {
+    let url = try location()
+    let library = ProfileLibrary(url: url)
+    let original = FocusProfile(name: "阅读")
+    library.save(original)
+    library.duplicate(original)
+    let copy = try XCTUnwrap(library.selected)
+    XCTAssertFalse(copy.isEnabled)
+    XCTAssertNotEqual(copy.id, original.id)
+    library.setEnabled(true, id: copy.id)
+    library.move(from: [1], to: 0)
+    let reopened = ProfileLibrary(url: url)
+    XCTAssertEqual(reopened.profiles.map(\.id), [copy.id, original.id])
+    XCTAssertTrue(reopened.profiles[0].isEnabled)
+    reopened.setEnabled(false, id: copy.id)
+    XCTAssertFalse(reopened.profiles[0].isEnabled)
+    reopened.remove(copy.id)
+    XCTAssertEqual(reopened.selected, original)
+    XCTAssertEqual(ProfileLibrary(url: url).profiles, [original])
+  }
+
+  func testInterviewFormRoundTrip() throws {
+    let url = try location()
+    let library = ProfileLibrary(url: url)
+    var fields = ProfileFields(profile: FocusProfile(name: "日语面试"))
+    fields.calendarNames = "日语学习"
+    fields.tagText = "#jp"
+    fields.profile.applicationMode = .allow
+    fields.profile.appIDs = ["md.obsidian", "org.mpz-player.mpz", "io.mpv", "com.google.Chrome"]
+    fields.profile.websiteMode = .allow
+    fields.domainText = " ChatGPT.com "
+    library.save(fields.value)
+    let reopened = ProfileLibrary(url: url)
+    let saved = try XCTUnwrap(reopened.selected)
+    let editor = ProfileFields(profile: saved)
+    XCTAssertEqual(editor.calendarNames, "日语学习")
+    XCTAssertEqual(editor.tagText, "#jp")
+    XCTAssertEqual(editor.domainText, "chatgpt.com")
+    XCTAssertEqual(
+      saved.appIDs, ["md.obsidian", "org.mpz-player.mpz", "io.mpv", "com.google.Chrome"])
+    XCTAssertEqual(saved.applicationMode, .allow)
+    XCTAssertEqual(saved.websiteMode, .allow)
+    XCTAssertEqual(saved.name, "日语面试")
+  }
+
+  func testPickedApplicationsUseBundleIDsAndRejectInvalidURLs() throws {
+    var fields = ProfileFields(profile: FocusProfile(name: "应用"))
+    let app = Bundle.main.bundleURL
+    let invalid = FileManager.default.temporaryDirectory.appendingPathComponent("missing.app")
+    let rejected = fields.addApplications([app, app, invalid])
+    XCTAssertEqual(rejected, ["missing.app"])
+    XCTAssertEqual(fields.value.appIDs, ["local.ytiv.mac"])
+  }
+
+  func testFailedWritePreservesDraftAndSuccessfulRetryClearsError() throws {
+    let url = try location()
+    let library = ProfileLibrary(url: url)
+    library.create()
+    var draft = try XCTUnwrap(library.draft)
+    draft.name = "阅读"
+    try Data("damaged".utf8).write(to: url)
+    library.save(draft)
+    XCTAssertTrue(library.profiles.isEmpty)
+    XCTAssertNotNil(library.draft)
+    XCTAssertNotNil(library.errorMessage)
+    try FileManager.default.removeItem(at: url)
+    library.save(draft)
+    XCTAssertNil(library.errorMessage)
+    XCTAssertEqual(library.profiles, [draft])
+  }
+}

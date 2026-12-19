@@ -1,0 +1,11 @@
+[
+  { "mode": "block", "domains": ["youtube.com"], "host": "youtube.com", "allowed": false },
+  { "mode": "block", "domains": ["youtube.com"], "host": "www.youtube.com", "allowed": false },
+  { "mode": "block", "domains": ["youtube.com"], "host": "notyoutube.com", "allowed": true },
+  { "mode": "block", "domains": ["youtube.com"], "host": "Music.YouTube.Com.", "allowed": false },
+  { "mode": "allow", "domains": ["chatgpt.com"], "host": "chatgpt.com.example.org", "allowed": false },
+  { "mode": "allow", "domains": ["chatgpt.com"], "host": "www.chatgpt.com", "allowed": true },
+  { "mode": "allow", "domains": [], "host": "chatgpt.com", "allowed": false },
+  { "mode": "block", "domains": [], "host": "chatgpt.com", "allowed": true },
+  { "mode": "unrestricted", "domains": ["youtube.com"], "host": "youtube.com", "allowed": true }
+]

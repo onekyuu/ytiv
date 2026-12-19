@@ -1,0 +1,69 @@
+import FocusCore
+import XCTest
+
+final class SettingsFileTests: XCTestCase {
+  private func temporaryFile() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+    return directory.appendingPathComponent("Ytiv/settings.json")
+  }
+
+  func testReopenRestoresOrderAndGlobalSettings() throws {
+    let url = try temporaryFile()
+    let file = SettingsFile(url: url)
+    var settings = try file.load()
+    XCTAssertTrue(settings.profiles.isEmpty)
+    XCTAssertEqual(settings.temporaryAccessMinutes, 3)
+    settings.temporaryAccessMinutes = 5
+    var profile = FocusProfile(name: "日语面试")
+    profile.tags = ["#jp"]
+    profile.calendars = ["日语学习"]
+    profile.appIDs = ["io.mpv"]
+    profile.applicationMode = .allow
+    profile.websiteMode = .block
+    profile.domains = ["youtube.com"]
+    settings.profiles = [profile.duplicate(), profile, FocusProfile(name: "草稿")]
+    try file.save(settings)
+    XCTAssertEqual(try SettingsFile(url: url).load(), settings)
+  }
+
+  func testCorruptionBlocksOverwrite() throws {
+    let url = try temporaryFile()
+    let file = SettingsFile(url: url)
+    try file.save(FocusSettings())
+    let damaged = Data("invalid".utf8)
+    try damaged.write(to: url)
+    XCTAssertThrowsError(try file.load())
+    XCTAssertThrowsError(try file.save(FocusSettings()))
+    XCTAssertEqual(try Data(contentsOf: url), damaged)
+  }
+
+  func testInvalidSettingsNeverReplaceGoodData() throws {
+    let url = try temporaryFile()
+    let file = SettingsFile(url: url)
+    let good = FocusSettings()
+    try file.save(good)
+    let profile = FocusProfile(name: "学习")
+    var invalid = good
+    invalid.profiles = [profile, profile]
+    XCTAssertThrowsError(try file.save(invalid))
+    invalid.profiles = [profile]
+    invalid.temporaryAccessMinutes = 0
+    XCTAssertThrowsError(try file.save(invalid))
+    invalid.temporaryAccessMinutes = 3
+    for domain in [
+      "", "https://youtube.com/watch", ".com", "foo..com", "-bad.com", "youtube.com:80",
+    ] {
+      invalid.profiles[0].domains = [domain]
+      XCTAssertThrowsError(try file.save(invalid), domain)
+    }
+    invalid.profiles[0].domains = []
+    invalid.profiles[0].tags = ["no hash"]
+    XCTAssertThrowsError(try file.save(invalid))
+    invalid.profiles[0].tags = []
+    invalid.profiles[0].name = "  "
+    XCTAssertThrowsError(try file.save(invalid))
+    XCTAssertEqual(try file.load(), good)
+  }
+}

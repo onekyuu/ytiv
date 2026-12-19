@@ -4,7 +4,15 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母，意为「你的时间很宝
 
 Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历中安排时间，在 Ytiv 中配置专注模式。比如给一段日程加上 `#jp` 标签，到点后只允许使用 Obsidian、mpz、mpv 和 Chrome 中的 ChatGPT，日程结束后解除限制。
 
-**当前进度为 Phase 1，平台接入验证。** 现在可以启动 Mac 客户端、检查指定日历的读取权限，并从 Chrome 扩展发起本机握手。下列第一版功能仍在规划中，当前版本不会自动专注、隐藏应用或限制网站。
+**当前进度为 Phase 2，专注模式与本地配置。** 可以新建、编辑、复制、启停、拖拽排序和删除模式。当前版本只保存配置，不会根据日程自动启动专注、隐藏应用或限制网站。
+
+## 配置一个专注模式
+
+1. 打开 Ytiv，按 ⌘N 新建模式。输入「日语面试」，填入日历名称「日语学习」和标签 `#jp`。多项用逗号分隔，也可暂时留空。
+2. 将应用限制设为白名单，从「添加应用」中多选 Obsidian、mpz、mpv 和 Google Chrome。网站限制单独设为白名单，填写 `chatgpt.com`。域名默认包含子域名，请省略协议、端口和路径。
+3. 保存后在侧栏选择模式查看详情。复制得到的副本默认停用，修改副本不影响原模式。
+
+模式和顺序存储在 `~/Library/Application Support/Ytiv/settings.json`。读取失败时保留原文件，先备份并检查文件再重新载入。侧栏「连接检查」保留了日历读取和本机通信状态检查。
 
 ## 第一版范围
 
@@ -54,6 +62,16 @@ xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv \
 
 扩展测试会编译 TypeScript 并将可加载的扩展输出到 `extensions/chrome/dist/`。只重新构建扩展可运行 `npm --prefix extensions/chrome run build`。Xcode 生成的客户端和宿主分别是 `apps/macos/build/Build/Products/Debug/Ytiv.app` 和同目录的 `YtivHost`。
 
+### 模式窗口测试
+
+以下测试会启动客户端并操作前台窗口，使用独立临时配置。按系统提示允许 Xcode 执行界面测试，运行期间请勿操作测试窗口。
+
+```sh
+xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme YtivUI \
+  -destination "platform=macOS,arch=$(uname -m)" \
+  -derivedDataPath apps/macos/build test
+```
+
 ### 可选的真机日历检查
 
 准备一个名称唯一、未来 7 天内至少有一条非全天日程的测试日历。运行以下命令时将 `test` 替换为该日历名称。系统提示时需允许日历完全访问。应用仅查询指定日历的事件，不修改日历，不记录事件内容。该测试比对读取前后的事件标识、开始时间和修改时间。常规测试中此项默认跳过。
@@ -65,7 +83,7 @@ TEST_RUNNER_YTIV_TEST_CALENDAR=test xcodebuild \
   -derivedDataPath apps/macos/build test -only-testing:YtivTests/LiveCalendarTests
 ```
 
-也可在下方启动客户端后输入测试日历名称，点击「授权并检查」。拒绝后可在「系统设置 → 隐私与安全性 → 日历」中更改授权。
+也可启动客户端后在「连接检查」中输入测试日历名称，点击「授权并检查」。拒绝后可在「系统设置 → 隐私与安全性 → 日历」中更改授权。
 
 ### 使用独立 Chrome 配置验证连接
 

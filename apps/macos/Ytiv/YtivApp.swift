@@ -6,13 +6,13 @@ struct YtivApp: App {
   private let server = HandshakeServer()
   var body: some Scene {
     Window("Ytiv", id: "main") {
-      ConnectionView(bridgeReady: server != nil)
+      ProfileWindow(bridgeReady: server != nil)
     }
-    .windowResizability(.contentSize)
+    .defaultSize(width: 840, height: 570)
   }
 }
 
-private struct ConnectionView: View {
+struct ConnectionView: View {
   let bridgeReady: Bool
   @State private var name = "test"
   @State private var checking = false

@@ -1,0 +1,131 @@
+import FocusCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ProfileEditor: View {
+  let library: ProfileLibrary
+  @State private var fields: ProfileFields
+  @State private var pickingApps = false
+  @State private var pickerMessage: String?
+
+  init(library: ProfileLibrary, profile: FocusProfile) {
+    self.library = library
+    _fields = State(initialValue: ProfileFields(profile: profile))
+  }
+
+  var body: some View {
+    let profile = fields.value
+    VStack(spacing: 0) {
+      HStack {
+        Text(library.profiles.contains { $0.id == profile.id } ? "编辑模式" : "新建模式")
+          .font(.title3.bold())
+        Spacer()
+        Button("取消", action: library.cancel).keyboardShortcut(.cancelAction)
+        Button("保存") { library.save(profile) }
+          .keyboardShortcut(.defaultAction)
+          .disabled(profile.validationIssue != nil)
+          .accessibilityIdentifier("saveProfile")
+      }.padding(18)
+      Divider()
+      Form {
+        Section {
+          TextField("模式名称", text: $fields.profile.name, prompt: Text("例如 日语面试"))
+            .accessibilityIdentifier("profileName")
+          Toggle("启用模式", isOn: $fields.profile.isEnabled)
+        }
+        Section {
+          TextField("日历名称", text: $fields.calendarNames, prompt: Text("日语学习"))
+            .accessibilityIdentifier("calendarNames")
+          TextField("日程标签", text: $fields.tagText, prompt: Text("#jp"))
+            .accessibilityIdentifier("tags")
+        } header: {
+          Label("触发条件", systemImage: "calendar")
+        } footer: {
+          Text("多项用逗号分隔。标签优先于日历，留空也可保存。")
+        }
+        Section {
+          policy("应用限制", selection: $fields.profile.applicationMode)
+          ForEach(fields.profile.appIDs, id: \.self) { id in
+            HStack {
+              ApplicationLabel(id: id)
+              Spacer()
+              Button {
+                fields.profile.appIDs.removeAll { $0 == id }
+              } label: {
+                Image(systemName: "minus.circle")
+              }
+              .buttonStyle(.borderless)
+              .accessibilityLabel("移除 " + id)
+            }
+          }
+          Button {
+            pickingApps = true
+          } label: {
+            Label("添加应用…", systemImage: "plus.circle")
+          }
+          .accessibilityIdentifier("pickApps")
+          if let pickerMessage { Text(pickerMessage).foregroundStyle(.red) }
+        }
+        Section {
+          policy("网站限制", selection: $fields.profile.websiteMode)
+          TextField("域名", text: $fields.domainText, prompt: Text("chatgpt.com, youtube.com"))
+            .accessibilityIdentifier("domains")
+        } footer: {
+          Text("域名包含子域名。启用网站限制后，受限标签页会重定向，未提交的内容可能丢失。")
+            .accessibilityIdentifier("redirectNotice")
+        }
+      }
+      .formStyle(.grouped)
+      if let issue = library.errorMessage ?? profile.validationIssue {
+        Text(issue).foregroundStyle(.secondary).padding(12)
+      }
+    }
+    .frame(width: 560, height: 600)
+    .fileImporter(
+      isPresented: $pickingApps, allowedContentTypes: [.applicationBundle],
+      allowsMultipleSelection: true
+    ) { result in
+      do {
+        let rejected = fields.addApplications(try result.get())
+        pickerMessage = rejected.isEmpty ? nil : "无法识别 " + rejected.joined(separator: "、")
+      } catch {
+        pickerMessage = error.localizedDescription
+      }
+    }
+    .fileDialogDefaultDirectory(URL(fileURLWithPath: "/Applications"))
+  }
+
+  private func policy(_ title: String, selection: Binding<ListMode>) -> some View {
+    Picker(title, selection: selection) {
+      ForEach(ListMode.allCases, id: \.self) { mode in
+        Text(mode.title).tag(mode)
+      }
+    }.pickerStyle(.segmented)
+  }
+}
+
+extension ListMode {
+  var title: String {
+    switch self {
+    case .unrestricted: "不限制"
+    case .allow: "白名单"
+    case .block: "黑名单"
+    }
+  }
+}
+
+struct ApplicationLabel: View {
+  let id: String
+
+  var body: some View {
+    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+      HStack {
+        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+          .resizable().frame(width: 22, height: 22)
+        Text(url.deletingPathExtension().lastPathComponent)
+      }.help(id)
+    } else {
+      Label(id, systemImage: "app.dashed")
+    }
+  }
+}

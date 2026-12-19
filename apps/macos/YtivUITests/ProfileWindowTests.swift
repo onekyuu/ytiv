@@ -29,6 +29,55 @@ final class ProfileWindowTests: XCTestCase {
     return app
   }
 
+  func testGrantedCalendarMatchesIdleStatusAfterDone() throws {
+    continueAfterFailure = false
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    let app = XCUIApplication()
+    addTeardownBlock { @MainActor in
+      app.terminate()
+      try FileManager.default.removeItem(at: folder)
+    }
+    app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
+    app.launchEnvironment["YTIV_UI_TEST_PERMISSION"] = "1"
+    app.launchArguments = ["-calendarScheduling", "YES"]
+    app.launch()
+    let unavailable = app.staticTexts["日历访问不可用，请重新授权。自动专注已暂停。"]
+    XCTAssertTrue(unavailable.waitForExistence(timeout: 4))
+    app.buttons["scheduleSettings"].click()
+    let permission = app.staticTexts["calendarPermission"]
+    XCTAssertTrue(permission.waitForExistence(timeout: 3))
+    app.buttons["请求日历权限"].click()
+    let granted = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "日历权限已授予"), object: permission)
+    XCTAssertEqual(XCTWaiter.wait(for: [granted], timeout: 3), .completed)
+    app.buttons["doneSettings"].click()
+    XCTAssertTrue(unavailable.waitForNonExistence(timeout: 3))
+    XCTAssertTrue(app.staticTexts["当前没有匹配的日程。可用日历名称或 #标签 设置触发条件。"].exists)
+
+    app.buttons["scheduleSettings"].click()
+    XCTAssertTrue(permission.waitForExistence(timeout: 3))
+    try Data("denied".utf8).write(to: folder.appendingPathComponent("permission"), options: .atomic)
+    let denied = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value CONTAINS %@", "日历权限被拒绝"), object: permission)
+    let stateWhileOpen = XCTWaiter.wait(for: [denied], timeout: 3)
+    let displayed = permission.value as? String
+    app.buttons["doneSettings"].click()
+    XCTAssertTrue(unavailable.waitForExistence(timeout: 3))
+    XCTAssertEqual(stateWhileOpen, .completed, "Settings before Done: \(displayed ?? "missing")")
+
+    app.buttons["scheduleSettings"].click()
+    XCTAssertTrue(permission.waitForExistence(timeout: 3))
+    try Data("granted".utf8).write(
+      to: folder.appendingPathComponent("permission"), options: .atomic)
+    let restored = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "日历权限已授予"), object: permission)
+    XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 4), .completed)
+    app.buttons["doneSettings"].click()
+    XCTAssertTrue(unavailable.waitForNonExistence(timeout: 3))
+    XCTAssertTrue(app.staticTexts["当前没有匹配的日程。可用日历名称或 #标签 设置触发条件。"].exists)
+  }
+
   func testMainWindowShowsFullName() throws {
     let app = try launchIsolatedApp()
     let window = app.windows["main"]

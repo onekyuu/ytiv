@@ -2,7 +2,11 @@ import EventKit
 import FocusCore
 
 actor CalendarFeed {
-  private let store = EKEventStore()
+  private lazy var store = EKEventStore()
+
+  func requestFullAccess() async throws -> Bool {
+    try await store.requestFullAccessToEvents()
+  }
 
   static func map(_ event: EKEvent) -> FocusEvent? {
     let original =

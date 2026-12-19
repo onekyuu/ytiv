@@ -52,6 +52,23 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     let accessMinutes = { library.accessMinutes }
     #if DEBUG
       if environment["YTIV_UI_TEST_DIRECTORY"] != nil || NSClassFromString("XCTestCase") != nil {
+        if environment["YTIV_UI_TEST_PERMISSION"] == "1",
+          let path = environment["YTIV_UI_TEST_DIRECTORY"]
+        {
+          let file = URL(fileURLWithPath: path).appendingPathComponent("permission")
+          return FocusMonitor(
+            profiles: profiles, now: Date.init,
+            access: {
+              guard let value = try? String(contentsOf: file, encoding: .utf8) else {
+                return .needsAuthorization
+              }
+              return value == "granted" ? .granted : .denied
+            },
+            requestAccess: {
+              try Data("granted".utf8).write(to: file, options: .atomic)
+              return true
+            }, read: { _ in [] })
+        }
         if environment["YTIV_UI_TEST_PAIR"] == "1",
           let path = environment["YTIV_UI_TEST_DIRECTORY"],
           let calendar = library.profiles.first?.calendars.first,
@@ -81,7 +98,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
           return .disabled
         }
         return .system
-      }, accessMinutes: accessMinutes, read: { try await feed.events(at: $0) })
+      }, requestAccess: { try await feed.requestFullAccess() },
+      accessMinutes: accessMinutes, read: { try await feed.events(at: $0) })
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {

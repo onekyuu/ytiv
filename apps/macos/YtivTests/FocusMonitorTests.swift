@@ -81,6 +81,39 @@ final class FocusMonitorTests: XCTestCase {
     XCTAssertNil(monitor.current)
   }
 
+  func testPermissionRequestStartsMatchingAndRevocationImmediatelyClearsFocus() async throws {
+    let item = event
+    let mode = profile
+    let time = nine
+    var permission = CalendarAccess.needsAuthorization
+    let fetched = expectation(description: "Read after granting permission")
+    var reads = 0
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { time }, access: { permission },
+      requestAccess: {
+        permission = .granted
+        return true
+      },
+      read: { _ in
+        reads += 1
+        fetched.fulfill()
+        return [item]
+      })
+    defer { monitor.stop() }
+    await monitor.refresh()
+    XCTAssertEqual(reads, 0)
+    let granted = try await monitor.requestCalendarAccess()
+    XCTAssertTrue(granted)
+    XCTAssertEqual(monitor.access, .granted)
+    await fulfillment(of: [fetched], timeout: 2)
+    XCTAssertEqual(monitor.current?.profile.id, mode.id)
+    permission = .denied
+    monitor.synchronizeCalendarAccess()
+    XCTAssertNil(monitor.current)
+    XCTAssertEqual(monitor.access, .denied)
+    XCTAssertEqual(reads, 1)
+  }
+
   func testRevokingAndRestoringAccessStopsReadsAndReevaluates() async {
     let item = event
     let time = nine

@@ -58,6 +58,7 @@ final class FocusMonitor {
   private static let retryInterval: TimeInterval = 30
   private(set) var access: CalendarAccess
   private let authorization: () -> CalendarAccess
+  private let requestAccess: () async throws -> Bool
   private let profiles: () -> [FocusProfile]
   private let now: () -> Date
   private let uptime: () -> TimeInterval
@@ -104,11 +105,13 @@ final class FocusMonitor {
       !NSRunningApplication.runningApplications(withBundleIdentifier: FocusMonitor.chromeID).isEmpty
     },
     access: @escaping () -> CalendarAccess = { .granted },
+    requestAccess: @escaping () async throws -> Bool = { false },
     accessMinutes: @escaping () -> Int = { FocusSettings().temporaryAccessMinutes },
     read: @escaping (Date) async throws -> [FocusEvent]
   ) {
     self.profiles = profiles
     self.authorization = access
+    self.requestAccess = requestAccess
     self.access = access()
     self.now = now
     self.uptime = uptime
@@ -194,6 +197,25 @@ final class FocusMonitor {
     subscriptions.removeAll()
     pending?.cancel()
     pending = nil
+  }
+
+  func requestCalendarAccess() async throws -> Bool {
+    defer { synchronizeCalendarAccess() }
+    switch authorization() {
+    case .granted: return true
+    case .needsAuthorization: return try await requestAccess()
+    case .disabled, .denied: return false
+    }
+  }
+
+  // Publish permission changes before dismissing settings, without waiting for calendar I/O.
+  func synchronizeCalendarAccess() {
+    revision += 1
+    if checkAccess() {
+      requestRefresh()
+    } else {
+      pending?.cancel()
+    }
   }
 
   func requestRefresh() {

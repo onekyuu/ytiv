@@ -1,4 +1,3 @@
-import EventKit
 import ServiceManagement
 import SwiftUI
 
@@ -11,7 +10,6 @@ struct ScheduleSettings: View {
   @State private var showSetup = false
   @AppStorage(CalendarAccess.preferenceKey) private var enabled = false
   @State private var login = LoginItem()
-  @State private var permission = CalendarAccess.system
   @State private var requestFailed = false
   @State private var requesting = false
   @State private var lastHandshake = HandshakeServer.lastHandshake
@@ -37,9 +35,13 @@ struct ScheduleSettings: View {
         Text("设置与连接").font(.title3.bold())
         Spacer()
         Button("完成") {
-          if minutes == library.accessMinutes || library.setAccessMinutes(minutes) { dismiss() }
+          guard minutes == library.accessMinutes || library.setAccessMinutes(minutes) else {
+            return
+          }
+          monitor.synchronizeCalendarAccess()
+          dismiss()
         }
-        .disabled(minutes <= 0)
+        .disabled(minutes <= 0 || requesting)
         .accessibilityIdentifier("doneSettings")
       }.padding()
       Divider()
@@ -48,10 +50,10 @@ struct ScheduleSettings: View {
           Toggle("按 Apple 日历自动专注", isOn: $enabled)
             .accessibilityIdentifier("calendarScheduling")
           Text(permissionMessage).accessibilityIdentifier("calendarPermission")
-          if enabled && permission == .needsAuthorization {
+          if enabled && monitor.access == .needsAuthorization {
             Button("请求日历权限") { requesting = true }.disabled(requesting)
           }
-          if permission == .denied {
+          if monitor.access == .denied {
             Button("打开日历隐私设置") {
               if let url = URL(
                 string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
@@ -117,36 +119,36 @@ struct ScheduleSettings: View {
     }
     .frame(width: 520, height: 590)
     .onReceive(HandshakeServer.handshakeUpdates.receive(on: RunLoop.main)) { lastHandshake = $0 }
+    .onAppear { monitor.synchronizeCalendarAccess() }
     .onChange(of: enabled) {
       requestFailed = false
-      requesting = enabled && CalendarAccess.system == .needsAuthorization
-      monitor.requestRefresh()
+      monitor.synchronizeCalendarAccess()
+      requesting = enabled && monitor.access == .needsAuthorization
     }
     .task(id: requesting) {
       guard requesting else { return }
       do {
-        _ = try await EKEventStore().requestFullAccessToEvents()
+        let granted = try await monitor.requestCalendarAccess()
+        requestFailed = !granted
       } catch {
         if !Task.isCancelled { requestFailed = true }
       }
       requesting = false
-      permission = .system
-      monitor.requestRefresh()
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     { _ in
-      permission = .system
       login.refresh()
-      monitor.requestRefresh()
+      monitor.synchronizeCalendarAccess()
     }
   }
 
   private var permissionMessage: String {
-    if requestFailed { return "日历授权请求失败，请重试。" }
-    switch permission {
+    if requestFailed && monitor.access == .needsAuthorization { return "日历授权请求失败，请重试。" }
+    switch monitor.access {
     case .granted: return "日历权限已授予"
     case .denied: return "日历权限被拒绝或受限，请在系统设置中重新授权。"
-    case .disabled, .needsAuthorization: return "需要日历完全访问权限，开启联动时申请。"
+    case .disabled: return "日历联动已关闭。"
+    case .needsAuthorization: return "需要日历完全访问权限，请点击下方按钮授权。"
     }
   }
 }

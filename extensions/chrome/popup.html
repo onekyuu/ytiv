@@ -3,11 +3,37 @@
   <head>
     <meta charset="utf-8" />
     <title>Ytiv</title>
+    <style>
+      body {
+        width: 280px;
+        margin: 18px;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        color: #193b34;
+      }
+      h2 {
+        margin: 0;
+      }
+      button {
+        color: white;
+        background: #205c4e;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font: inherit;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+    </style>
     <script type="module" src="popup.js"></script>
   </head>
   <body>
     <h2>Ytiv</h2>
     <p role="status">正在连接 Mac 客户端…</p>
+    <p class="coverage"></p>
+    <p>每个 Chrome 配置文件都需单独安装并启用扩展。</p>
     <button type="button">重新检查</button>
   </body>
 </html>

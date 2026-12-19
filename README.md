@@ -4,7 +4,7 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母，意为「你的时间很宝
 
 Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历中安排时间，在 Ytiv 中配置专注模式。比如给一段日程加上 `#jp` 标签，到点后只允许使用 Obsidian、mpz、mpv 和 Chrome 中的 ChatGPT，日程结束后解除限制。
 
-**当前进度为 Phase 6，Mac 前台应用软拦截。** 开启日历联动并匹配专注模式后，客户端会尝试隐藏受限应用。Chrome 可以作为整个应用受限。网站名单目前只参与规则计算，扩展尚未拦截网页。
+**当前进度为 Phase 7，Chrome 网站限制与连接恢复。** 开启日历联动后，客户端按当前模式限制 Mac 前台应用。要限制网站，请同时安装 [Chrome 扩展及本机宿主](extensions/chrome/README.md)。
 
 ## 配置一个专注模式
 
@@ -18,7 +18,7 @@ Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历�
 
 1. 打开侧栏「设置与连接」（⌘,），开启「按 Apple 日历自动专注」。默认关闭。macOS 要求授予日历完全访问权限，Ytiv 仅读取日程。开启后检查所有已授权日历，标题和备注在本机用于标签匹配，不发送给 Chrome。
 2. 在 Apple 日历创建带有 `#jp` 的定时日程，或使用模式配置的日历名称。日程开始后，菜单栏显示剩余时间。关闭主窗口仍会继续调度，点击菜单栏可重新打开「当前状态」。使用 ⌘Q 退出客户端会停止调度。
-3. 在「设置与连接」中按需启用「登录时启动 Ytiv」。若显示需要批准，前往 macOS 登录项设置确认。Chrome 区域显示本机通信是否就绪和最近一次握手时间，不代表持续连接。
+3. 在「设置与连接」中按需启用「登录时启动 Ytiv」。若显示需要批准，前往 macOS 登录项设置确认。Chrome 区域显示本机通信、扩展同步和无痕授权状态。每个配置文件都要单独检查。
 
 同一时间只选一个模式。日程变更、系统唤醒和时区变化会触发重算。修改本次模式的名单将在下次专注生效，修改日程结束时间则立即更新。规则快照仅在进程内保留，重新启动后按已保存的配置判断。
 
@@ -29,6 +29,13 @@ Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历�
 - 选择「继续专注」可关闭提示。也可选择「临时放行此应用」，直接为本次被拦截的应用申请许可。放行成功后，Ytiv 会尝试切回原进程。到期时如果仍在使用该应用，Ytiv 会重新拦截。
 - 拦截范围是具有应用标识的常规前台应用。Ytiv、系统设置、输入法、系统认证与授权服务保留可用。后台进程和菜单栏辅助应用不在这一范围内。
 - macOS 可能短暂显示目标窗口或拒绝隐藏请求。系统恢复前台窗口也需要时间。这项功能适用于自我管理，退出 Ytiv 后拦截停止。
+
+## Chrome 网站拦截
+
+- 先通过应用规则允许 Google Chrome，再配置网站名单。专注开始、模式变化或放行到期时，扩展检查所有已授权窗口中的前后台标签。顶层 HTTP 和 HTTPS 网页命中限制后在原标签页打开本地拦截页。允许页面中的图片、脚本和嵌入内容不单独拦截。
+- 重定向会停止原页面的播放，未提交的内容、滚动位置和播放进度可能丢失。扩展响应导航时网页可能短暂显示。拦截页可以向 Ytiv 申请放行当前主机名。获准或专注结束后，点击「返回原网站」才会加载原网址。关闭的标签不重开。
+- 网站限制生效且 Chrome 正在运行、应用规则允许时，连续超过 10 秒未收到同步会临时限制 Chrome。可从拦截提示查看修复步骤或临时放行 Chrome。重连自动恢复当前规则。Mac 客户端退出后，当前浏览器会话内的扩展仍按最近收到的截止时间解除限制。
+- 只有已安装、已启用扩展的配置文件受保护。若要覆盖无痕窗口，请打开 `chrome://extensions` → Ytiv → 详情 → 在无痕模式下启用。未授权无痕窗口不会单独触发整浏览器拦截。
 
 ## 临时放行与提前结束
 
@@ -121,18 +128,19 @@ TEST_RUNNER_YTIV_TEST_CALENDAR=test xcodebuild \
 
 ### 使用独立 Chrome 配置验证连接
 
-在同一个终端中依次执行以下步骤。宿主注册文件只写入新建的临时浏览器数据目录。Chrome 会按需启动宿主，宿主将握手请求转发给运行中的 Mac 客户端。扩展仅申请 `nativeMessaging` 权限。
+在同一个终端中依次执行以下步骤。宿主和注册文件只写入新建的临时浏览器数据目录。请先构建项目。若仓库位于外置磁盘，建议从本机磁盘运行宿主，以免启动延迟。
 
 ```sh
 profile="$(mktemp -d)" &&
-host="$PWD/apps/macos/build/Build/Products/Debug/YtivHost" &&
+host="$profile/YtivHost" &&
+cp apps/macos/build/Build/Products/Debug/YtivHost "$host" &&
 node extensions/chrome/scripts/host.js install "$host" "$profile" &&
 open apps/macos/build/Build/Products/Debug/Ytiv.app
 open -na "Google Chrome" --args --user-data-dir="$profile" --no-first-run
 ```
 
 1. 在新窗口访问 `chrome://extensions`，开启开发者模式，选择「加载已解压的扩展程序」，选中仓库下的 `extensions/chrome/dist/`。
-2. 确认扩展 ID 是 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。从工具栏打开 Ytiv 扩展，成功时显示「已连接到 Ytiv」。
+2. 确认扩展 ID 是 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。从工具栏打开 Ytiv 扩展，同步成功时显示「已连接到 Ytiv」。首次启用后请按弹窗说明检查无痕授权。
 3. 退出 Ytiv 后点击「重新检查」，确认提示启动客户端。重新打开应用后再试。若仍失败，检查当前浏览器的数据目录以及注册时的宿主路径是否与构建产物一致。
 
 使用 Chrome for Testing 时，也可将上面的 Chrome 启动命令替换为下列命令。先把 `CHROME_FOR_TESTING` 设为浏览器可执行文件的绝对路径。

@@ -100,6 +100,7 @@ final class ApplicationGuard {
   private struct Policy: Equatable {
     let occurrence: String?
     let profile: UUID?
+    let chromeDisconnected: Bool
     let permittedApps: Set<String>
   }
 
@@ -108,6 +109,7 @@ final class ApplicationGuard {
     let policy = withObservationTracking {
       Policy(
         occurrence: monitor.current?.event.id, profile: monitor.current?.profile.id,
+        chromeDisconnected: monitor.chromeDisconnected,
         permittedApps: Set(
           monitor.grants.keys.compactMap { target -> String? in
             guard case .application(let id) = target else { return nil }

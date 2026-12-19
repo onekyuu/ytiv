@@ -18,7 +18,7 @@ struct AccessSheet: View {
   let monitor: FocusMonitor
   let minutes: Int
   let profile: FocusProfile
-  let blockedAppID: String?
+  let blockedTarget: AccessTarget?
   @State private var website = true
   @State private var domain = ""
   @State private var application: AccessTarget?
@@ -30,7 +30,7 @@ struct AccessSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   private var target: AccessTarget? {
-    if let blockedAppID { return .application(blockedAppID) }
+    if let blockedTarget { return blockedTarget }
     return website ? FocusProfile.domain(domain).map(AccessTarget.website) : application
   }
 
@@ -45,8 +45,8 @@ struct AccessSheet: View {
       Text("\(profile.name) · 仅放行一个目标，最多 \(minutes) 分钟。")
         .foregroundStyle(.secondary)
       VStack(alignment: .leading, spacing: 12) {
-        if let blockedAppID {
-          Text(AccessTarget.application(blockedAppID).label)
+        if let blockedTarget {
+          Text(blockedTarget.label)
             .font(.headline).accessibilityIdentifier("blockedTarget")
         } else {
           Picker("目标", selection: $website) {

@@ -9,7 +9,7 @@ struct ProfileWindow: View {
   let bridgeReady: Bool
   @State private var showConnection = false
   private enum RequestSheet: Identifiable, Hashable {
-    case access(String?)
+    case access(AccessTarget?)
     case end
     var id: Self { self }
   }
@@ -132,10 +132,10 @@ struct ProfileWindow: View {
     .sheet(item: $requestSheet, onDismiss: monitor.cancelRequest) { request in
       if let session = monitor.current {
         switch request {
-        case .access(let appID):
+        case .access(let target):
           AccessSheet(
             monitor: monitor, minutes: library.accessMinutes, profile: session.profile,
-            blockedAppID: appID)
+            blockedTarget: target)
         case .end:
           EndSessionSheet(monitor: monitor, title: session.event.title)
         }
@@ -143,6 +143,13 @@ struct ProfileWindow: View {
     }
     .onChange(of: monitor.current?.event.id) { requestSheet = nil }
     .onChange(of: monitor.current?.profile.id) { requestSheet = nil }
+    .onChange(of: monitor.requestedWebsite, initial: true) {
+      guard let host = monitor.requestedWebsite else { return }
+      monitor.requestedWebsite = nil
+      if requestSheet == nil && !monitor.isAllowed(.website(host)) {
+        requestSheet = .access(.website(host))
+      }
+    }
     .alert(
       "删除模式？",
       isPresented: Binding(
@@ -186,9 +193,16 @@ struct ProfileWindow: View {
           Text("\(app.name) 暂时受限")
             .font(.headline).accessibilityIdentifier("interceptedApplication")
         }
-        let reason = session.profile.applicationMode == .allow ? "不在应用白名单中" : "在应用黑名单中"
-        Text("「\(session.profile.name)」已启用，\(app.name) \(reason)。")
-          .accessibilityIdentifier("interceptionReason")
+        if app.id == FocusMonitor.chromeID && monitor.chromeDisconnected {
+          Text("Chrome 扩展已超过 10 秒未同步，网站限制可能失效。")
+            .accessibilityIdentifier("interceptionReason")
+          Button("检查连接与修复方法") { showConnection = true }
+            .accessibilityIdentifier("repairChrome")
+        } else {
+          let reason = session.profile.applicationMode == .allow ? "不在应用白名单中" : "在应用黑名单中"
+          Text("「\(session.profile.name)」已启用，\(app.name) \(reason)。")
+            .accessibilityIdentifier("interceptionReason")
+        }
         Text("本次专注结束于 \(session.event.end.formatted(date: .abbreviated, time: .shortened))")
           .foregroundStyle(.secondary).accessibilityIdentifier("interceptionEnd")
         if !app.hideRequested {
@@ -197,7 +211,7 @@ struct ProfileWindow: View {
         HStack {
           Button("继续专注", action: applicationGuard.dismiss)
             .buttonStyle(.borderedProminent).accessibilityIdentifier("dismissInterception")
-          Button("临时放行此应用…") { requestSheet = .access(app.id) }
+          Button("临时放行此应用…") { requestSheet = .access(.application(app.id)) }
             .accessibilityIdentifier("unlockInterceptedApp")
         }
       }.padding(.vertical, 6)

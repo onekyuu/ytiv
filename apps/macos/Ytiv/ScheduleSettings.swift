@@ -89,12 +89,19 @@ struct ScheduleSettings: View {
         Section("Chrome 扩展") {
           Text(bridgeReady ? "本机通信已就绪" : "本机通信不可用，请检查是否重复启动。")
             .accessibilityIdentifier("chromeConnection")
+          if let allowed = monitor.chromeIncognitoAllowed {
+            Text(allowed ? "最近同步的配置已授权无痕窗口。" : "最近同步的配置未授权无痕窗口。")
+          } else if bridgeReady {
+            Text("尚未同步或连接已中断，请确认扩展已启用。")
+          }
+          Text("每个 Chrome 配置文件都需单独安装并启用扩展。如需保护无痕窗口，在扩展详情中开启「在无痕模式下启用」。")
+            .foregroundStyle(.secondary).accessibilityIdentifier("chromeCoverage")
+          if monitor.chromeDisconnected {
+            Text("扩展未同步。可临时放行 Chrome，打开 chrome://extensions，启用或重新加载 Ytiv。检查本机宿主注册路径，连接恢复后自动解除此限制。")
+          }
           if let lastHandshake {
             LabeledContent(
               "最近一次握手", value: lastHandshake.formatted(date: .abbreviated, time: .standard))
-          } else if bridgeReady {
-            Text("本次启动尚未收到握手。请从 Chrome 扩展发起连接检查。")
-              .foregroundStyle(.secondary)
           }
         }
         DisclosureGroup("单个日历只读检查") { CalendarCheck() }

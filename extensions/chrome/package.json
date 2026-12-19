@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc && cp manifest.json popup.html dist/",
+    "build": "tsc && cp manifest.json popup.html blocked.html blocked.css dist/",
+    "test:exit": "npm run build && YTIV_TEST_EXIT=1 node --test --test-name-pattern=\"Mac exit\" tests/chrome.integration.js",
+    "test:mac": "npm run build && bash scripts/test-mac.sh",
+    "test:browser": "npm run build && node --test tests/chrome.integration.js",
     "test": "npm run build && node --test tests/*.test.js"
   },
   "devDependencies": {
     "@types/chrome": "0.3.10",
+    "playwright-core": "1.64.0",
     "typescript": "5.9.3"
   }
 }

@@ -8,10 +8,19 @@ if (status && retry) {
     retry.disabled = true;
     status.textContent = "正在连接 Mac 客户端…";
     try {
-      const connected = await checkConnection((host, message) =>
-        chrome.runtime.sendNativeMessage(host, message),
-      );
-      status.textContent = connected ? "已连接到 Ytiv" : "客户端响应无法识别";
+      const synced = await chrome.runtime.sendMessage("connection");
+      const connected =
+        synced === true ||
+        (await checkConnection((host, message) =>
+          chrome.runtime.sendNativeMessage(host, message),
+        ));
+      if (synced === true) {
+        status.textContent = "已连接到 Ytiv · 当前配置正在同步";
+      } else {
+        status.textContent = connected
+          ? "本机通信正常，等待规则同步…"
+          : "客户端响应无法识别";
+      }
     } catch {
       status.textContent = "请启动 Ytiv 并检查本机宿主注册。";
     } finally {
@@ -19,6 +28,13 @@ if (status && retry) {
     }
   };
 
+  chrome.extension.isAllowedIncognitoAccess((allowed) => {
+    const coverage = document.querySelector(".coverage");
+    if (coverage)
+      coverage.textContent = allowed
+        ? "此配置的无痕窗口已授权。"
+        : "无痕窗口未授权。请在扩展管理 → Ytiv → 详情中开启「在无痕模式下启用」。";
+  });
   retry.addEventListener("click", refresh);
   await refresh();
 }

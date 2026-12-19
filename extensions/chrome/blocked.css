@@ -1,0 +1,104 @@
+body {
+  background: #f6f7f3;
+  color: #193b34;
+  display: grid;
+  font:
+    1rem/1.6 system-ui,
+    sans-serif;
+  margin: 0;
+  min-height: 100dvh;
+  place-items: center;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 32rem;
+  overflow-wrap: anywhere;
+  padding: 2rem;
+  width: 100%;
+}
+
+header {
+  align-items: center;
+  display: flex;
+  font-size: 1.25rem;
+  font-weight: 650;
+  gap: 0.55rem;
+}
+
+.clock {
+  border: 3px solid;
+  border-radius: 50%;
+  height: 1.25rem;
+  position: relative;
+  width: 1.25rem;
+}
+
+.clock::before {
+  border-bottom: 2px solid;
+  border-left: 2px solid;
+  content: "";
+  height: 35%;
+  left: 45%;
+  position: absolute;
+  top: 14%;
+  width: 25%;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 600;
+  margin: 2.5rem 0 0;
+}
+
+.site,
+dt,
+p {
+  color: #506b63;
+}
+
+.site {
+  margin: 0.25rem 0 2rem;
+}
+
+dl {
+  border-block: 1px solid #cdd9d2;
+  margin: 0 0 2rem;
+  padding: 1rem 0;
+}
+
+dl div {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.4rem 0;
+}
+
+dt {
+  flex-shrink: 0;
+}
+
+dd {
+  font-weight: 600;
+  margin: 0;
+  text-align: right;
+}
+
+button {
+  background: #205c4e;
+  border: 0;
+  border-radius: 0.65rem;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.7rem 1.25rem;
+}
+
+button:hover {
+  background: #173f36;
+}
+
+button:focus-visible {
+  outline: 3px solid #287963;
+  outline-offset: 4px;
+}

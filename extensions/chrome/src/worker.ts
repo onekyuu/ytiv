@@ -1,0 +1,183 @@
+import { readSnapshot, type Snapshot } from "./protocol.js";
+import { connect, isConnected, requestUnlock } from "./native.js";
+import { isRestricted, websiteHost } from "./sites.js";
+
+let state: Snapshot | null = null;
+const tabPrefix = chrome.extension.inIncognitoContext ? "private:" : "blocked:";
+const blockedPage = chrome.runtime.getURL("blocked.html");
+
+// A navigation, timer and wake-up alarm may report the same tab together.
+const checking = new Map<number, Promise<void>>();
+function checkTab(id: number): Promise<void> {
+  const previous = checking.get(id) ?? Promise.resolve();
+  const work = previous
+    .catch(() => undefined)
+    .then(() => redirectIfNeeded(id))
+    .finally(() => {
+      if (checking.get(id) === work) checking.delete(id);
+    });
+  checking.set(id, work);
+  return work;
+}
+
+async function redirectIfNeeded(id: number) {
+  await ready;
+  const tab = await chrome.tabs.get(id);
+  const address = tab.pendingUrl || tab.url;
+  if (!address || !isRestricted(state, address, Date.now())) return;
+  await chrome.storage.session.set({ [tabKey(id)]: address });
+  const current = await chrome.tabs.get(id);
+  if (
+    (current.pendingUrl || current.url) !== address ||
+    !isRestricted(state, address, Date.now())
+  )
+    return;
+  await chrome.tabs.update(id, { url: blockedPage });
+}
+
+chrome.tabs.onUpdated.addListener((id, change) => {
+  if (change.url || change.status === "loading") {
+    void checkTab(id).catch(() =>
+      console.warn("Ytiv: tab unavailable during navigation"),
+    );
+  }
+});
+
+async function scanTabs() {
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(
+    tabs.map(async (tab) => {
+      if (tab.id !== undefined)
+        await checkTab(tab.id).catch(() =>
+          console.warn("Ytiv: tab closed during scan"),
+        );
+    }),
+  );
+}
+
+let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+
+const expiryAlarm = "ytiv-expiry";
+
+function refreshTabs() {
+  void scanTabs().catch(() => console.warn("Ytiv: tab scan unavailable"));
+}
+
+function onDeadline() {
+  clearTimeout(deadlineTimer);
+  const now = Date.now();
+  if (state?.type === "state") {
+    if (state.endMs <= now) {
+      // Retain the watermark so a replay cannot resurrect an expired session.
+      state = {
+        type: "clear",
+        v: 1,
+        instance: state.instance,
+        revision: state.revision,
+      };
+    } else {
+      const grants = Object.fromEntries(
+        Object.entries(state.grants).filter(([, end]) => end > now),
+      );
+      state = { ...state, grants };
+    }
+  }
+  if (state) {
+    // Refresh open block pages too, even if a user never clicked Return during a grant.
+    void chrome.storage.session
+      .set({ snapshot: state })
+      .catch(() => console.warn("Ytiv: unable to save rules"));
+  }
+  if (state?.type !== "state") {
+    void chrome.alarms
+      .clear(expiryAlarm)
+      .catch(() => console.warn("Ytiv: alarm unavailable"));
+    return;
+  }
+  const next = Math.min(state.endMs, ...Object.values(state.grants));
+  // The timer handles short grants. The alarm wakes a suspended MV3 worker.
+  void chrome.alarms
+    .create(expiryAlarm, { when: next })
+    .catch(() => console.warn("Ytiv: alarm unavailable"));
+  deadlineTimer = setTimeout(onDeadline, Math.min(next - now, 2_147_483_647));
+  refreshTabs();
+}
+
+async function restore() {
+  const saved = await chrome.storage.session.get("snapshot").catch(() => null);
+  state = readSnapshot(saved?.snapshot);
+  onDeadline();
+  connect((next) => {
+    if (state?.instance === next.instance && state.revision >= next.revision)
+      return;
+    state = next;
+    onDeadline();
+  });
+}
+
+const ready = restore();
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== expiryAlarm) return;
+  void ready.then(() => {
+    if (state?.type !== "state") return;
+    // A running worker may already have processed this alarm using its timer.
+    const next = Math.min(state.endMs, ...Object.values(state.grants));
+    if (next <= Date.now()) onDeadline();
+  });
+});
+
+function tabKey(id: number) {
+  return tabPrefix + id;
+}
+
+chrome.tabs.onRemoved.addListener((id) => {
+  void chrome.storage.session
+    .remove(tabKey(id))
+    .catch(() => console.warn("Ytiv: tab cleanup failed"));
+});
+
+async function handlePage(id: number, action: string) {
+  await ready;
+  const key = tabKey(id);
+  const address: unknown = (await chrome.storage.session.get(key))[key];
+  if (typeof address !== "string") return null;
+  const host = websiteHost(address);
+  const tab = await chrome.tabs.get(id);
+  if (!host || (tab.pendingUrl || tab.url) !== blockedPage) return null;
+  const restricted = isRestricted(state, address, Date.now());
+  if (action === "return" && !restricted) {
+    await chrome.tabs.update(id, { url: address });
+    return { returned: true };
+  }
+  if (restricted && state?.type === "state") {
+    const snapshot = state;
+    const accepted =
+      action === "unlock" && (await requestUnlock(host, snapshot));
+    return {
+      host,
+      restricted,
+      name: snapshot.name,
+      endMs: snapshot.endMs,
+      accepted,
+    };
+  }
+  return { host, restricted };
+}
+
+chrome.runtime.onMessage.addListener((action: unknown, sender, respond) => {
+  if (
+    action === "connection" &&
+    sender.url === chrome.runtime.getURL("popup.html")
+  ) {
+    respond(isConnected());
+    return false;
+  }
+  if (
+    sender.url !== blockedPage ||
+    sender.tab?.id === undefined ||
+    (action !== "status" && action !== "return" && action !== "unlock")
+  )
+    return false;
+  handlePage(sender.tab.id, action).then(respond, () => respond(null));
+  return true;
+});

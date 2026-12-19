@@ -175,6 +175,82 @@ final class ApplicationGuardTests: XCTestCase {
     XCTAssertEqual(workspace.activeID, "test.chat")
   }
 
+  func testChromeDisconnectGraceRecoveryAndTemporaryAccess() async {
+    let chrome = "com.google.Chrome"
+    var mode = profile
+    mode.applicationMode = .unrestricted
+    mode.websiteMode = .allow
+    mode.domains = ["chatgpt.com"]
+    var clock = 0.0
+    var running = false
+    let time = start
+    let item = event
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { time }, uptime: { clock },
+      chromeRunning: { running }, read: { _ in [item] })
+    let connection = ChromeSession(monitor: monitor)
+    let sync = Data(#"{"v":1,"type":"sync","incognito":false}"#.utf8)
+    let workspace = Workspace()
+    workspace.activeID = chrome
+    let guardApps = ApplicationGuard(monitor: monitor, frontmost: workspace.frontmost)
+    guardApps.start()
+    defer { guardApps.stop() }
+    await monitor.refresh()
+    clock = 30
+    running = true
+    await monitor.refresh()
+    clock += 5
+    _ = connection.reply(to: sync)
+    await monitor.refresh()
+    clock += 9
+    await monitor.refresh()
+    await settle()
+    XCTAssertEqual(workspace.activeID, chrome)
+    clock += 2
+    await monitor.refresh()
+    await settle()
+    XCTAssertNil(workspace.activeID)
+    XCTAssertEqual(guardApps.interruption?.id, chrome)
+    XCTAssertTrue(monitor.isAllowed(.application("md.obsidian")))
+    monitor.beginHold(.application(chrome), reason: "修复扩展")
+    clock += 30
+    XCTAssertTrue(monitor.completeHold())
+    await settle()
+    XCTAssertEqual(workspace.activeID, chrome)
+    clock += 180
+    await monitor.refresh()
+    await settle()
+    XCTAssertNil(workspace.activeID)
+    _ = connection.reply(to: sync)
+    await settle()
+    XCTAssertNil(guardApps.interruption)
+    workspace.activate(chrome)
+    await settle()
+    XCTAssertEqual(workspace.activeID, chrome)
+  }
+
+  func testCoverageReflectsSyncWithoutRestrictingUnfilteredChrome() async {
+    var mode = profile
+    mode.applicationMode = .unrestricted
+    let item = event
+    let time = start
+    var clock = 0.0
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { time }, uptime: { clock },
+      chromeRunning: { true }, read: { _ in [item] })
+    let connection = ChromeSession(monitor: monitor)
+    await monitor.refresh()
+    XCTAssertNil(monitor.chromeIncognitoAllowed)
+    _ = connection.reply(to: Data(#"{"v":1,"type":"sync","incognito":false}"#.utf8))
+    XCTAssertEqual(monitor.chromeIncognitoAllowed, false)
+    _ = connection.reply(to: Data(#"{"v":1,"type":"sync","incognito":true}"#.utf8))
+    XCTAssertEqual(monitor.chromeIncognitoAllowed, true)
+    clock = 15
+    await monitor.refresh()
+    XCTAssertNil(monitor.chromeIncognitoAllowed)
+    XCTAssertTrue(monitor.isAllowed(.application("com.google.Chrome")))
+  }
+
   func testHideRefusalShowsFallbackWithoutRepeatedFocusStealing() async {
     let item = event
     let mode = profile

@@ -7,7 +7,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
   let library: ProfileLibrary
   let monitor: FocusMonitor
   let applicationGuard: ApplicationGuard
-  let server = HandshakeServer()
+  let server: HandshakeServer?
   private var statusItem: NSStatusItem?
   private var startup: Task<Void, Never>?
   var openMain: (() -> Void)?
@@ -23,6 +23,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     let library = ProfileLibrary(url: directory.appendingPathComponent("settings.json"))
     self.library = library
     monitor = Self.makeMonitor(library: library, environment: environment)
+    server = HandshakeServer(monitor: monitor)
     applicationGuard = ApplicationGuard(monitor: monitor, frontmost: ForegroundApp.current)
     super.init()
     library.selection = nil
@@ -66,6 +67,10 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     item.button?.action = #selector(showStatus)
     updateStatusItem()
     applicationGuard.showStatus = { [weak self] in self?.showStatus() }
+    server?.session.showUnlock = { [weak self] host in
+      self?.monitor.requestedWebsite = host
+      self?.showStatus()
+    }
     applicationGuard.start()
     startup = Task { await monitor.start() }
   }

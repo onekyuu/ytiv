@@ -64,5 +64,6 @@ schemes:
       targets:
         Ytiv: all
         YtivTestPad: [test]
+        YtivHost: [test]
     test:
       targets: [YtivUITests]

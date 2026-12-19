@@ -12,6 +12,7 @@
 		15B17005F43F96AF44FD1595 /* ProfileLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7231403481DA31C0E8ECFA /* ProfileLibrary.swift */; };
 		18D450F10848F2AEDC4D37A4 /* HostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D2A1B676C35A8E67571BB83 /* HostTests.swift */; };
 		3714454BF8519F27FCADA701 /* YtivApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF27CAF93B3610A6168D13E /* YtivApp.swift */; };
+		549B1F7B6867C29E5C7ABB7A /* ChromeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89EA30F71984B77B2175DA10 /* ChromeSession.swift */; };
 		5CF9AA451ED67D23F134DA9A /* ProfileLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */; };
 		5F5C7BEBE5013FDAF9DC1CF5 /* ScheduleSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B266B36693A00077D64B2E /* ScheduleSettings.swift */; };
 		6DEDDE65CC2EB21AB970DC12 /* ProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */; };
@@ -88,6 +89,7 @@
 		7BE417C0E16AC4A4CAE8E088 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		7C3517D18E47450075E4043C /* YtivHost */ = {isa = PBXFileReference; includeInIndex = 0; path = YtivHost; sourceTree = BUILT_PRODUCTS_DIR; };
 		8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRuntime.swift; sourceTree = "<group>"; };
+		89EA30F71984B77B2175DA10 /* ChromeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeSession.swift; sourceTree = "<group>"; };
 		8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarProbeTests.swift; sourceTree = "<group>"; };
 		8C275DEBE55B5A50F648666B /* ProfileFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileFields.swift; sourceTree = "<group>"; };
 		95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileLibraryTests.swift; sourceTree = "<group>"; };
@@ -172,6 +174,7 @@
 				8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */,
 				DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */,
 				486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */,
+				89EA30F71984B77B2175DA10 /* ChromeSession.swift */,
 				FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */,
 				CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */,
 				F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */,
@@ -397,6 +400,7 @@
 				9DFCFA380C4CB5D2B6DB6F86 /* Bridge.swift in Sources */,
 				B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */,
 				B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */,
+				549B1F7B6867C29E5C7ABB7A /* ChromeSession.swift in Sources */,
 				895399CD4D66EB9065C4976A /* EndSessionSheet.swift in Sources */,
 				13128C5D870E20FD32E2D4CF /* FocusMonitor.swift in Sources */,
 				842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */,

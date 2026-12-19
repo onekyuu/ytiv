@@ -1,3 +1,4 @@
+import FocusCore
 import XCTest
 
 @testable import Ytiv
@@ -5,9 +6,12 @@ import XCTest
 final class HostTests: XCTestCase {
   private let origin = "chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/"
 
-  func testChromeReceivesAppReply() throws {
+  @MainActor
+  func testChromeReceivesAppReply() async throws {
     let start = Date()
-    let data = try exchange(from: origin, message: #"{"type":"ping"}"#)
+    let data = try await Task.detached { [self] in
+      try exchange(from: origin, message: #"{"type":"ping"}"#)
+    }.value
     let size = try XCTUnwrap(
       data.prefix(4).withUnsafeBytes {
         $0.count == 4 ? $0.loadUnaligned(as: UInt32.self) : nil
@@ -17,6 +21,103 @@ final class HostTests: XCTestCase {
     XCTAssertEqual(reply, ["type": "pong", "client": "Ytiv"])
     let last = try XCTUnwrap(HandshakeServer.lastHandshake)
     XCTAssertGreaterThanOrEqual(last, start)
+  }
+
+  func testSyncReturnsCompleteIdleStateOnEveryConnection() async throws {
+    for _ in 0..<2 {
+      let data = try exchange(from: origin, message: #"{"type":"sync","v":1,"incognito":false}"#)
+      XCTAssertGreaterThan(data.count, 4, "Missing native state")
+      guard data.count > 4 else { return }
+      let response = try XCTUnwrap(
+        try JSONSerialization.jsonObject(with: data.dropFirst(4)) as? [String: Any])
+      XCTAssertEqual(response["type"] as? String, "clear")
+      XCTAssertEqual(response["v"] as? Int, 1)
+      XCTAssertNotNil(response["instance"] as? String)
+      XCTAssertNotNil(response["revision"] as? Int)
+    }
+  }
+
+  @MainActor
+  func testSiteRequestIsPinnedToOneRevisionAndGrantHasConfiguredDuration() async throws {
+    let time = Date(timeIntervalSince1970: 1000)
+    var item = FocusEvent(
+      id: "one", title: "#jp", notes: "", calendarName: "test",
+      start: time, end: Date(timeIntervalSince1970: 2000), isAllDay: false, isCancelled: false)
+    var mode = FocusProfile(name: "面试")
+    mode.tags = ["#jp"]
+    mode.websiteMode = .block
+    mode.domains = ["youtube.com"]
+    let sync = Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8)
+    let request = Data(
+      #"{"v":1,"type":"unlock","instance":"client-A","revision":1,"host":"www.youtube.com"}"#.utf8)
+    for duration in [3, 5] {
+      item.title = "#jp"
+      var clock = 0.0
+      var modes = [mode]
+      let monitor = FocusMonitor(
+        profiles: { modes }, now: { time.addingTimeInterval(clock) },
+        uptime: { clock }, accessMinutes: { duration }, read: { _ in [item] })
+      let session = ChromeSession(monitor: monitor, instance: "client-A")
+      var targets: [String] = []
+      session.showUnlock = { targets.append($0) }
+      await monitor.refresh()
+      _ = session.reply(to: sync)
+      _ = session.reply(to: request)
+      XCTAssertEqual(targets, ["www.youtube.com"])
+      XCTAssertFalse(monitor.isAllowed(.website("www.youtube.com")))
+      monitor.beginHold(.website("www.youtube.com"), reason: "课程")
+      clock = 30
+      XCTAssertTrue(monitor.completeHold())
+      let response = try XCTUnwrap(session.reply(to: sync))
+      let state = try XCTUnwrap(try JSONSerialization.jsonObject(with: response) as? [String: Any])
+      XCTAssertEqual(
+        state["grants"] as? [String: Int], ["www.youtube.com": (1030 + duration * 60) * 1000])
+      modes = [mode.duplicate()]
+      item.title = "#reading"
+      modes[0].tags = ["#reading"]
+      modes[0].isEnabled = true
+      await monitor.refresh()
+      _ = session.reply(to: request)
+      XCTAssertEqual(targets.count, 1)
+      XCTAssertFalse(monitor.isAllowed(.website("www.youtube.com")))
+    }
+  }
+
+  @MainActor
+  func testSharedProtocolReplacesRulesAndClearsAtEnd() async throws {
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
+        "fixtures/chrome-protocol.json")
+    let samples = try XCTUnwrap(
+      try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+    let sync = try JSONSerialization.data(withJSONObject: XCTUnwrap(samples["sync"]))
+    var time = Date(timeIntervalSince1970: 1000)
+    let item = FocusEvent(
+      id: "private", title: "私密 #jp", notes: "不发送", calendarName: "test",
+      start: time, end: Date(timeIntervalSince1970: 2000), isAllDay: false, isCancelled: false)
+    var mode = FocusProfile(name: "面试")
+    mode.tags = ["#jp"]
+    mode.websiteMode = .block
+    mode.domains = ["youtube.com"]
+    let monitor = FocusMonitor(profiles: { [mode] }, now: { time }, read: { _ in [item] })
+    let session = ChromeSession(monitor: monitor, instance: "client-A")
+    await monitor.refresh()
+    for key in ["state", "state", "clear"] {
+      if key == "clear" {
+        time = item.end
+        await monitor.refresh()
+      }
+      let reply = try XCTUnwrap(session.reply(to: sync))
+      XCTAssertEqual(
+        try JSONSerialization.jsonObject(with: reply) as? NSDictionary,
+        samples[key] as? NSDictionary)
+    }
+    for invalid in try XCTUnwrap(samples["invalidRequests"] as? [Any]) {
+      XCTAssertNil(
+        session.reply(
+          to: try JSONSerialization.data(withJSONObject: invalid, options: .fragmentsAllowed)))
+    }
   }
 
   private func exchange(from sender: String, message: String) throws -> Data {
@@ -42,7 +143,7 @@ final class HostTests: XCTestCase {
     XCTAssertTrue(data.isEmpty)
   }
 
-  func testRejectsUnknownMessage() throws {
+  func testRejectsUnknownMessage() async throws {
     XCTAssertTrue(try exchange(from: origin, message: #"{"type":"unknown"}"#).isEmpty)
   }
 }

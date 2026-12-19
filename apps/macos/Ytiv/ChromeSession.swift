@@ -1,0 +1,75 @@
+import FocusCore
+import Foundation
+
+@MainActor
+final class ChromeSession {
+  var showUnlock: ((String) -> Void)?
+  private let monitor: FocusMonitor
+  private let instance: String
+  private var revision = 0
+  private var last: Rules?
+
+  init(monitor: FocusMonitor, instance: String = UUID().uuidString) {
+    self.monitor = monitor
+    self.instance = instance
+  }
+
+  private struct Rules: Equatable {
+    let occurrence: String
+    let profile: FocusProfile
+    let end: Date
+    let grants: [String: Int64]
+  }
+
+  func reply(to data: Data) -> Data? {
+    if let ping = try? JSONDecoder().decode([String: String].self, from: data),
+      ping == ["type": "ping"]
+    {
+      return Data(#"{"type":"pong","client":"Ytiv"}"#.utf8)
+    }
+    struct Request: Decodable {
+      let type: String
+      let v: Int
+      let incognito: Bool?
+      let instance: String?
+      let revision: Int?
+      let host: String?
+    }
+    guard let request = try? JSONDecoder().decode(Request.self, from: data),
+      request.v == 1
+    else { return nil }
+    let rules = monitor.websiteSession.map {
+      Rules(
+        occurrence: $0.event.id, profile: $0.profile, end: $0.event.end,
+        grants: monitor.websiteGrants)
+    }
+    if rules != last {
+      revision += 1
+      last = rules
+    }
+    if request.type == "unlock" {
+      guard let host = request.host, FocusProfile.domain(host) == host else { return nil }
+      let accepted =
+        request.instance == instance && request.revision == revision && rules != nil
+        && !monitor.isAllowed(.website(host)) && showUnlock != nil
+      if accepted { showUnlock?(host) }
+      return try? JSONSerialization.data(withJSONObject: [
+        "type": "unlockResult", "v": 1, "accepted": accepted,
+      ])
+    }
+    guard request.type == "sync", let incognito = request.incognito else { return nil }
+    monitor.receivedChromeSync(incognito: incognito)
+    var response: [String: Any] = [
+      "type": "clear", "v": 1, "instance": instance, "revision": revision,
+    ]
+    if let rules {
+      response["type"] = "state"
+      response["name"] = rules.profile.name
+      response["mode"] = rules.profile.websiteMode.rawValue
+      response["domains"] = rules.profile.domains
+      response["endMs"] = Int64(rules.end.timeIntervalSince1970 * 1000)
+      response["grants"] = rules.grants
+    }
+    return try? JSONSerialization.data(withJSONObject: response)
+  }
+}

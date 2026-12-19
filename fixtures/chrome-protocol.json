@@ -1,0 +1,11 @@
+{
+  "sync": {"v":1,"type":"sync","incognito":false},
+  "state": {
+    "v":1,"type":"state","instance":"client-A","revision":1,
+    "name":"面试","mode":"block","domains":["youtube.com"],"endMs":2000000,"grants":{}
+  },
+  "clear": {"v":1,"type":"clear","instance":"client-A","revision":2},
+  "unlock": {"v":1,"type":"unlock","instance":"client-A","revision":1,"host":"www.youtube.com"},
+  "invalidRequests": [null,{"v":1,"type":"sync"},{"type":"sync","v":2,"incognito":true},{"type":"sync","v":1,"incognito":"yes"}],
+  "invalidReplies": [null,{"v":1,"type":"clear","instance":"client-A"},{"type":"clear","v":2,"instance":"client-A","revision":9}]
+}

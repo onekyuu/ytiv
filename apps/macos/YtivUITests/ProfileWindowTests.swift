@@ -95,6 +95,7 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(app.switches["calendarScheduling"].waitForExistence(timeout: 2))
     XCTAssertTrue(app.staticTexts["calendarPermission"].exists)
     XCTAssertTrue(app.staticTexts["chromeConnection"].exists)
+    XCTAssertTrue(app.staticTexts["chromeCoverage"].exists)
     XCTAssertTrue(app.switches["launchAtLogin"].exists)
     app.buttons["doneSettings"].click()
     XCTAssertTrue(app.buttons["createProfile"].isEnabled)
@@ -111,6 +112,27 @@ final class ProfileWindowTests: XCTestCase {
     app.buttons["doneSettings"].click()
     app.buttons["scheduleSettings"].click()
     XCTAssertEqual(picker.value as? String, "5 分钟")
+  }
+
+  func testChromeUnlockPinsTheRequestedSite() throws {
+    guard ProcessInfo.processInfo.environment["YTIV_TEST_CHROME"] == "1" else {
+      throw XCTSkip("Run npm run test:mac with Chrome for Testing.")
+    }
+    let app = try launchIsolatedApp(withSchedule: true)
+    XCTAssertTrue(app.staticTexts["currentEvent"].waitForExistence(timeout: 12))
+    let target = app.staticTexts["blockedTarget"]
+    XCTAssertTrue(target.waitForExistence(timeout: 35))
+    XCTAssertEqual(target.value as? String, "www.youtube.com")
+    XCTAssertFalse(app.textFields["accessHost"].exists)
+    let reason = app.textFields["exceptionReason"]
+    reason.click()
+    reason.typeText("123")
+    let center = app.buttons["holdAccess"].coordinate(
+      withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    center.click(forDuration: 31, thenDragTo: center)
+    XCTAssertTrue(app.staticTexts["activeGrant"].waitForExistence(timeout: 4))
+    // Let the isolated browser receive the grant before teardown.
+    sleep(4)
   }
 
   func testTemporaryAccessRequiresHolding() throws {

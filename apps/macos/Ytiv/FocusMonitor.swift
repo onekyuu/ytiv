@@ -21,6 +21,36 @@ enum CalendarAccess {
 @MainActor
 @Observable
 final class FocusMonitor {
+  nonisolated static let chromeID = "com.google.Chrome"
+  private static let connectionGrace: TimeInterval = 10
+  private var connectionRequiredSince: TimeInterval?
+  private var lastChromeSync: TimeInterval?
+  private(set) var chromeDisconnected = false
+  private(set) var chromeIncognitoAllowed: Bool?
+
+  func receivedChromeSync(incognito: Bool) {
+    chromeIncognitoAllowed = incognito
+    lastChromeSync = uptime()
+    chromeDisconnected = false
+  }
+
+  private func checkChromeConnection() {
+    if let lastChromeSync, uptime() - lastChromeSync > Self.connectionGrace {
+      chromeIncognitoAllowed = nil
+    }
+    guard let session = websiteSession, session.profile.permits(appID: Self.chromeID),
+      chromeRunning()
+    else {
+      connectionRequiredSince = nil
+      chromeDisconnected = false
+      return
+    }
+    let time = uptime()
+    let start = connectionRequiredSince ?? time
+    connectionRequiredSince = start
+    chromeDisconnected = time - max(lastChromeSync ?? start, start) > Self.connectionGrace
+  }
+
   private static let rescanInterval: TimeInterval = 5 * 60
   private static let retryInterval: TimeInterval = 30
   private(set) var access: CalendarAccess
@@ -28,6 +58,7 @@ final class FocusMonitor {
   private let profiles: () -> [FocusProfile]
   private let now: () -> Date
   private let uptime: () -> TimeInterval
+  private let chromeRunning: () -> Bool
   private let accessMinutes: () -> Int
   private var exceptions = FocusExceptions()
   // Use occurrence IDs so the next repeat of an event remains eligible.
@@ -38,9 +69,13 @@ final class FocusMonitor {
   private var subscriptions = Set<AnyCancellable>()
   private var pending: Task<Void, Never>?
   private var revision = 0
+  var requestedWebsite: String?
   private(set) var current: FocusSession? {
     didSet {
       if oldValue?.event.id != current?.event.id || oldValue?.profile.id != current?.profile.id {
+        connectionRequiredSince = nil
+        chromeDisconnected = false
+        requestedWebsite = nil
         exceptions = FocusExceptions()
       }
     }
@@ -55,6 +90,9 @@ final class FocusMonitor {
       let parts = elapsed.components
       return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
     },
+    chromeRunning: @escaping () -> Bool = {
+      !NSRunningApplication.runningApplications(withBundleIdentifier: FocusMonitor.chromeID).isEmpty
+    },
     access: @escaping () -> CalendarAccess = { .granted },
     accessMinutes: @escaping () -> Int = { FocusSettings().temporaryAccessMinutes },
     read: @escaping (Date) async throws -> [FocusEvent]
@@ -64,6 +102,7 @@ final class FocusMonitor {
     self.access = access()
     self.now = now
     self.uptime = uptime
+    self.chromeRunning = chromeRunning
     self.accessMinutes = accessMinutes
     self.read = read
   }
@@ -147,6 +186,7 @@ final class FocusMonitor {
   }
 
   private func updateCountdown(at time: Date) {
+    checkChromeConnection()
     if !exceptions.grants.isEmpty { exceptions.expire(at: uptime()) }
     let seconds = current.map { max(0, Int(ceil($0.event.end.timeIntervalSince(time)))) } ?? 0
     if remaining != seconds { remaining = seconds }
@@ -166,6 +206,40 @@ final class FocusMonitor {
   }
   var secondsLeft: Int { exceptions.secondsLeft(at: uptime()) }
 
+  // Keep a stable wall-clock reference for Chrome, including across system clock corrections.
+  private var wallOrigin: Date?
+  var websiteGrants: [String: Int64] {
+    guard let session = websiteSession else { return [:] }
+    let tick = uptime()
+    let origin = now().addingTimeInterval(-tick)
+    if let previous = wallOrigin, abs(origin.timeIntervalSince(previous)) < 0.1 {
+      return deadlines(at: tick, origin: previous, end: session.event.end)
+    }
+    wallOrigin = origin
+    return deadlines(at: tick, origin: origin, end: session.event.end)
+  }
+
+  private func deadlines(at tick: TimeInterval, origin: Date, end: Date) -> [String: Int64] {
+    var result: [String: Int64] = [:]
+    for (target, expiry) in grants where expiry > tick {
+      guard case .website(let host) = target else { continue }
+      let deadline = min(end, origin.addingTimeInterval(expiry))
+      result[host] = Int64(deadline.timeIntervalSince1970 * 1000)
+    }
+    return result
+  }
+
+  var websiteSession: FocusSession? {
+    guard let active else { return nil }
+    let profile = active.profile
+    if profile.websiteMode == .unrestricted
+      || (profile.websiteMode == .block && profile.domains.isEmpty)
+    {
+      return nil
+    }
+    return active
+  }
+
   private var active: FocusSession? {
     let time = now()
     guard let current, current.event.start <= time, time < current.event.end,
@@ -178,7 +252,9 @@ final class FocusMonitor {
     guard let active else { return true }
     if exceptions.allows(target, at: uptime()) { return true }
     switch target {
-    case .application(let id): return active.profile.permits(appID: id)
+    case .application(let id):
+      if id == Self.chromeID && chromeDisconnected { return false }
+      return active.profile.permits(appID: id)
     case .website(let host): return active.profile.permitsWebsite(host)
     }
   }

@@ -135,6 +135,8 @@ public sealed class DesktopSession
     public bool HasGrant(AccessTarget target) => schedule.HasGrant(target, Clock.Elapsed);
     public void CancelRequest() => schedule.CancelRequest();
 
+    public TimeSpan? GrantDeadline(AccessTarget target) => schedule.GrantDeadline(target, Clock.Elapsed);
+
     public AccessTarget? PendingHold => schedule.PendingHold;
     public int SecondsLeft => (int)Math.Ceiling(schedule.RequestRemaining(Clock.Elapsed).TotalSeconds);
 

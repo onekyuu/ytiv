@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc && cp manifest.json popup.html blocked.html blocked.css dist/",
+    "build": "tsc && node scripts/copy-assets.js",
     "test:exit": "npm run build && YTIV_TEST_EXIT=1 node --test --test-name-pattern=\"Mac exit\" tests/chrome.integration.js",
     "test:calendar": "npm run build && bash scripts/test-mac.sh calendar",
     "test:connection": "npm run build && bash scripts/test-mac.sh connection",

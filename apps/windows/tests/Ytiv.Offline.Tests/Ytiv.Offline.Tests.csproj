@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Ytiv.Desktop/Ytiv.Desktop.csproj" />
+    <None Include="../../../../fixtures/chrome-protocol.json" Link="fixtures/chrome-protocol.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../fixtures/focus-timelines.json" Link="fixtures/focus-timelines.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../fixtures/calendars/*.json" LinkBase="fixtures/calendars" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

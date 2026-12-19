@@ -1,2 +1,4 @@
-// 协议接入前直接断开，不向 Chrome 的二进制通道写入文本。
-return 1;
+using Ytiv.NativeMessaging;
+
+using var pipe = new LocalPipe(LocalPipe.Name);
+return await Frames.Relay(args, Console.OpenStandardInput(), Console.OpenStandardOutput(), pipe.Send);

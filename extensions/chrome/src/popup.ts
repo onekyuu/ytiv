@@ -1,3 +1,4 @@
+import { nativeHost } from "./platform.js";
 import { checkConnection } from "./handshake.js";
 
 const status = document.querySelector('[role="status"]');
@@ -6,8 +7,12 @@ const retry = document.querySelector("button");
 if (status && retry) {
   const refresh = async () => {
     retry.disabled = true;
-    status.textContent = "正在连接 Mac 客户端…";
+    status.textContent = "正在连接本机客户端…";
     try {
+      if (!(await nativeHost())) {
+        status.textContent = "仅支持 Windows 与 macOS 客户端。";
+        return;
+      }
       const synced = await chrome.runtime.sendMessage("connection");
       const connected =
         synced === true ||

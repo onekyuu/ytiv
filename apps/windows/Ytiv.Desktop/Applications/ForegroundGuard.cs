@@ -41,10 +41,13 @@ public sealed class ForegroundGuard : IDisposable
     private readonly DesktopSession session;
     private readonly IWindows windows;
 
-    public ForegroundGuard(DesktopSession session, IWindows windows)
+    private readonly Browser.BrowserSession? browser;
+
+    public ForegroundGuard(DesktopSession session, IWindows windows, Browser.BrowserSession? browser = null)
     {
         this.session = session;
         this.windows = windows;
+        this.browser = browser;
         windows.Switched += Check;
         session.Changed += Check;
         Check();
@@ -82,7 +85,7 @@ public sealed class ForegroundGuard : IDisposable
         }
         var previous = attempted;
         attempted = null;
-        if (focus == null || focus.Profile.ApplicationMode == ListMode.Unrestricted) return;
+        if (focus == null || focus.Profile.ApplicationMode == ListMode.Unrestricted && browser?.Fallback != true) return;
         var handle = windows.Foreground;
         if (handle == 0) return;
         var window = windows.Inspect(handle);
@@ -92,7 +95,7 @@ public sealed class ForegroundGuard : IDisposable
             Warn();
             return;
         }
-        if (focus.Profile.Permits(id) ||
+        if (focus.Profile.Permits(id) && browser?.Restricts(id) != true ||
             session.HasGrant(new(TargetKind.Application, id))) return;
         if (previous == (window, focus.Event.Id))
         {

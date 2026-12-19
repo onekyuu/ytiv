@@ -12,4 +12,7 @@
     <PackageReference Include="AngleSharp" Version="1.11.2" />
     <ProjectReference Include="../Ytiv.Core/Ytiv.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../NativeMessaging/*.cs" LinkBase="NativeMessaging" />
+  </ItemGroup>
 </Project>

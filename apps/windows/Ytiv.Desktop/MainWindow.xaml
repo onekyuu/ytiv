@@ -226,6 +226,15 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header=" Chrome " x:Name="ChromeTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="6">
+                        <TextBlock Text="Chrome 集成" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap" Margin="0,12"/>
+                        <TextBlock TextWrapping="Wrap" Text="在 chrome://extensions 检查 Ytiv 是否已启用。每个配置需独立加载，无痕访问需另行授权。"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

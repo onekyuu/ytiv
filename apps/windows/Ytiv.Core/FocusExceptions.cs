@@ -35,6 +35,9 @@ public sealed partial class FocusSchedule
     public bool HasGrant(AccessTarget target, TimeSpan elapsed) =>
         grants.TryGetValue(target, out var deadline) && elapsed < deadline;
 
+    public TimeSpan? GrantDeadline(AccessTarget target, TimeSpan elapsed) =>
+        HasGrant(target, elapsed) ? grants[target] : null;
+
     public void CancelRequest() => pending = null;
 
     public bool RequestEnd(string reason, TimeSpan elapsed)

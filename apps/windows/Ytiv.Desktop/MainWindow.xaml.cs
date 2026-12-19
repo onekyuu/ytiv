@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         this.session = session;
         this.startup = startup;
         InitializeComponent();
+        Provider.ItemsSource = Enum.GetValues<Cloud.Source>();
         Login.IsEnabled = startup != null;
         Login.IsChecked = startup?.Enabled ?? false;
         session.Changed += RefreshStatus;
@@ -32,6 +33,8 @@ public partial class MainWindow : Window
         Workspace.IsEnabled = !session.NeedsRecovery;
         Minutes.Text = session.Settings.TemporaryAccessMinutes.ToString();
         LinkEnabled.IsChecked = session.Settings.LinkEnabled;
+        CalendarNames.ItemsSource = session.Settings.Calendars?.Active?.Resources.Select(r => r.Name).Distinct();
+        Provider.SelectedItem = session.Settings.Calendars?.Selected;
         Profiles.ItemsSource = session.Settings.Profiles;
         Profiles.SelectedIndex = Math.Min(selectedIndex, Profiles.Items.Count - 1);
         ShowEditor();
@@ -210,6 +213,7 @@ public partial class MainWindow : Window
 
     private void RefreshStatus()
     {
+        CloudSummary();
         StatusText.Text = session.Status;
         var current = session.Decision.Current;
         AccessPanel.Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
@@ -268,5 +272,11 @@ public partial class MainWindow : Window
         }
         Message.Text = "";
         OpenRelease(new(site ? TargetKind.Website : TargetKind.Application, value));
+    }
+
+    private void AddCalendar(object sender, RoutedEventArgs e)
+    {
+        if (CalendarNames.SelectedItem is string name)
+            Calendars.Text = string.Join(Environment.NewLine, Entries(Calendars.Text, ['\n']).Append(name).Distinct());
     }
 }

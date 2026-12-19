@@ -40,12 +40,16 @@ public sealed class DesktopSession
     public void Save(DesktopSettings settings)
     {
         store.Save(settings);
+        var changed = Settings.Calendars?.Active != settings.Calendars?.Active ||
+            Settings.LinkEnabled != settings.LinkEnabled;
         Settings = settings;
-        if (!settings.LinkEnabled)
+        if (changed || !settings.LinkEnabled)
         {
             events = [];
             schedule = new();
+            Decision = new(null, null);
         }
+        if (changed) SourceChanged?.Invoke();
         Tick();
     }
 
@@ -54,6 +58,13 @@ public sealed class DesktopSession
     private IReadOnlyList<FocusEvent> events = [];
     public IClock Clock { get; }
     public event Action? Changed;
+    internal event Action? BeforeTick;
+    internal event Action? SourceChanged;
+
+    internal void RetainCurrentOnly() =>
+        events = Decision.Current is { } current ? [current.Event] : [];
+
+    internal void ClearEvents() => events = [];
 
     public void Publish(IReadOnlyList<FocusEvent> items)
     {
@@ -75,6 +86,7 @@ public sealed class DesktopSession
 
     public void Tick()
     {
+        BeforeTick?.Invoke();
         Decision = schedule.Evaluate(events, Settings.Profiles, Clock.UtcNow);
         schedule.TemporaryAccessMinutes = Settings.TemporaryAccessMinutes;
         schedule.CompleteHold(Clock.Elapsed);

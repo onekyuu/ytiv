@@ -1,4 +1,6 @@
 using System.IO;
+using System.Net.Http;
+using Ytiv.Desktop.Cloud;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -221,5 +223,52 @@ public class DesktopTests
         var login = Control<CheckBox>(window, "Login");
         Assert.False(login.IsChecked);
         Assert.False(login.IsEnabled);
+    });
+
+    [InteractiveFact]
+    public Task CalendarControlsOfferSingleSourceAndNameSuggestions() => InWindow((window, store) =>
+    {
+        Assert.Equal(3, Control<ComboBox>(window, "Provider").Items.Count);
+        Assert.Empty(Control<ComboBox>(window, "CalendarNames").Items);
+        Assert.Equal(SelectionMode.Multiple, Control<ListBox>(window, "ResourcesList").SelectionMode);
+        Assert.False(Control<Button>(window, "ApplySource").IsEnabled);
+    });
+
+    private sealed class DirectoryResponse : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(
+                """{"items":[{"id":"one","summary":"学习"},{"id":"two","summary":"工作"}]}""") });
+    }
+
+    [InteractiveFact]
+    public Task CalendarApplyCancelAndDisconnect() => OnDesktop(() =>
+    {
+        var folder = Directory.CreateTempSubdirectory("ytiv-calendar-");
+        var store = new SettingsStore(folder.FullName);
+        var session = new DesktopSession(store);
+        var window = new MainWindow(session) { ShowActivated = false, ShowInTaskbar = false };
+        using var http = new HttpClient(new DirectoryResponse());
+        try
+        {
+            var manager = new CloudManager(session, new(folder.FullName), new(http));
+            window.Attach(manager, (_, _) => Task.FromResult(new Access("test", [1])));
+            window.Show();
+            Control<ComboBox>(window, "Provider").SelectedItem = Source.Google;
+            Click(window, "LoadCatalog");
+            var list = Control<ListBox>(window, "ResourcesList");
+            Assert.Equal(2, list.Items.Count);
+            list.SelectedIndex = 1;
+            Click(window, "ApplySource");
+            Assert.Equal("工作", Assert.Single(store.Load().Calendars!.Active!.Resources).Name);
+            Assert.Equal("工作", Control<ComboBox>(window, "CalendarNames").Items[0]);
+            Control<ComboBox>(window, "Provider").SelectedItem = Source.Notion;
+            Assert.Equal(SelectionMode.Single, list.SelectionMode);
+            Click(window, "CancelSource");
+            Assert.Equal(Source.Google, manager.Current?.Source);
+            Click(window, "DisconnectSource");
+            Assert.Null(manager.Current);
+        }
+        finally { window.Close(); folder.Delete(true); }
     });
 }

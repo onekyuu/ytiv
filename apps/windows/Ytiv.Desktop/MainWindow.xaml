@@ -124,6 +124,10 @@
                                     <Label Target="{Binding ElementName=Tags}" Content="完整标签（空格分隔）" Padding="0,8,0,4"/>
                                     <TextBox x:Name="Tags"/>
                                     <Label Target="{Binding ElementName=Calendars}" Content="日历名称（每行一个）" Padding="0,8,0,4"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="添加名称" Click="AddCalendar"/>
+                                        <ComboBox x:Name="CalendarNames" AutomationProperties.Name="当前来源日历名称"/>
+                                    </DockPanel>
                                     <TextBox x:Name="Calendars" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
                                     <Label Target="{Binding ElementName=Applications}" Content="应用标识（每行一个）" Padding="0,8,0,4"/>
                                     <ComboBox x:Name="AppPolicy" AutomationProperties.Name="应用策略" Padding="6" Margin="0,0,0,4">
@@ -152,11 +156,56 @@
                                   Margin="0,6,0,14" Click="SetLogin"/>
                         <CheckBox x:Name="LinkEnabled" Content="按日程自动切换专注模式" Margin="0,6"/>
                         <TextBlock TextWrapping="Wrap" Foreground="#496578" Margin="0,2,0,16"
-                                   Text="当前版本尚未连接云端日历。没有可用日程时不会启动专注。"/>
+                                   Text="先在「日程来源」中连接并选择日历。没有可用日程时不会启动专注。"/>
                         <Label Target="{Binding ElementName=Minutes}" Content="临时放行时长（分钟）" Padding="0,6"/>
                         <TextBox x:Name="Minutes" Width="120" HorizontalAlignment="Left"/>
                         <Button x:Name="SavePreferences" Content="保存设置(_S)" Click="SaveGeneral"
                                 HorizontalAlignment="Left" Margin="0,12"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header=" 日程来源 ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="640" HorizontalAlignment="Left" Margin="6">
+                        <TextBlock Text="日程来源" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="CloudStatus" Margin="0,8" TextWrapping="Wrap"/>
+                        <Label Target="{Binding ElementName=Provider}" Content="选择一个来源"/>
+                        <ComboBox x:Name="Provider" MinWidth="260" HorizontalAlignment="Left"/>
+                        <StackPanel x:Name="NotionConfig" Visibility="Collapsed">
+                            <TextBlock Text="只读取共享数据库中所选数据源、有明确起止时间的页面。请仅授予读取内容权限。" TextWrapping="Wrap" Margin="0,6"/>
+                            <Label Target="{Binding ElementName=DatabaseId}" Content="共享数据库 ID"/>
+                            <TextBox x:Name="DatabaseId"/>
+                            <Label Target="{Binding ElementName=NotionToken}" Content="内部连接令牌（仅首次或重连时输入）"/>
+                            <PasswordBox x:Name="NotionToken" Padding="6"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="LoadCatalog" Content="连接并读取目录" Click="LoadSource"/>
+                            <Button x:Name="DisconnectSource" Content="断开所选来源" Click="Disconnect"/>
+                            <Button x:Name="ManualRefresh" Content="刷新当前日程" Click="RefreshCloud"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="SourceNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        <Label Target="{Binding ElementName=ResourcesList}" Content="选择日历（可多选）或一个 Notion 数据源"/>
+                        <ListBox x:Name="ResourcesList" SelectionMode="Multiple" MinHeight="80" MaxHeight="155" SelectionChanged="ResourceChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Id}" Margin="12,0" Foreground="#45626A"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel x:Name="NotionFields" Visibility="Collapsed">
+                            <Label Target="{Binding ElementName=DateColumn}" Content="日期属性"/>
+                            <ComboBox x:Name="DateColumn" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+                            <Label Target="{Binding ElementName=MemoColumn}" Content="备注属性（可选）"/>
+                            <ComboBox x:Name="MemoColumn" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="ApplySource" Content="确认使用" IsEnabled="False" Click="ConfirmSource"/>
+                            <Button x:Name="CancelSource" Content="取消切换" Click="CancelSwitch"/>
+                        </WrapPanel>
+                        <TextBlock Text="确认后沿用通用设置中的联动开关。关闭联动保留授权和选择。" TextWrapping="Wrap"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

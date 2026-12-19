@@ -7,7 +7,8 @@ using Ytiv.Core;
 namespace Ytiv.Desktop;
 
 public sealed record DesktopSettings(ImmutableArray<FocusProfile> Profiles,
-    int TemporaryAccessMinutes = 3, bool LinkEnabled = false, [property: JsonRequired] int Version = 1);
+    int TemporaryAccessMinutes = 3, bool LinkEnabled = false, [property: JsonRequired] int Version = 1,
+    Cloud.CalendarSettings? Calendars = null);
 
 public sealed class SettingsStore(string directory)
 {
@@ -33,6 +34,7 @@ public sealed class SettingsStore(string directory)
             throw new InvalidDataException("无法读取模式配置。");
         }
         if (data is not { Version: 1, TemporaryAccessMinutes: > 0 } || data.Profiles.IsDefault ||
+            data.Calendars is { IsValid: false } ||
             data.Profiles.Any(p => p is not { IsValid: true }) ||
             data.Profiles.DistinctBy(p => p.Id).Count() != data.Profiles.Length)
             throw new InvalidDataException();

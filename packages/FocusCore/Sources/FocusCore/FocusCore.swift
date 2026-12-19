@@ -17,10 +17,17 @@ public struct FocusSettings: Equatable, Codable, Sendable {
   public var profiles: [FocusProfile] = []
   public init() {}
 
-  func validate() throws {
-    guard temporaryAccessMinutes > 0, Set(profiles.map(\.id)).count == profiles.count,
-      profiles.allSatisfy({ $0.validationIssue == nil })
-    else { throw CocoaError(.fileReadCorruptFile) }
+  func validate(previous: FocusSettings? = nil) throws {
+    guard temporaryAccessMinutes > 0, Set(profiles.map(\.id)).count == profiles.count else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    for profile in profiles {
+      // 允许读取或原样保留旧标签，新增或修改的标签使用当前分词规则。
+      let unchanged = previous == nil || previous?.profiles.first { $0.id == profile.id }?.tags == profile.tags
+      if profile.validationIssue(allowLegacyTags: unchanged) != nil {
+        throw CocoaError(.fileReadCorruptFile)
+      }
+    }
   }
 }
 
@@ -37,13 +44,21 @@ public struct FocusProfile: Identifiable, Equatable, Codable, Sendable {
 
   public init(name: String) { self.name = name }
 
-  public var validationIssue: String? {
+  static func isTagSeparator(_ character: Character) -> Bool {
+    character.isWhitespace || "，、。；：！？（）【】「」『』,;!?()[]".contains(character)
+  }
+
+  static func isTag(_ tag: String, allowLegacy: Bool = false) -> Bool {
+    tag.hasPrefix("#") && tag.count > 1
+      && !tag.dropFirst().contains { $0 == "#" || (allowLegacy ? $0.isWhitespace : isTagSeparator($0)) }
+  }
+
+  public var validationIssue: String? { validationIssue(allowLegacyTags: false) }
+
+  fileprivate func validationIssue(allowLegacyTags: Bool) -> String? {
     if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "请填写模式名称。" }
-    if !tags.allSatisfy({
-      $0.hasPrefix("#") && $0.count > 1
-        && !$0.dropFirst().contains(where: { $0 == "#" || $0.isWhitespace })
-    }) {
-      return "标签须以 # 开头，且不能包含空格或多个 #。"
+    if !tags.allSatisfy({ Self.isTag($0, allowLegacy: allowLegacyTags) }) {
+      return "标签须以 # 开头，且不能包含空格、分隔标点或多个 #。"
     }
     if !domains.allSatisfy({ Self.domain($0) == $0 }) {
       return "请输入完整域名，例如 youtube.com，不含协议或路径。"

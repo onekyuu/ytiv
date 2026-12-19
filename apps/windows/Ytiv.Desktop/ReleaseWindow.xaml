@@ -1,0 +1,23 @@
+<Window x:Class="Ytiv.Desktop.ReleaseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ytiv · 本次专注" Width="430" SizeToContent="Height" MaxHeight="420"
+        MinWidth="320" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="#F3F7F9" Foreground="#163448" FontSize="14">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+            <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <Label Target="{Binding ElementName=Reason}" Content="填写理由（不会保存）" Padding="0,16,0,6"/>
+            <TextBox x:Name="Reason" IsUndoEnabled="False" Padding="8" MinLines="2" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Progress" TextWrapping="Wrap" Margin="0,12" AutomationProperties.LiveSetting="Polite"/>
+            <Button x:Name="Hold" Content="连续按住 30 秒放行" Background="#126963" Foreground="White" Padding="12"
+                    PreviewKeyDown="KeyPress" PreviewKeyUp="KeyRelease" LostKeyboardFocus="Interrupt"
+                    PreviewMouseLeftButtonDown="PointerPress" PreviewMouseLeftButtonUp="PointerRelease"
+                    LostMouseCapture="Interrupt" MouseLeave="Interrupt"/>
+            <Button x:Name="BeginEnd" Content="开始等待 60 秒" Click="RequestEnd" Padding="10"/>
+            <Button x:Name="ConfirmEnd" Content="确认结束本次专注" IsEnabled="False" Padding="10"
+                    Margin="0,8,0,0" Click="FinishEnd"/>
+            <Button x:Name="CancelRequest" Content="取消" IsCancel="True" Click="Cancel" Padding="8" Margin="0,8,0,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

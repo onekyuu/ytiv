@@ -2,10 +2,32 @@
 
 这里存放 [Swift 规则包](../packages/FocusCore/README.md)、[Mac 客户端](../apps/macos/README.md)和 [Chrome 扩展](../extensions/chrome/README.md)之间需要保持一致的测试数据。各模块的测试代码随模块维护。
 
+- [标签样例](tag-rules.json)由 Swift 和 .NET 读取，验证 11 个标签的配置校验与完整匹配。分隔标点不可作为标签内容，保留连字符、下划线与 Unicode 字符。运行下方 SharedFixtureTests 即可覆盖。
 - [域名样例](domain-rules.json)给出限制方式、域名名单、主机名和预期放行结果。FocusCore 和 Chrome 扩展共用这组样例。
 - [通信样例](chrome-protocol.json)提供同步、规则、解除和放行请求以及无效数据。Mac 与 Chrome 测试由此核对同一份[通信协议](../extensions/chrome/README.md#本机协议)。
 - [云端日历样例](calendars/)分别保留 Google、Outlook、Notion 的合成响应。以 [expected.json](calendars/expected.json) 为共同的独立预期，三个时段均为 UTC 00:00–01:00，Notion 选择「时间」和「备注」属性。实例 ID 使用简写，仅供测试。
 
 预期结果依据需求规格独立写出。使用虚构数据，避免提交个人日程、浏览记录或解锁理由。
+
+## 专注时间线
+
+[focus-timelines.json](focus-timelines.json) 提供 6 条独立时间线、21 个检查点，覆盖交叠、同级排序、相邻实例、编辑延时与名单快照、长按中断和许可到期、Unicode 等价标签。预期按 W08–W10 手写。每条时间线独立初始化，步骤按数组顺序执行。
+
+- 所有时间均为相对 2026-12-20 09:00:00 UTC 的整数秒，单调计时也从 0 开始。严格比较，不设容差。区间开始含、结束不含。
+- `profiles` 按优先顺序排列，默认启用。缺省文本为空，缺省数组为空。应用和域名的 `blockedApps`、`blockedDomains` 表示黑名单。事件默认非全天、未取消，`id` 表示实例。
+- 在 `at` 先按 ID 合并 `editProfile`、`editEvent` 字段并保持后续状态，再判断当前实例与模式。会话变化清除许可和申请。最后执行可选的 `hold`、`cancel` 或 `complete`。长按使用测试进程内的非空占位理由，时长采用 30 秒和默认放行 3 分钟。
+- `expected` 给出当前实例、模式、下次实例切换时刻 `next`（无已知切换时为 null）、有效许可目标全集 `grants`，以及需要检查时的当前快照 `blockedApps`。许可到期不改变 `next`。前缀 `app:` 和 `site:` 分别标识应用和准确主机名。
+
+两端分别通过公开接口逐步执行同一份输入，直接断言手写预期。第 6 条 `unicode-tag` 用预组合的 `é` 和分解的 `e\u0301` 检查等价标签。模式标识只用于测试映射，Swift 以名称保存合成标识，运行时仍用自身的 UUID 区分模式。
+
+从根目录复跑共享检查和时间线。Mac 上可将 `swift` 换成 `xcrun swift`。
+
+```sh
+dotnet test apps/windows/tests/Ytiv.Core.Tests --filter "SharedFixtureTests|SharedTimelineDecisions|SharedDomainPolicies" --logger "console;verbosity=detailed"
+swift test --package-path packages/FocusCore --filter SharedFixtureTests
+swift test --package-path packages/FocusCore --filter testSharedDomainRules
+```
+
+预期读到 6 条时间线、21 步、9 个域名案例和 11 条协议消息（4 条有效、7 条无效）。每步严格比较实例、模式、下次切换、有效许可全集和可选的应用名单，时间容差为 0 秒。域名用例另行验证规则，协议仅核对数据结构和计数。
 
 [返回仓库首页](../README.md)

@@ -1,6 +1,6 @@
 # Windows 开发说明
 
-第三阶段目标是在 Windows 11 x64 上独立运行 Ytiv。交接时已有 [OpenSpec 规划](../openspec/changes/add-windows-desktop/proposal.md)、[技术设计](../openspec/changes/add-windows-desktop/design.md)和[任务清单](../openspec/changes/add-windows-desktop/tasks.md)，尚未创建 `apps/windows/`。下文将现在就能做的检查与建好工程后才能执行的命令分开。
+第三阶段目标是在 Windows 11 x64 上独立运行 Ytiv。[第 1 组](../openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)已建立解决方案、共享夹具与隔离测试工具。[第 2 组](../openspec/changes/add-windows-desktop/tasks.md#2-规则和解除)已实现离线规则和解除。第 3 组已接入 WPF 模式管理、常驻与解除窗口。第 4–7 组已接入云端日程、应用软拦截、Chrome 同步与[内测安装包](windows-installation.md)。验收状态见[任务清单](../openspec/changes/add-windows-desktop/tasks.md)。运行方式见[桌面入门](windows-desktop.md)，后续集成见[技术设计](../openspec/changes/add-windows-desktop/design.md)。
 
 ## 1. 准备 Windows 环境
 
@@ -36,6 +36,22 @@ openspec.cmd --version
 
 应能看到 x64 架构、10.0.x SDK、WPF 模板、Node.js 24.x 和 OpenSpec 1.16.0。如果找不到 `openspec.cmd`，用 `npm.cmd prefix --global` 确认全局安装位置在用户 PATH 中，重新打开终端。
 
+如果系统已有旧版 Node，而当前用户把 Node 24、npm 和 OpenSpec 并排安装在 `%LOCALAPPDATA%\Programs\ytiv-tools`，可仅为本次 PowerShell 会话优先使用该目录。以下命令也适用于解压到用户目录的 SDK。
+
+```powershell
+$tools = "$env:LOCALAPPDATA\Programs\ytiv-tools"
+$sdk = "$env:LOCALAPPDATA\Programs\dotnet"
+if (Test-Path "$tools\node.exe") { $env:Path = "$tools;$env:Path" }
+if (Test-Path "$sdk\dotnet.exe") {
+    $env:DOTNET_ROOT = $sdk
+    $env:Path = "$sdk;$env:Path"
+}
+node --version
+npm.cmd --version
+openspec.cmd --version
+dotnet --version
+```
+
 Chrome 和 [Chrome for Testing](https://developer.chrome.com/blog/chrome-for-testing/) 在浏览器联调时使用。[Inno Setup](https://jrsoftware.org/isinfo.php) 在第 7 组打包时使用。第 1 组不需要真实日历账号、客户端 ID 或令牌。
 
 ## 2. 克隆并检查交接内容
@@ -59,14 +75,14 @@ openspec.cmd instructions apply --change add-windows-desktop --json
 
 - 五个入口文件都应可见。若文件缺失，先确认检出的是包含文档提交的 `main`，而非 `v0.2.0` 标签。
 - 交接基线有三条变更，严格校验应全部通过。Windows 的 4/4 指提案、规格、设计和任务清单齐全。代码进度看 `instructions apply` 中的 `progress` 和未勾选任务。
-- 第三阶段从 [1.1 工程搭建](../openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)开始。第一、二阶段尚未归档，阅读相应的 `openspec/changes/` 目录。
+- 第三阶段按[任务清单](../openspec/changes/add-windows-desktop/tasks.md)和本次指定的任务组继续。第一、二阶段尚未归档，阅读相应的 `openspec/changes/` 目录。
 
-## 3. 工程创建前的离线检查
+## 3. 共享样例和扩展类型检查
 
 在仓库根目录运行。首次安装依赖需要访问 npm 仓库或已有本地缓存，后面的样例检查与类型检查不访问真实日历。
 
 ```powershell
-node -e "const fs=require('node:fs'); for(const name of ['domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
+node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
 Push-Location .\extensions\chrome
 try {
     npm.cmd ci --ignore-scripts --no-audit --no-fund
@@ -79,20 +95,11 @@ try {
 git status --short
 ```
 
-预期输出 6 个样例名，类型检查成功，干净检出中没有新增 Git 变更。现有 [扩展构建脚本](../extensions/chrome/package.json) 依赖 Unix 的 `cp`，Mac 联调用 Bash 和 Xcode。第 6.1 项完成之前，Windows 上先用上述类型检查，不能据此宣称完整浏览器联调通过。
+预期输出 7 个样例名，类型检查成功，干净检出中没有新增 Git 变更。继续执行 `npm.cmd --prefix extensions/chrome test` 检查 Node 构建、扩展 ID 与平台选择。Mac 联调需要 Bash 和 Xcode。
 
-## 4. 从第 1 组开始实施
+## 4. 还原、构建和测试
 
-先在 Codex 中打开仓库根目录，按 [交接任务](../agent.md#在新会话继续)启动。避免手工和代理重复生成同一工程。建议用独立分支，例如 `git switch -c codex/windows-desktop`。
-
-| 计划落点 | 验收时要确认 |
-| --- | --- |
-| `apps/windows/Ytiv.Core` | 纯 `net10.0`，从固定时间、日程与有序模式得到唯一决策。单测不依赖 WPF、网络或当前桌面 |
-| `apps/windows/Ytiv.Desktop` | [WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/overview/) 与 `net10.0-windows`，负责托盘、授权、调度、前台窗口与客户端状态 |
-| `apps/windows/Ytiv.Host` | 本机宿主处理 Chrome 的输入输出及进程间转发，桌面端持有真实专注状态 |
-| `apps/windows/tests` | 规则、适配器、宿主和显式启用的桌面交互测试 |
-
-**下列命令在第 1.1 项创建解决方案和测试项目后使用。** [.NET 10 的解决方案命令](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-sln)默认生成 `.slnx`。以下假定 `apps/windows` 目录仅有一个解决方案，若有多个则指定实际文件名。
+从仓库根目录执行。解决方案为 [Ytiv.slnx](../apps/windows/Ytiv.slnx)。首次还原需要 NuGet 包源或缓存。如果报 NU1100，先用 `dotnet nuget list source` 检查。没有可用源时可按本机策略配置官方源 `dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org`。
 
 ```powershell
 Push-Location .\apps\windows
@@ -101,20 +108,95 @@ try {
     if ($LASTEXITCODE -ne 0) { throw '还原失败' }
     dotnet build --no-restore
     if ($LASTEXITCODE -ne 0) { throw '构建失败' }
-    dotnet test --no-build
+    dotnet test --no-build --logger "console;verbosity=detailed"
     if ($LASTEXITCODE -ne 0) { throw '测试失败' }
 } finally {
     Pop-Location
 }
 ```
 
-确认测试日志中有预期的项目、用例名和数量。第 1.2 项补充 `fixtures/focus-timelines.json`，参考 [FocusCore 规则](../packages/FocusCore/README.md)和[现有样例](../fixtures/README.md)。Windows 上验证 .NET 结果，回到 Mac 后运行 `xcrun swift test --package-path packages/FocusCore` 检查相同输入。没有运行的端保留待验证记录。
+| 项目（相对 apps/windows） | Debug 输出或检查项 |
+| --- | --- |
+| `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，包含唯一决策、快照、名单和会话解除 |
+| `Ytiv.Desktop` | `bin/Debug/net10.0-windows/Ytiv.Desktop.exe`，WPF 模式管理、托盘与状态窗口 |
+| `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，校验扩展来源和二进制帧，连接当前用户会话的桌面管道 |
+| `tests/Ytiv.Core.Tests` | 32 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
+| `tests/Ytiv.Offline.Tests` | 81 项常规测试、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
+| `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
+| `tests/Ytiv.Interactive.Tests` | 27 项，默认发现并跳过，显式启用后只操作专用窗口和菜单 |
+
+第 8 组基线应发现三个测试程序集，默认通过 113 项，跳过 27 个交互用例与 1 个真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
+
+同一来源持续复用一个 `FocusSchedule`。用 `Evaluate` 传入完整实例、按顺序排列的模式和当前绝对时刻，重复事件的每次实例使用独立稳定键。切换来源时新建调度器。调用解除方法前先更新日程，使用同一单调时钟提供 `elapsed`，按当前目标的规范应用标识或准确主机名查询许可。长按中断或用户取消时调用 `CancelRequest`。提前结束仅在用户确认时调用 `ConfirmEnd`，其返回值已包含重新选择的结果。
+
+在独立的交互式 PowerShell 会话中，从仓库根目录显式运行。测试会短暂显示专用编辑器、隔离的状态窗口和托盘菜单，使用合成输入，向测试窗口投递 DPI 和按键消息。不要把开关写进用户或系统环境变量。
+
+```powershell
+$previous = $env:YTIV_INTERACTIVE_TESTS
+try {
+    $env:YTIV_INTERACTIVE_TESTS = '1'
+    dotnet test apps/windows/tests/Ytiv.Interactive.Tests --no-build --logger "console;verbosity=normal"
+    if ($LASTEXITCODE -ne 0) { throw '桌面交互测试失败' }
+} finally {
+    $env:YTIV_INTERACTIVE_TESTS = $previous
+}
+```
+
+构建后核对 `git status --short --untracked-files=all`。工程、测试和合成夹具应受版本控制，`bin`、`obj`、`TestResults`、IDE 用户文件和本地 `*.local.json` 不入库。凭据和授权文件保存在仓库外，禁止把个人配置放进夹具目录。
 
 ## 5. 平台边界和联调
 
 - **日历**　同一设备只使用一个来源。切换保留原授权和选择，切回有效账号不重复授权。Windows 支持 Google Calendar、Outlook 和 Notion 数据库定时页面。按[接口契约](../openspec/changes/add-cloud-calendar-sources/provider-contracts.md)和[来源切换规格](../openspec/changes/add-cloud-calendar-sources/specs/calendar-connections/spec.md)实现，使用 Windows 桌面回调和当前用户凭据保护。不要复制 Mac 的钥匙串或配置目录。
 - **应用**　用专用测试编辑器验证最小化、未保存内容和恢复。窗口不可控时提示覆盖不足，保留输入法、系统认证和解除入口。真实长按、睡眠与登录测试需要交互式 Windows 会话。
-- **Chrome**　保留现有扩展 ID 和[协议 v1](../extensions/chrome/README.md#本机协议)。计划由探测和长连接共同选择 Windows 宿主 `local.ytiv.windows`，Mac 继续使用 `local.ytiv.mac`。按 [Native Messaging 文档](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)检查当前用户注册。使用专用 Windows 账号和独立 Chrome 配置，浏览器数据目录不能隔离同一用户的注册表。
+- **Chrome**　保留现有扩展 ID 和[协议 v1](../extensions/chrome/README.md#本机协议)。由探测和长连接共同选择 Windows 宿主 `local.ytiv.windows`，Mac 继续使用 `local.ytiv.mac`。按 [Native Messaging 文档](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)检查当前用户注册。使用专用 Windows 账号和独立 Chrome 配置，浏览器数据目录不能隔离同一用户的注册表。
 - **提交**　仅提交本次源码、工程、测试、合成样例和文档。按实际结果更新 OpenSpec 任务，再运行 `openspec.cmd validate --all --strict` 和 `git diff --check`。检查 `git status --short --untracked-files=all`，排除本机凭据、构建产物和个人设置。
 
+## 6. 接入云端日程
+
+仅在独立测试账号上联调。为启动桌面的进程提供下列环境变量，使用本机私有配置，不在仓库、测试输出、终端历史或截图中记录凭据。变更后从托盘完全退出再启动。离线测试不需要这些变量。
+
+| 来源 | 注册、权限与回调 | Windows 配置 |
+| --- | --- | --- |
+| Google Calendar | 启用 Calendar API，设置同意屏幕与测试用户，注册[桌面应用](https://developers.google.com/identity/protocols/oauth2/native-app)。系统浏览器走授权码、PKCE S256、随机 state 和临时 `http://127.0.0.1:<端口>/`，请求离线访问。仅申请 `https://www.googleapis.com/auth/calendar.calendarlist.readonly` 与 `https://www.googleapis.com/auth/calendar.events.readonly`。 | `YTIV_GOOGLE_CLIENT_ID`，注册配置提供客户端 secret 时另设 `YTIV_GOOGLE_CLIENT_SECRET`。本机需要可用的回环端口。 |
+| Outlook | 在 Entra 注册面向个人和工作或学校账号的移动及桌面公共客户端，配置 [MSAL.NET 系统浏览器回调](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/using-web-browsers) `http://localhost`。仅授予 Graph 委托 `Calendars.Read`，MSAL 附带身份范围及 `offline_access`。读取正文需要完整日历只读权限。 | `YTIV_MICROSOFT_CLIENT_ID`，无需客户端密钥。分别验证个人账号和组织租户同意策略。 |
+| Notion | 创建仅启用读取内容的内部连接，向它共享目标数据库。在「日程来源」输入数据库 ID 和内部连接令牌。按 [Notion 版本说明](https://developers.notion.com/reference/versioning)固定 `2026-12-01`。 | 一个数据源、一列日期、可选一列富文本备注，自动使用标题列。只查询已共享且起止均明确的定时页面。 |
+
+按「连接并读取目录」，按 ID 区分同名日历，Google 和 Outlook 支持同一账号多选。Notion 读取数据源结构后按属性 ID 绑定，列改名保留，删除或类型变化后重选。仅用 [POST 查询接口](https://developers.notion.com/reference/query-a-data-source)分页读取选定列。不枚举 Notion Calendar 聚合视图，不复制视图筛选，不推算未生成的重复模板，不将状态列视作取消。纯日期、单时刻、无效区间和回收站页面均忽略。
+
+「确认使用」保存后切换，在「通用设置」开启联动。切回时先恢复凭据和目录，确认之前只验证目标，取消保留原专注。授权被明确拒绝后，重新读取目录可发起重连。更换账号请先断开该来源。「刷新当前日程」遵守限流等待，检查上次成功时间和错误提示。响应不完整时缩小数据源后重试。授权失效立即解除并提示重连，临时网络故障最多延续当前实例至原结束或最后成功后十分钟中较早者。
+
+连接元数据与联动开关在 `settings.json` 内一起原子保存，凭据按独立连接 ID 用 [DPAPI CurrentUser](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) 保护，位于 `%LOCALAPPDATA%\Ytiv\credentials`。备份不含凭据。关闭联动保留连接，断开只删除所选本机连接，服务端授权需到提供商处管理。不得提交本机目录、日程正文或原始响应。
+
+[第 4 组验证记录](../openspec/changes/add-windows-desktop/cloud-verification.md)列出合成验证与待测边界。真实账号保留在第二阶段 8.2–8.5 及 Windows 8.2。
+
 [返回仓库首页](../README.md) · [第三阶段任务](../openspec/changes/add-windows-desktop/tasks.md)
+
+## 7. 联合回放
+
+从仓库根目录在独立 PowerShell 会话中执行。默认离线套件还包含两个隔离客户端读取同一 Google 合成响应的回放。真实时钟测试需额外启用，持续约 272 秒。只在当前进程内设置环境变量。
+
+```powershell
+$env:YTIV_DURATION_TESTS = '1'
+dotnet test apps/windows/tests/Ytiv.Offline.Tests --filter SystemClockGrantAndEarlyEnd
+Remove-Item Env:YTIV_DURATION_TESTS
+```
+
+不改宿主注册时可用以下浏览器回放。为测试下载 Chrome for Testing，使用独立临时用户目录，临时复制的扩展只替换本机消息端口。测试读取共享协议，保留原 worker、网站规则和拦截页。不要与 Mac 真实宿主测试开关同时使用。
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) 'apps\windows\bin\test-browsers'
+Push-Location extensions/chrome
+try {
+    .\node_modules\.bin\playwright-core.cmd install chromium --no-shell
+    if ($LASTEXITCODE) { throw '测试浏览器安装失败' }
+    $env:YTIV_TEST_PORT = '1'
+    npm.cmd run test:browser
+    if ($LASTEXITCODE) { throw '隔离浏览器回放失败' }
+} finally {
+    Remove-Item Env:YTIV_TEST_PORT -ErrorAction SilentlyContinue
+    Remove-Item Env:PLAYWRIGHT_BROWSERS_PATH
+    Pop-Location
+}
+```
+
+实际 Windows 宿主注册、Mac 和双设备验收范围见[联合验证](../openspec/changes/add-windows-desktop/acceptance-verification.md)。

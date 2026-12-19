@@ -1,3 +1,4 @@
+import { nativeHost } from "./platform.js";
 import { readSnapshot, validSnapshot, type Snapshot } from "./protocol.js";
 
 const heartbeatMs = 1000;
@@ -10,9 +11,14 @@ let current: chrome.runtime.Port | undefined;
 let pendingUnlock: ((accepted: boolean) => void) | undefined;
 let retryMs = heartbeatMs;
 
-export function connect(apply: (snapshot: Snapshot) => void) {
-  if (current) return;
-  const port = chrome.runtime.connectNative("local.ytiv.mac");
+export async function connect(apply: (snapshot: Snapshot) => void) {
+  const host = await nativeHost().catch(() => undefined);
+  if (current || host === null) return;
+  if (!host) {
+    setTimeout(() => connect(apply), retryMs);
+    return;
+  }
+  const port = chrome.runtime.connectNative(host);
   current = port;
   let previous: Snapshot | undefined;
   let lastResponse = Date.now();
@@ -42,7 +48,7 @@ export function connect(apply: (snapshot: Snapshot) => void) {
   }
 
   port.onDisconnect.addListener(() => {
-    // Native host missing or Mac offline. Keep the last valid deadline while retrying.
+    // Native host missing or desktop offline. Keep the last valid deadline while retrying.
     void chrome.runtime.lastError;
     disconnect();
   });

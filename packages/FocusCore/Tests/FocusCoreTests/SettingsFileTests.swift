@@ -66,4 +66,23 @@ final class SettingsFileTests: XCTestCase {
     XCTAssertThrowsError(try file.save(invalid))
     XCTAssertEqual(try file.load(), good)
   }
+
+  func testLegacyTagCanBeEditedWithoutLosingOtherSettings() throws {
+    let url = try temporaryFile()
+    let file = SettingsFile(url: url)
+    var profile = FocusProfile(name: "学习")
+    profile.tags = ["#jp,test", "#good"]
+    var settings = FocusSettings()
+    settings.profiles = [profile]
+    XCTAssertThrowsError(try file.save(settings))
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try JSONEncoder().encode(settings).write(to: url)
+    var loaded = try file.load()
+    loaded.temporaryAccessMinutes = 5
+    try file.save(loaded)
+    XCTAssertEqual(try file.load().profiles[0].tags, profile.tags)
+    loaded.profiles[0].tags = ["#good"]
+    try file.save(loaded)
+    XCTAssertEqual(try file.load(), loaded)
+  }
 }

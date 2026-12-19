@@ -2,11 +2,17 @@
 
 Ytiv 取自 **Your Time Is Valuable** 的首字母，意为「你的时间很宝贵」。
 
-Ytiv 是一款为个人使用设计的 macOS 专注工具。你在选定的日历中安排时间，在 Ytiv 中配置专注模式。比如给一段日程加上 `#jp` 标签，到点后只允许使用 Obsidian、mpz、mpv 和 Chrome 中的 ChatGPT，日程结束后解除限制。
+Ytiv 是一款为个人使用设计的专注工具。你在选定的日历中安排时间，在 Ytiv 中配置专注模式。比如给一段日程加上 `#jp` 标签，到点后只允许使用 Obsidian、mpz、mpv 和 Chrome 中的 ChatGPT，日程结束后解除限制。
 
 **当前源码支持选择 Apple、Google Calendar、Outlook 或 Notion 数据库作为日程来源。** 开启日历联动后，客户端按当前模式限制 Mac 前台应用。网站限制需要手动加载[随包提供的 Chrome 扩展](extensions/chrome/README.md)。
 
-## 朋友试用
+## Windows 11 x64 内测
+
+[Windows 安装与卸载](docs/windows-installation.md) · [桌面入门](docs/windows-desktop.md) · [验收进度](openspec/changes/add-windows-desktop/tasks.md)
+
+Windows 可独立运行，支持 Google Calendar、Outlook 与 Notion 数据库定时页面。应用名单、许可与日程连接保存在本机。Chrome 网站限制需单独启用集成。内测包未签名，真实环境联调仍有待验项。
+
+## macOS 朋友试用
 
 支持 macOS 14 及以上的 Apple 芯片和 Intel Mac。打开 DMG，将 Ytiv 拖入「应用程序」，推出磁盘映像后再启动。接收者无需安装 Xcode、Node.js 或运行终端命令。
 
@@ -79,7 +85,7 @@ Ytiv 是一款为个人使用设计的 macOS 专注工具。你在选定的日�
 
 ## 仓库导航
 
-在 Windows 上接手第三阶段时，先看[跨设备交接](agent.md)和 [Windows 开发说明](docs/windows-development.md)。当前可安装的客户端为 macOS 版，Windows 工程从[第三阶段任务 1.1](openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)开始搭建。
+在 Windows 上接手第三阶段时，先看[跨设备交接](agent.md)和 [Windows 开发说明](docs/windows-development.md)。运行 `./apps/windows/installer/build.ps1` 生成 Windows 当前用户安装包和校验文件。
 
 | 目录 | 职责 |
 | --- | --- |

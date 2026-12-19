@@ -12,6 +12,10 @@ client_secret*.json
 /apps/windows/**/TestResults/
 /apps/windows/**/*.user
 /apps/windows/**/*.suo
+/apps/windows/**/*.local.json
+/apps/windows/**/*.dpapi
+/apps/windows/**/*.pfx
+/apps/windows/**/*.publishsettings
 
 # macOS
 .DS_Store

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ytiv.Core.Tests/Ytiv.Core.Tests.csproj" />
+    <Project Path="tests/Ytiv.Offline.Tests/Ytiv.Offline.Tests.csproj" />
+    <Project Path="tests/Ytiv.Interactive.Tests/Ytiv.Interactive.Tests.csproj" />
+    <Project Path="tests/Ytiv.TestPad/Ytiv.TestPad.csproj" />
+  </Folder>
+  <Project Path="Ytiv.Core/Ytiv.Core.csproj" />
+  <Project Path="Ytiv.Desktop/Ytiv.Desktop.csproj" />
+  <Project Path="Ytiv.Host/Ytiv.Host.csproj" />
+</Solution>

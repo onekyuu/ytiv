@@ -1,0 +1,13 @@
+[
+  {"tag":"#jp,test","valid":false},
+  {"tag":"#jp，面试","valid":false},
+  {"tag":"#jp：面试","valid":false},
+  {"tag":"#jp）","valid":false},
+  {"tag":"#jp#test","valid":false},
+  {"tag":"#jp test","valid":false},
+  {"tag":"#jp","valid":true},
+  {"tag":"#jp-extra","valid":true},
+  {"tag":"#jp_2","valid":true},
+  {"tag":"#日语","valid":true},
+  {"tag":"#café","valid":true}
+]

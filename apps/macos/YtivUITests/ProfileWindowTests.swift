@@ -2,7 +2,9 @@ import XCTest
 
 @MainActor
 final class ProfileWindowTests: XCTestCase {
-  private func launchIsolatedApp(withSchedule: Bool = false) throws -> XCUIApplication {
+  private func launchIsolatedApp(withSchedule: Bool = false, blockSite: Bool = false) throws
+    -> XCUIApplication
+  {
     let app = XCUIApplication()
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -16,7 +18,7 @@ final class ProfileWindowTests: XCTestCase {
         {"temporaryAccessMinutes":3,"profiles":[{
           "id":"E713344D-D2F9-475A-8522-8001A25704C7","name":"面试练习",
           "tags":["#jp"],"calendars":[],"isEnabled":true,
-          "applicationMode":"allow","websiteMode":"allow",
+          "applicationMode":"allow","websiteMode":"\(blockSite ? "block" : "allow")",
           "appIDs":["com.google.Chrome"],"domains":["chatgpt.com"]}]}
         """
       try Data(json.utf8).write(to: folder.appendingPathComponent("settings.json"))
@@ -96,5 +98,74 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(app.switches["launchAtLogin"].exists)
     app.buttons["doneSettings"].click()
     XCTAssertTrue(app.buttons["createProfile"].isEnabled)
+  }
+
+  func testChangeGlobalDurationInSettings() throws {
+    let app = try launchIsolatedApp()
+    app.buttons["scheduleSettings"].click()
+    let picker = app.popUpButtons["accessDuration"]
+    XCTAssertTrue(picker.waitForExistence(timeout: 3))
+    XCTAssertEqual(picker.value as? String, "3 分钟")
+    picker.click()
+    app.menuItems["5 分钟"].click()
+    app.buttons["doneSettings"].click()
+    app.buttons["scheduleSettings"].click()
+    XCTAssertEqual(picker.value as? String, "5 分钟")
+  }
+
+  func testTemporaryAccessRequiresHolding() throws {
+    let app = try launchIsolatedApp(withSchedule: true, blockSite: true)
+    let open = app.buttons["temporaryAccess"]
+    XCTAssertTrue(open.waitForExistence(timeout: 12))
+    open.click()
+    let site = app.textFields["accessHost"]
+    XCTAssertEqual(site.value as? String, "chatgpt.com")
+    let hold = app.buttons["holdAccess"]
+    XCTAssertFalse(hold.isEnabled)
+    let reason = app.textFields["exceptionReason"]
+    reason.click()
+    reason.typeText("123")
+    XCTAssertTrue(hold.isEnabled)
+    XCTAssertFalse(app.popUpButtons["accessDuration"].exists)
+    hold.click()
+    XCTAssertTrue(hold.exists)
+    XCTAssertFalse(app.staticTexts["activeGrant"].exists)
+    app.buttons["cancelException"].click()
+    XCTAssertTrue(open.isEnabled)
+  }
+
+  func testEarlyEndCanBeCancelledBeforeConfirmation() throws {
+    let app = try launchIsolatedApp(withSchedule: true)
+    let open = app.buttons["endSession"]
+    XCTAssertTrue(open.waitForExistence(timeout: 12))
+    open.click()
+    let submit = app.buttons["requestEnd"]
+    XCTAssertFalse(submit.isEnabled)
+    let reason = app.textFields["endReason"]
+    reason.click()
+    reason.typeText("123")
+    submit.click()
+    let confirm = app.buttons["confirmEnd"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 2))
+    XCTAssertFalse(confirm.isEnabled)
+    app.buttons["cancelEnd"].click()
+    XCTAssertTrue(app.staticTexts["currentEvent"].exists)
+  }
+
+  func testContinuousHoldGrantsWithoutSecondConfirmation() throws {
+    let app = try launchIsolatedApp(withSchedule: true, blockSite: true)
+    let open = app.buttons["temporaryAccess"]
+    XCTAssertTrue(open.waitForExistence(timeout: 12))
+    open.click()
+    let reason = app.textFields["exceptionReason"]
+    reason.click()
+    reason.typeText("123")
+    let hold = app.buttons["holdAccess"]
+    XCTAssertTrue(hold.isEnabled)
+    let center = hold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    center.click(forDuration: 31, thenDragTo: center)
+    XCTAssertTrue(app.staticTexts["activeGrant"].waitForExistence(timeout: 4))
+    XCTAssertFalse(hold.exists)
+    XCTAssertTrue(app.staticTexts["currentEvent"].exists)
   }
 }

@@ -15,4 +15,14 @@
 
 运行 `xcrun swift test --filter FocusScheduleTests` 可用固定日程验证上述行为。规则包不会访问系统日历或启动后台计时器。
 
+## 单次专注的例外
+
+每个日程实例和模式组合使用独立的 `FocusExceptions`。调用方传入同一单调时钟的秒数，模式或日程切换时重置。理由只做非空校验，状态中只保留申请类型、目标和截止时刻。
+
+- `beginHold` 开始长按，提前松开时调用 `cancel()`。连续满 30 秒后，`completeHold` 以实际完成时刻及全局分钟数创建许可。应用标识和规范化主机名分别精确匹配。
+- `allows` 每次都核对截止时刻，`expire` 用于主动清理已过期的显示项。
+- `requestEnd` 开始独立的 60 秒等待，只有用户确认时才调用 `confirmEnd`。到时不会自行结束。
+
+在包目录运行 `xcrun swift test --filter FocusExceptionTests` 验证时间边界。
+
 [返回仓库首页](../../README.md)

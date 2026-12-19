@@ -3,6 +3,8 @@ import ServiceManagement
 import SwiftUI
 
 struct ScheduleSettings: View {
+  private static let presets = [1, 3, 5, 10]
+  let library: ProfileLibrary
   let monitor: FocusMonitor
   let bridgeReady: Bool
   @AppStorage(CalendarAccess.preferenceKey) private var enabled = false
@@ -12,14 +14,30 @@ struct ScheduleSettings: View {
   @State private var requesting = false
   @State private var lastHandshake = HandshakeServer.lastHandshake
   @Environment(\.dismiss) private var dismiss
+  @State private var duration: Int
+  @State private var customMinutes: String
+
+  init(library: ProfileLibrary, monitor: FocusMonitor, bridgeReady: Bool) {
+    self.library = library
+    self.monitor = monitor
+    self.bridgeReady = bridgeReady
+    let minutes = library.accessMinutes
+    _duration = State(initialValue: Self.presets.contains(minutes) ? minutes : 0)
+    _customMinutes = State(initialValue: String(minutes))
+  }
+
+  private var minutes: Int { duration == 0 ? Int(customMinutes) ?? 0 : duration }
 
   var body: some View {
     VStack(spacing: 0) {
       HStack {
         Text("设置与连接").font(.title3.bold())
         Spacer()
-        Button("完成") { dismiss() }
-          .keyboardShortcut(.cancelAction).accessibilityIdentifier("doneSettings")
+        Button("完成") {
+          if minutes == library.accessMinutes || library.setAccessMinutes(minutes) { dismiss() }
+        }
+        .disabled(minutes <= 0)
+        .accessibilityIdentifier("doneSettings")
       }.padding()
       Divider()
       Form {
@@ -41,6 +59,19 @@ struct ScheduleSettings: View {
           }
         } footer: {
           Text("启用后只读查询所有已授权日历中的日程，在本机匹配日历名和标签。关闭后停止自动专注。")
+        }
+        Section {
+          Picker("临时放行时长", selection: $duration) {
+            ForEach(Self.presets, id: \.self) { Text("\($0) 分钟").tag($0) }
+            Text("自定义").tag(0)
+          }.pickerStyle(.menu).accessibilityIdentifier("accessDuration")
+          if duration == 0 {
+            TextField("分钟数", text: $customMinutes).accessibilityIdentifier("customMinutes")
+            if minutes <= 0 { Text("请输入正整数分钟数。").foregroundStyle(.red) }
+          }
+          if let message = library.errorMessage { Text(message).foregroundStyle(.red) }
+        } footer: {
+          Text("点「完成」保存时长，对所有模式的下次放行生效。")
         }
         Section("启动") {
           Toggle(
@@ -69,7 +100,7 @@ struct ScheduleSettings: View {
         DisclosureGroup("单个日历只读检查") { CalendarCheck() }
       }.formStyle(.grouped)
     }
-    .frame(width: 520, height: 510)
+    .frame(width: 520, height: 590)
     .onReceive(HandshakeServer.handshakeUpdates.receive(on: RunLoop.main)) { lastHandshake = $0 }
     .onChange(of: enabled) {
       requestFailed = false

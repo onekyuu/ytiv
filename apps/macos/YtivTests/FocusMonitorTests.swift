@@ -130,4 +130,112 @@ final class FocusMonitorTests: XCTestCase {
     await startup.value
     XCTAssertNil(monitor.current)
   }
+
+  func testActiveSessionGrantsAndInterruptedHoldsDoNotCrossOccurrences() async {
+    var item = event
+    let mode = profile
+    let time = nine
+    var uptime: TimeInterval = 0
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { time }, uptime: { uptime }, read: { _ in [item] })
+    await monitor.refresh()
+    let site = AccessTarget.website("youtube.com")
+    monitor.beginHold(site, reason: "查教学视频")
+    uptime = 30
+    XCTAssertTrue(monitor.completeHold())
+    XCTAssertTrue(monitor.isAllowed(site))
+    XCTAssertFalse(monitor.isAllowed(.website("music.youtube.com")))
+    monitor.beginHold(.website("example.org"), reason: "资料")
+    item = FocusEvent(
+      id: "next", title: "下一次", notes: "#jp", calendarName: "练习",
+      start: time, end: time.addingTimeInterval(500), isAllDay: false, isCancelled: false)
+    await monitor.refresh()
+    uptime = 100
+    XCTAssertFalse(monitor.completeHold())
+    XCTAssertFalse(monitor.isAllowed(site))
+    XCTAssertTrue(monitor.grants.isEmpty)
+  }
+
+  func testEarlyFinishSkipsOnlyOneOccurrenceAndRestoresCoveredMode() async {
+    var clock = nine
+    var uptime: TimeInterval = 0
+    let interview = profile
+    var study = FocusProfile(name: "学习")
+    study.calendars = ["练习"]
+    let previous = FocusEvent(
+      id: "study", title: "学习", notes: "", calendarName: "练习",
+      start: nine.addingTimeInterval(-60), end: nine.addingTimeInterval(3600), isAllDay: false,
+      isCancelled: false)
+    let tomorrow = FocusEvent(
+      id: "two", title: "模拟问答", notes: "#jp", calendarName: "练习",
+      start: nine.addingTimeInterval(86400), end: nine.addingTimeInterval(89400), isAllDay: false,
+      isCancelled: false)
+    let input = [previous, event, tomorrow]
+    let monitor = FocusMonitor(
+      profiles: { [study, interview] }, now: { clock }, uptime: { uptime }, read: { _ in input })
+    await monitor.refresh()
+    XCTAssertEqual(monitor.current?.event.id, "one")
+    monitor.requestEnd(reason: "完成")
+    uptime = 59
+    await monitor.confirmEnd()
+    XCTAssertEqual(monitor.current?.event.id, "one")
+    uptime = 60
+    XCTAssertEqual(monitor.current?.event.id, "one")
+    await monitor.confirmEnd()
+    XCTAssertEqual(monitor.current?.event.id, "study")
+    await monitor.refresh()
+    XCTAssertEqual(monitor.current?.profile.id, study.id)
+    clock = tomorrow.start
+    await monitor.refresh()
+    XCTAssertEqual(monitor.current?.event.id, "two")
+  }
+
+  func testGlobalDurationAcrossModesAndStaleEndConfirmation() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    addTeardownBlock { try FileManager.default.removeItem(at: url) }
+    let library = ProfileLibrary(url: url)
+    let original = profile
+    var other = FocusProfile(name: "阅读")
+    other.tags = ["#read"]
+    other.applicationMode = .block
+    other.appIDs = ["io.mpv"]
+    library.save(original)
+    library.save(other)
+    library.setAccessMinutes(5)
+    let time = nine
+    var item = event
+    var elapsed: TimeInterval = 0
+    let monitor = FocusMonitor(
+      profiles: { library.profiles }, now: { time },
+      uptime: { elapsed }, accessMinutes: { library.accessMinutes }, read: { _ in [item] })
+    let site = AccessTarget.website("example.org")
+    let player = AccessTarget.application("io.mpv")
+    let reason = "private-" + UUID().uuidString
+    await monitor.refresh()
+    monitor.beginHold(site, reason: reason)
+    elapsed = 30
+    XCTAssertTrue(monitor.completeHold())
+    XCTAssertEqual(monitor.grantSeconds(site), 300)
+    monitor.requestEnd(reason: reason)
+    item.notes = "#read"
+    await monitor.refresh()
+    elapsed = 100
+    await monitor.confirmEnd()
+    XCTAssertEqual(monitor.current?.profile.id, other.id)
+    XCTAssertTrue(monitor.grants.isEmpty)
+    monitor.beginHold(player, reason: reason)
+    elapsed = 130
+    XCTAssertTrue(monitor.completeHold())
+    XCTAssertEqual(monitor.grantSeconds(player), 300)
+    library.setAccessMinutes(10)
+    elapsed = 429
+    XCTAssertTrue(monitor.isAllowed(player))
+    elapsed = 430
+    XCTAssertFalse(monitor.isAllowed(player))
+    await monitor.refresh()
+    XCTAssertTrue(monitor.grants.isEmpty)
+    let data = try Data(contentsOf: url)
+    XCTAssertNil(data.range(of: Data(reason.utf8)))
+    XCTAssertEqual(try SettingsFile(url: url).load().profiles, [original, other])
+  }
 }

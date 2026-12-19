@@ -81,6 +81,10 @@ public struct FocusProfile: Identifiable, Equatable, Codable, Sendable {
   public func permits(appID: String, host: String? = nil) -> Bool {
     guard applicationMode.permits(listed: appIDs.contains(appID)) else { return false }
     guard let host else { return true }
+    return permitsWebsite(host)
+  }
+
+  public func permitsWebsite(_ host: String) -> Bool {
     let normalized = (host.hasSuffix(".") ? String(host.dropLast()) : host).lowercased()
     return websiteMode.permits(
       listed: domains.contains {

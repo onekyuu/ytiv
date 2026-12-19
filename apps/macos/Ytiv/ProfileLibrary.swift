@@ -12,6 +12,14 @@ final class ProfileLibrary {
   var selection: UUID?
 
   var profiles: [FocusProfile] { settings.profiles }
+  var accessMinutes: Int { settings.temporaryAccessMinutes }
+  @discardableResult
+  func setAccessMinutes(_ minutes: Int) -> Bool {
+    guard minutes > 0 else { return false }
+    var updated = settings
+    updated.temporaryAccessMinutes = minutes
+    return persist(updated)
+  }
   var selected: FocusProfile? { profiles.first { $0.id == selection } }
 
   init(url: URL) {
@@ -53,9 +61,13 @@ final class ProfileLibrary {
 
   @discardableResult
   private func persist(_ profiles: [FocusProfile]) -> Bool {
-    guard !loadFailed else { return false }
     var updated = settings
     updated.profiles = profiles
+    return persist(updated)
+  }
+
+  private func persist(_ updated: FocusSettings) -> Bool {
+    guard !loadFailed else { return false }
     do {
       try file.save(updated)
       settings = updated

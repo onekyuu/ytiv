@@ -102,4 +102,23 @@ final class ProfileLibraryTests: XCTestCase {
     XCTAssertNil(library.errorMessage)
     XCTAssertEqual(library.profiles, [draft])
   }
+
+  func testGlobalAccessDurationSurvivesModeChangesAndRelaunch() throws {
+    let url = try location()
+    let library = ProfileLibrary(url: url)
+    XCTAssertEqual(library.accessMinutes, 3)
+    let first = FocusProfile(name: "面试")
+    library.save(first)
+    library.setAccessMinutes(5)
+    library.save(FocusProfile(name: "阅读"))
+    library.selection = first.id
+    XCTAssertEqual(library.accessMinutes, 5)
+    let restored = ProfileLibrary(url: url)
+    XCTAssertEqual(restored.accessMinutes, 5)
+    XCTAssertEqual(restored.profiles.count, 2)
+    restored.setAccessMinutes(17)
+    XCTAssertEqual(ProfileLibrary(url: url).accessMinutes, 17)
+    restored.setAccessMinutes(0)
+    XCTAssertEqual(restored.accessMinutes, 17)
+  }
 }

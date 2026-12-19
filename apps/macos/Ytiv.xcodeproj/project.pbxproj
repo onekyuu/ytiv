@@ -17,6 +17,7 @@
 		6DEDDE65CC2EB21AB970DC12 /* ProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */; };
 		842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */; };
 		8438D743CA306B3E4BBC3A1F /* CalendarFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F97B5EE146A6BAB9D60A590 /* CalendarFeedTests.swift */; };
+		895399CD4D66EB9065C4976A /* EndSessionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */; };
 		8B186F9AC84394B9192B915A /* AppRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */; };
 		966115234075C5E15E56AD2B /* FocusCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7C394A2CB5A34B9DBC2E90E1 /* FocusCore */; };
 		9DFCFA380C4CB5D2B6DB6F86 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478D0D2A1416387F9305EBC5 /* Bridge.swift */; };
@@ -24,6 +25,7 @@
 		A826552A100B07A8931A8C31 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478D0D2A1416387F9305EBC5 /* Bridge.swift */; };
 		B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */; };
 		B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */; };
+		BA0BBC5D42340031215AD176 /* AccessSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1229E844F528EC0EE5B7A308 /* AccessSheet.swift */; };
 		C7935A588839E1379778B1FC /* ProfileWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C755900A0CB7752EE346D0F /* ProfileWindow.swift */; };
 		C82FA844DE27114DB4C254E4 /* LiveCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D6B31D5D01B4C90086BC73 /* LiveCalendarTests.swift */; };
 		CA206C46493E771BFB67D160 /* ProfileFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C275DEBE55B5A50F648666B /* ProfileFields.swift */; };
@@ -62,6 +64,7 @@
 		0C755900A0CB7752EE346D0F /* ProfileWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileWindow.swift; sourceTree = "<group>"; };
 		0D3F0A16FA1A099FE11F9873 /* ProfileWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileWindowTests.swift; sourceTree = "<group>"; };
 		0EA005D92E095871DA4D1062 /* YtivUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YtivUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1229E844F528EC0EE5B7A308 /* AccessSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessSheet.swift; sourceTree = "<group>"; };
 		19EF6AB938F2BB8A424FEA2E /* FocusMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusMonitorTests.swift; sourceTree = "<group>"; };
 		1F97B5EE146A6BAB9D60A590 /* CalendarFeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarFeedTests.swift; sourceTree = "<group>"; };
 		2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileEditor.swift; sourceTree = "<group>"; };
@@ -87,6 +90,7 @@
 		DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarFeed.swift; sourceTree = "<group>"; };
 		DE7231403481DA31C0E8ECFA /* ProfileLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileLibrary.swift; sourceTree = "<group>"; };
 		F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandshakeServer.swift; sourceTree = "<group>"; };
+		FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndSessionSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -151,9 +155,11 @@
 		411B7F4B327540BDB15501B5 /* Ytiv */ = {
 			isa = PBXGroup;
 			children = (
+				1229E844F528EC0EE5B7A308 /* AccessSheet.swift */,
 				8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */,
 				DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */,
 				486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */,
+				FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */,
 				CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */,
 				F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */,
 				693FF7D5C44FE29B76B8D37D /* LoginItem.swift */,
@@ -343,10 +349,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BA0BBC5D42340031215AD176 /* AccessSheet.swift in Sources */,
 				8B186F9AC84394B9192B915A /* AppRuntime.swift in Sources */,
 				9DFCFA380C4CB5D2B6DB6F86 /* Bridge.swift in Sources */,
 				B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */,
 				B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */,
+				895399CD4D66EB9065C4976A /* EndSessionSheet.swift in Sources */,
 				13128C5D870E20FD32E2D4CF /* FocusMonitor.swift in Sources */,
 				842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */,
 				D1E0EAC2DB84F007054CB431 /* LoginItem.swift in Sources */,

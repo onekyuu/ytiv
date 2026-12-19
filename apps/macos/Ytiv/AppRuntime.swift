@@ -30,6 +30,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     -> FocusMonitor
   {
     let profiles = { library.profiles }
+    let accessMinutes = { library.accessMinutes }
     #if DEBUG
       if environment["YTIV_UI_TEST_DIRECTORY"] != nil || NSClassFromString("XCTestCase") != nil {
         guard let title = environment["YTIV_UI_TEST_EVENT"] else {
@@ -40,7 +41,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
         let event = FocusEvent(
           id: "fixture", title: title, notes: "", calendarName: "练习",
           start: start, end: start.addingTimeInterval(180), isAllDay: false, isCancelled: false)
-        return FocusMonitor(profiles: profiles, now: Date.init, read: { _ in [event] })
+        return FocusMonitor(
+          profiles: profiles, now: Date.init, accessMinutes: accessMinutes, read: { _ in [event] })
       }
     #endif
     let feed = CalendarFeed()
@@ -51,7 +53,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
           return .disabled
         }
         return .system
-      }, read: { try await feed.events(at: $0) })
+      }, accessMinutes: accessMinutes, read: { try await feed.events(at: $0) })
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {

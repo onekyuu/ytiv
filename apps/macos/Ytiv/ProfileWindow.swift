@@ -7,6 +7,11 @@ struct ProfileWindow: View {
   let monitor: FocusMonitor
   let bridgeReady: Bool
   @State private var showConnection = false
+  private enum RequestSheet: String, Identifiable {
+    case access, end
+    var id: String { rawValue }
+  }
+  @State private var requestSheet: RequestSheet?
   @State private var deletion: FocusProfile?
 
   var body: some View {
@@ -79,6 +84,21 @@ struct ProfileWindow: View {
               .monospacedDigit()
             LabeledContent("结束时间") { Text(session.event.end, style: .time) }
           }
+          Section {
+            HStack {
+              Button("临时放行…") { requestSheet = .access }
+                .accessibilityIdentifier("temporaryAccess")
+              Spacer()
+              Button("提前结束…", role: .destructive) { requestSheet = .end }
+                .accessibilityIdentifier("endSession")
+            }
+            ForEach(monitor.grants.keys.sorted { $0.label < $1.label }, id: \.self) { target in
+              LabeledContent(target.label) {
+                Text("已放行 · 剩余 \(monitor.grantSeconds(target)) 秒")
+                  .accessibilityIdentifier("activeGrant")
+              }
+            }
+          }
           rules(session.profile)
         }.formStyle(.grouped)
       } else {
@@ -102,8 +122,20 @@ struct ProfileWindow: View {
         library: library, profile: draft, editingActive: monitor.current?.profile.id == draft.id)
     }
     .sheet(isPresented: $showConnection) {
-      ScheduleSettings(monitor: monitor, bridgeReady: bridgeReady)
+      ScheduleSettings(library: library, monitor: monitor, bridgeReady: bridgeReady)
     }
+    .sheet(item: $requestSheet, onDismiss: monitor.cancelRequest) { request in
+      if let session = monitor.current {
+        switch request {
+        case .access:
+          AccessSheet(monitor: monitor, minutes: library.accessMinutes, profile: session.profile)
+        case .end:
+          EndSessionSheet(monitor: monitor, title: session.event.title)
+        }
+      }
+    }
+    .onChange(of: monitor.current?.event.id) { requestSheet = nil }
+    .onChange(of: monitor.current?.profile.id) { requestSheet = nil }
     .alert(
       "删除模式？",
       isPresented: Binding(

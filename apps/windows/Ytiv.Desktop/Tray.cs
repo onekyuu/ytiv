@@ -22,6 +22,7 @@ public sealed class Tray : IDisposable
         Menu.Items.Add("打开 Ytiv(&O)", null, (_, _) => Open());
         Menu.Items.Add("退出(&X)", null, (_, _) => exit());
         icon.ContextMenuStrip = Menu;
+        icon.BalloonTipClicked += (_, _) => Open();
         icon.DoubleClick += (_, _) => Open();
         session.Changed += Update;
         Update();
@@ -30,6 +31,9 @@ public sealed class Tray : IDisposable
         timer.Tick += Tick;
         timer.Start();
     }
+
+    public void Notify(string message) =>
+        icon.ShowBalloonTip(4000, session.Status, message, Forms.ToolTipIcon.Info);
 
     public string Status => status.Text ?? "";
     public void Open() => window.OpenStatus();

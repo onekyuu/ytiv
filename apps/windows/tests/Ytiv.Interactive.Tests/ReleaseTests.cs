@@ -186,4 +186,11 @@ public class ReleaseTests
         }
         finally { main.Close(); folder.Delete(true); }
     });
+
+    [InteractiveFact]
+    public Task MissingPathRequestsReselection() => WithSession((main, _, _, _) =>
+    {
+        Control<TextBox>(main, "Applications").Text = @"exe:Z:\ytiv-absent\pad.exe";
+        Assert.Contains("重选", Control<TextBlock>(main, "AppWarning").Text);
+    });
 }

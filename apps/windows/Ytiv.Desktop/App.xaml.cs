@@ -9,6 +9,8 @@ public partial class App : Application
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(15) };
     private SystemMonitor? monitor;
+    private Applications.DesktopWindows? windows;
+    private Applications.ForegroundGuard? guard;
     private Tray? tray;
     private SingleInstance? instance;
 
@@ -33,13 +35,19 @@ public partial class App : Application
         _ = cloud.Start();
         MainWindow = window;
         monitor = new SystemMonitor(Dispatcher, session);
+        windows = new(Dispatcher);
         tray = new Tray(window, session, Shutdown);
+        guard = new(session, windows);
+        window.AttachGuard(guard);
+        guard.Notice += () => tray.Notify(guard.Warning.Length > 0 ? guard.Warning : "应用已切离，点击查看限制或申请放行。");
         if (!e.Args.Contains("--background") || session.NeedsRecovery)
             window.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        guard?.Dispose();
+        windows?.Dispose();
         http.Dispose();
         monitor?.Dispose();
         tray?.Dispose();

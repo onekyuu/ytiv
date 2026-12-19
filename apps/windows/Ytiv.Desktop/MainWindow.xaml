@@ -41,6 +41,14 @@
                         </Border>
                         <TextBlock Text="当前限制" FontSize="17" FontWeight="SemiBold"/>
                         <TextBlock x:Name="RulesSummary" Margin="0,10,0,16" TextWrapping="Wrap" LineHeight="25"/>
+                        <TextBlock x:Name="Coverage" TextWrapping="Wrap" Foreground="#98451A"/>
+                        <StackPanel x:Name="BlockActions" Visibility="Collapsed">
+                            <TextBlock x:Name="BlockInfo" TextWrapping="Wrap"/>
+                            <WrapPanel>
+                                <Button x:Name="AllowApp" Content="临时放行此应用" Click="AllowBlocked"/>
+                                <Button x:Name="ReturnApp" Content="返回原窗口" Click="ReturnBlocked"/>
+                            </WrapPanel>
+                        </StackPanel>
                         <StackPanel x:Name="AccessPanel">
                             <Label Target="{Binding ElementName=TargetId}" Content="临时放行 · 输入应用标识或准确主机名" Padding="0,8"/>
                             <WrapPanel>
@@ -135,7 +143,14 @@
                                         <ComboBoxItem>黑名单 · 拦截所列目标</ComboBoxItem>
                                         <ComboBoxItem>白名单 · 仅允许所列目标</ComboBoxItem>
                                     </ComboBox>
-                                    <TextBox x:Name="Applications" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
+                                    <WrapPanel>
+                                        <Button Content="读取应用列表" Click="LoadApplications"/>
+                                        <Button Content="浏览 EXE" Click="BrowseApplication"/>
+                                        <Button Content="添加所选" Click="AddApplication"/>
+                                    </WrapPanel>
+                                    <ComboBox x:Name="AppChoices" AutomationProperties.Name="本机应用"/>
+                                    <TextBlock x:Name="AppWarning" TextWrapping="Wrap" Foreground="#98451A"/>
+                                    <TextBox x:Name="Applications" TextChanged="CheckApplications" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
                                     <Label Target="{Binding ElementName=Domains}" Content="域名（每行一个）" Padding="0,8,0,4"/>
                                     <ComboBox x:Name="SitePolicy" AutomationProperties.Name="网站策略" Padding="6" Margin="0,0,0,4">
                                         <ComboBoxItem>不限制</ComboBoxItem>

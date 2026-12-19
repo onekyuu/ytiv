@@ -1,0 +1,25 @@
+# Local requirements and planning
+/docs/
+/openspec/
+
+# macOS
+.DS_Store
+._*
+
+# Xcode user state and local build products
+xcuserdata/
+*.xcuserstate
+DerivedData/
+/apps/macos/build/
+*.xcresult/
+*.xcarchive/
+
+# SwiftPM caches. Keep Package.resolved and shared schemes.
+.build/
+**/.swiftpm/cache/
+
+# Node dependencies and Chrome extension output
+node_modules/
+/extensions/chrome/dist/
+/extensions/chrome/build/
+*.tsbuildinfo

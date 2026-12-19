@@ -8,7 +8,9 @@ struct YtivApp: App {
   var body: some Scene {
     Window("Ytiv", id: "main") {
       ProfileWindow(
-        library: runtime.library, monitor: runtime.monitor, bridgeReady: runtime.server != nil
+        library: runtime.library, monitor: runtime.monitor,
+        applicationGuard: runtime.applicationGuard,
+        bridgeReady: runtime.server != nil
       )
       .onAppear { runtime.openMain = { openWindow(id: "main") } }
     }

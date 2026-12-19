@@ -37,6 +37,12 @@ targets:
         embed: false
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.tests
+  YtivTestPad:
+    type: application
+    platform: macOS
+    sources: [YtivTestPad]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.testpad
   YtivUITests:
     type: bundle.ui-testing
     platform: macOS
@@ -57,5 +63,6 @@ schemes:
     build:
       targets:
         Ytiv: all
+        YtivTestPad: [test]
     test:
       targets: [YtivUITests]

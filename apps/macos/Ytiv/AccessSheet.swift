@@ -18,6 +18,7 @@ struct AccessSheet: View {
   let monitor: FocusMonitor
   let minutes: Int
   let profile: FocusProfile
+  let blockedAppID: String?
   @State private var website = true
   @State private var domain = ""
   @State private var application: AccessTarget?
@@ -29,7 +30,8 @@ struct AccessSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   private var target: AccessTarget? {
-    website ? FocusProfile.domain(domain).map(AccessTarget.website) : application
+    if let blockedAppID { return .application(blockedAppID) }
+    return website ? FocusProfile.domain(domain).map(AccessTarget.website) : application
   }
 
   private var canRequest: Bool {
@@ -43,16 +45,21 @@ struct AccessSheet: View {
       Text("\(profile.name) · 仅放行一个目标，最多 \(minutes) 分钟。")
         .foregroundStyle(.secondary)
       VStack(alignment: .leading, spacing: 12) {
-        Picker("目标", selection: $website) {
-          Text("网站").tag(true)
-          Text("应用").tag(false)
-        }.pickerStyle(.segmented)
-        if website {
-          TextField("网站域名", text: $domain, prompt: Text("例如 youtube.com"))
-            .accessibilityIdentifier("accessHost").autocorrectionDisabled()
+        if let blockedAppID {
+          Text(AccessTarget.application(blockedAppID).label)
+            .font(.headline).accessibilityIdentifier("blockedTarget")
         } else {
-          Button(application?.label ?? "选择应用…") { choosingApp = true }
-          if let selectionError { Text(selectionError).foregroundStyle(.red) }
+          Picker("目标", selection: $website) {
+            Text("网站").tag(true)
+            Text("应用").tag(false)
+          }.pickerStyle(.segmented)
+          if website {
+            TextField("网站域名", text: $domain, prompt: Text("例如 youtube.com"))
+              .accessibilityIdentifier("accessHost").autocorrectionDisabled()
+          } else {
+            Button(application?.label ?? "选择应用…") { choosingApp = true }
+            if let selectionError { Text(selectionError).foregroundStyle(.red) }
+          }
         }
         TextField("本次使用理由（不保存）", text: $reason)
           .accessibilityIdentifier("exceptionReason").autocorrectionDisabled()

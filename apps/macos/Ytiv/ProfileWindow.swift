@@ -5,11 +5,13 @@ import SwiftUI
 struct ProfileWindow: View {
   let library: ProfileLibrary
   let monitor: FocusMonitor
+  let applicationGuard: ApplicationGuard
   let bridgeReady: Bool
   @State private var showConnection = false
-  private enum RequestSheet: String, Identifiable {
-    case access, end
-    var id: String { rawValue }
+  private enum RequestSheet: Identifiable, Hashable {
+    case access(String?)
+    case end
+    var id: Self { self }
   }
   @State private var requestSheet: RequestSheet?
   @State private var deletion: FocusProfile?
@@ -76,6 +78,9 @@ struct ProfileWindow: View {
         detail(profile)
       } else if let session = monitor.current {
         Form {
+          if let blocked = applicationGuard.interruption {
+            interruptionBanner(blocked, session: session)
+          }
           Section("正在专注") {
             Text(session.event.title).font(.title.bold()).accessibilityIdentifier("currentEvent")
             Text(session.profile.name).foregroundStyle(.secondary).accessibilityIdentifier(
@@ -86,7 +91,7 @@ struct ProfileWindow: View {
           }
           Section {
             HStack {
-              Button("临时放行…") { requestSheet = .access }
+              Button("临时放行…") { requestSheet = .access(nil) }
                 .accessibilityIdentifier("temporaryAccess")
               Spacer()
               Button("提前结束…", role: .destructive) { requestSheet = .end }
@@ -127,8 +132,10 @@ struct ProfileWindow: View {
     .sheet(item: $requestSheet, onDismiss: monitor.cancelRequest) { request in
       if let session = monitor.current {
         switch request {
-        case .access:
-          AccessSheet(monitor: monitor, minutes: library.accessMinutes, profile: session.profile)
+        case .access(let appID):
+          AccessSheet(
+            monitor: monitor, minutes: library.accessMinutes, profile: session.profile,
+            blockedAppID: appID)
         case .end:
           EndSessionSheet(monitor: monitor, title: session.event.title)
         }
@@ -166,6 +173,34 @@ struct ProfileWindow: View {
     case .disabled: return "开启日历联动，让日程自动切换专注模式。"
     case .denied, .needsAuthorization: return "日历访问不可用，请重新授权。自动专注已暂停。"
     case .granted: return "当前没有匹配的日程。可用日历名称或 #标签 设置触发条件。"
+    }
+  }
+
+  private func interruptionBanner(_ app: ApplicationGuard.Interruption, session: FocusSession)
+    -> some View
+  {
+    Section {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack {
+          Image(systemName: "lock.fill").foregroundStyle(.orange)
+          Text("\(app.name) 暂时受限")
+            .font(.headline).accessibilityIdentifier("interceptedApplication")
+        }
+        let reason = session.profile.applicationMode == .allow ? "不在应用白名单中" : "在应用黑名单中"
+        Text("「\(session.profile.name)」已启用，\(app.name) \(reason)。")
+          .accessibilityIdentifier("interceptionReason")
+        Text("本次专注结束于 \(session.event.end.formatted(date: .abbreviated, time: .shortened))")
+          .foregroundStyle(.secondary).accessibilityIdentifier("interceptionEnd")
+        if !app.hideRequested {
+          Text("系统未接受隐藏请求，已尝试切回 Ytiv。").foregroundStyle(.secondary)
+        }
+        HStack {
+          Button("继续专注", action: applicationGuard.dismiss)
+            .buttonStyle(.borderedProminent).accessibilityIdentifier("dismissInterception")
+          Button("临时放行此应用…") { requestSheet = .access(app.id) }
+            .accessibilityIdentifier("unlockInterceptedApp")
+        }
+      }.padding(.vertical, 6)
     }
   }
 

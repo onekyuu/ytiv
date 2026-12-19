@@ -21,6 +21,20 @@
                ReferencedContainer = "container:Ytiv.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5036EB24BDDE0BDFC04496D2"
+               BuildableName = "YtivTestPad.app"
+               BlueprintName = "YtivTestPad"
+               ReferencedContainer = "container:Ytiv.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction

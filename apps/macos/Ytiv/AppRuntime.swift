@@ -6,6 +6,7 @@ import SwiftUI
 final class AppRuntime: NSObject, NSApplicationDelegate {
   let library: ProfileLibrary
   let monitor: FocusMonitor
+  let applicationGuard: ApplicationGuard
   let server = HandshakeServer()
   private var statusItem: NSStatusItem?
   private var startup: Task<Void, Never>?
@@ -22,6 +23,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     let library = ProfileLibrary(url: directory.appendingPathComponent("settings.json"))
     self.library = library
     monitor = Self.makeMonitor(library: library, environment: environment)
+    applicationGuard = ApplicationGuard(monitor: monitor, frontmost: ForegroundApp.current)
     super.init()
     library.selection = nil
   }
@@ -63,6 +65,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     item.button?.target = self
     item.button?.action = #selector(showStatus)
     updateStatusItem()
+    applicationGuard.showStatus = { [weak self] in self?.showStatus() }
+    applicationGuard.start()
     startup = Task { await monitor.start() }
   }
 
@@ -70,6 +74,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     startup?.cancel()
+    applicationGuard.stop()
     monitor.stop()
     if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
   }

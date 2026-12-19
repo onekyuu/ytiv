@@ -3,17 +3,20 @@ import SwiftUI
 
 @main
 struct YtivApp: App {
-  private let server = HandshakeServer()
+  @NSApplicationDelegateAdaptor(AppRuntime.self) private var runtime
+  @Environment(\.openWindow) private var openWindow
   var body: some Scene {
     Window("Ytiv", id: "main") {
-      ProfileWindow(bridgeReady: server != nil)
+      ProfileWindow(
+        library: runtime.library, monitor: runtime.monitor, bridgeReady: runtime.server != nil
+      )
+      .onAppear { runtime.openMain = { openWindow(id: "main") } }
     }
     .defaultSize(width: 840, height: 570)
   }
 }
 
-struct ConnectionView: View {
-  let bridgeReady: Bool
+struct CalendarCheck: View {
   @State private var name = "test"
   @State private var checking = false
   @State private var result: CalendarProbe?
@@ -40,15 +43,7 @@ struct ConnectionView: View {
         .keyboardShortcut(.defaultAction)
       }
       Text(message).font(.callout).frame(minHeight: 36, alignment: .topLeading)
-      Divider()
-      Label(
-        bridgeReady ? "本机通信已就绪，可在 Chrome 中检查连接" : "本机通信不可用，请检查是否重复启动",
-        systemImage: bridgeReady ? "cable.connector" : "exclamationmark.triangle"
-      )
-      .font(.callout).foregroundStyle(.secondary)
     }
-    .padding(26)
-    .frame(width: 450, alignment: .leading)
   }
 
   private var message: String {

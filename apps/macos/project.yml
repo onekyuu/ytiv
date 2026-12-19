@@ -19,7 +19,7 @@ targets:
       - package: FocusCore
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.mac
-      INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Ytiv 需要日历读取权限，以检查你指定的测试日历中的定时日程。不会修改日历。"
+      INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Ytiv 只读访问日历，按日程标签和日历名称自动切换专注模式，或检查指定的测试日历。不会修改日程。"
       MARKETING_VERSION: "0.1.0"
       CURRENT_PROJECT_VERSION: 1
   YtivHost:

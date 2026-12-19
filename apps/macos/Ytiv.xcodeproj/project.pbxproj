@@ -8,22 +8,30 @@
 
 /* Begin PBXBuildFile section */
 		05385296E7DAC7CE0A99DCDB /* LaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1FB968721F9B48AF264935 /* LaunchTests.swift */; };
+		13128C5D870E20FD32E2D4CF /* FocusMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */; };
 		15B17005F43F96AF44FD1595 /* ProfileLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7231403481DA31C0E8ECFA /* ProfileLibrary.swift */; };
 		18D450F10848F2AEDC4D37A4 /* HostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D2A1B676C35A8E67571BB83 /* HostTests.swift */; };
 		3714454BF8519F27FCADA701 /* YtivApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBF27CAF93B3610A6168D13E /* YtivApp.swift */; };
 		5CF9AA451ED67D23F134DA9A /* ProfileLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */; };
+		5F5C7BEBE5013FDAF9DC1CF5 /* ScheduleSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B266B36693A00077D64B2E /* ScheduleSettings.swift */; };
 		6DEDDE65CC2EB21AB970DC12 /* ProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */; };
 		842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */; };
+		8438D743CA306B3E4BBC3A1F /* CalendarFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F97B5EE146A6BAB9D60A590 /* CalendarFeedTests.swift */; };
+		8B186F9AC84394B9192B915A /* AppRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */; };
 		966115234075C5E15E56AD2B /* FocusCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7C394A2CB5A34B9DBC2E90E1 /* FocusCore */; };
 		9DFCFA380C4CB5D2B6DB6F86 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478D0D2A1416387F9305EBC5 /* Bridge.swift */; };
 		A4E89760C018E884951B9859 /* CalendarProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */; };
 		A826552A100B07A8931A8C31 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478D0D2A1416387F9305EBC5 /* Bridge.swift */; };
 		B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */; };
+		B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */; };
 		C7935A588839E1379778B1FC /* ProfileWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C755900A0CB7752EE346D0F /* ProfileWindow.swift */; };
 		C82FA844DE27114DB4C254E4 /* LiveCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D6B31D5D01B4C90086BC73 /* LiveCalendarTests.swift */; };
 		CA206C46493E771BFB67D160 /* ProfileFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C275DEBE55B5A50F648666B /* ProfileFields.swift */; };
+		D1E0EAC2DB84F007054CB431 /* LoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693FF7D5C44FE29B76B8D37D /* LoginItem.swift */; };
 		D243F7A726DA6C0CE0A202E1 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BE417C0E16AC4A4CAE8E088 /* main.swift */; };
 		D715C2163F05936EBF6CF502 /* ProfileWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3F0A16FA1A099FE11F9873 /* ProfileWindowTests.swift */; };
+		FE994102A4D1C31E66A2EF2C /* FocusMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19EF6AB938F2BB8A424FEA2E /* FocusMonitorTests.swift */; };
+		FF3C764690353C1494522D3F /* LoginItemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7652B48FC9C5D448010C6D5F /* LoginItemTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +62,8 @@
 		0C755900A0CB7752EE346D0F /* ProfileWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileWindow.swift; sourceTree = "<group>"; };
 		0D3F0A16FA1A099FE11F9873 /* ProfileWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileWindowTests.swift; sourceTree = "<group>"; };
 		0EA005D92E095871DA4D1062 /* YtivUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YtivUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		19EF6AB938F2BB8A424FEA2E /* FocusMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusMonitorTests.swift; sourceTree = "<group>"; };
+		1F97B5EE146A6BAB9D60A590 /* CalendarFeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarFeedTests.swift; sourceTree = "<group>"; };
 		2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileEditor.swift; sourceTree = "<group>"; };
 		3D2A1B676C35A8E67571BB83 /* HostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostTests.swift; sourceTree = "<group>"; };
 		3F1FB968721F9B48AF264935 /* LaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchTests.swift; sourceTree = "<group>"; };
@@ -61,14 +71,20 @@
 		478D0D2A1416387F9305EBC5 /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
 		486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarProbe.swift; sourceTree = "<group>"; };
 		5EEECD57C1156D39AEB4AD5F /* FocusCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FocusCore; path = ../../packages/FocusCore; sourceTree = SOURCE_ROOT; };
+		693FF7D5C44FE29B76B8D37D /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 		71CDEBE6333050EF6727FAC1 /* YtivTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YtivTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7652B48FC9C5D448010C6D5F /* LoginItemTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemTests.swift; sourceTree = "<group>"; };
 		7BE417C0E16AC4A4CAE8E088 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		7C3517D18E47450075E4043C /* YtivHost */ = {isa = PBXFileReference; includeInIndex = 0; path = YtivHost; sourceTree = BUILT_PRODUCTS_DIR; };
+		8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRuntime.swift; sourceTree = "<group>"; };
 		8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarProbeTests.swift; sourceTree = "<group>"; };
 		8C275DEBE55B5A50F648666B /* ProfileFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileFields.swift; sourceTree = "<group>"; };
 		95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileLibraryTests.swift; sourceTree = "<group>"; };
+		C1B266B36693A00077D64B2E /* ScheduleSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSettings.swift; sourceTree = "<group>"; };
 		C7D6B31D5D01B4C90086BC73 /* LiveCalendarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCalendarTests.swift; sourceTree = "<group>"; };
 		CBF27CAF93B3610A6168D13E /* YtivApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YtivApp.swift; sourceTree = "<group>"; };
+		CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusMonitor.swift; sourceTree = "<group>"; };
+		DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarFeed.swift; sourceTree = "<group>"; };
 		DE7231403481DA31C0E8ECFA /* ProfileLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileLibrary.swift; sourceTree = "<group>"; };
 		F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandshakeServer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -88,10 +104,13 @@
 		00DDF612B7B1B68451E9A4BA /* YtivTests */ = {
 			isa = PBXGroup;
 			children = (
+				1F97B5EE146A6BAB9D60A590 /* CalendarFeedTests.swift */,
 				8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */,
+				19EF6AB938F2BB8A424FEA2E /* FocusMonitorTests.swift */,
 				3D2A1B676C35A8E67571BB83 /* HostTests.swift */,
 				3F1FB968721F9B48AF264935 /* LaunchTests.swift */,
 				C7D6B31D5D01B4C90086BC73 /* LiveCalendarTests.swift */,
+				7652B48FC9C5D448010C6D5F /* LoginItemTests.swift */,
 				95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */,
 			);
 			path = YtivTests;
@@ -132,12 +151,17 @@
 		411B7F4B327540BDB15501B5 /* Ytiv */ = {
 			isa = PBXGroup;
 			children = (
+				8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */,
+				DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */,
 				486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */,
+				CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */,
 				F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */,
+				693FF7D5C44FE29B76B8D37D /* LoginItem.swift */,
 				2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */,
 				8C275DEBE55B5A50F648666B /* ProfileFields.swift */,
 				DE7231403481DA31C0E8ECFA /* ProfileLibrary.swift */,
 				0C755900A0CB7752EE346D0F /* ProfileWindow.swift */,
+				C1B266B36693A00077D64B2E /* ScheduleSettings.swift */,
 				CBF27CAF93B3610A6168D13E /* YtivApp.swift */,
 			);
 			path = Ytiv;
@@ -296,10 +320,13 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8438D743CA306B3E4BBC3A1F /* CalendarFeedTests.swift in Sources */,
 				A4E89760C018E884951B9859 /* CalendarProbeTests.swift in Sources */,
+				FE994102A4D1C31E66A2EF2C /* FocusMonitorTests.swift in Sources */,
 				18D450F10848F2AEDC4D37A4 /* HostTests.swift in Sources */,
 				05385296E7DAC7CE0A99DCDB /* LaunchTests.swift in Sources */,
 				C82FA844DE27114DB4C254E4 /* LiveCalendarTests.swift in Sources */,
+				FF3C764690353C1494522D3F /* LoginItemTests.swift in Sources */,
 				5CF9AA451ED67D23F134DA9A /* ProfileLibraryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -316,13 +343,18 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8B186F9AC84394B9192B915A /* AppRuntime.swift in Sources */,
 				9DFCFA380C4CB5D2B6DB6F86 /* Bridge.swift in Sources */,
+				B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */,
 				B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */,
+				13128C5D870E20FD32E2D4CF /* FocusMonitor.swift in Sources */,
 				842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */,
+				D1E0EAC2DB84F007054CB431 /* LoginItem.swift in Sources */,
 				6DEDDE65CC2EB21AB970DC12 /* ProfileEditor.swift in Sources */,
 				CA206C46493E771BFB67D160 /* ProfileFields.swift in Sources */,
 				15B17005F43F96AF44FD1595 /* ProfileLibrary.swift in Sources */,
 				C7935A588839E1379778B1FC /* ProfileWindow.swift in Sources */,
+				5F5C7BEBE5013FDAF9DC1CF5 /* ScheduleSettings.swift in Sources */,
 				3714454BF8519F27FCADA701 /* YtivApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -431,7 +463,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Ytiv 需要日历读取权限，以检查你指定的测试日历中的定时日程。不会修改日历。";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Ytiv 只读访问日历，按日程标签和日历名称自动切换专注模式，或检查指定的测试日历。不会修改日程。";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -522,7 +554,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Ytiv 需要日历读取权限，以检查你指定的测试日历中的定时日程。不会修改日历。";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Ytiv 只读访问日历，按日程标签和日历名称自动切换专注模式，或检查指定的测试日历。不会修改日程。";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

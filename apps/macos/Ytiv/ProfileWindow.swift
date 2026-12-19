@@ -3,24 +3,21 @@ import SwiftUI
 
 @MainActor
 struct ProfileWindow: View {
+  let library: ProfileLibrary
+  let monitor: FocusMonitor
   let bridgeReady: Bool
-  @State private var library = ProfileLibrary(url: settingsURL)
   @State private var showConnection = false
   @State private var deletion: FocusProfile?
-
-  private static var settingsURL: URL {
-    #if DEBUG
-      if let folder = ProcessInfo.processInfo.environment["YTIV_UI_TEST_DIRECTORY"] {
-        return URL(fileURLWithPath: folder).appendingPathComponent("settings.json")
-      }
-    #endif
-    return URL.applicationSupportDirectory.appending(path: "Ytiv/settings.json")
-  }
 
   var body: some View {
     @Bindable var library = library
     NavigationSplitView {
       List(selection: $library.selection) {
+        Button {
+          library.selection = nil
+        } label: {
+          Label("当前状态", systemImage: "timer")
+        }.buttonStyle(.plain)
         Section("专注模式") {
           ForEach(library.profiles) { profile in
             HStack {
@@ -53,8 +50,10 @@ struct ProfileWindow: View {
           Button {
             showConnection = true
           } label: {
-            Label("连接检查", systemImage: "cable.connector")
+            Label("设置与连接", systemImage: "gearshape")
           }
+          .accessibilityIdentifier("scheduleSettings")
+          .keyboardShortcut(",")
         }
         .buttonStyle(.plain)
         .padding([.horizontal, .bottom], 16)
@@ -70,27 +69,40 @@ struct ProfileWindow: View {
         }
       } else if let profile = library.selected {
         detail(profile)
+      } else if let session = monitor.current {
+        Form {
+          Section("正在专注") {
+            Text(session.event.title).font(.title.bold()).accessibilityIdentifier("currentEvent")
+            Text(session.profile.name).foregroundStyle(.secondary).accessibilityIdentifier(
+              "currentMode")
+            Text(monitor.countdown).font(.system(size: 42, weight: .medium, design: .rounded))
+              .monospacedDigit()
+            LabeledContent("结束时间") { Text(session.event.end, style: .time) }
+          }
+          rules(session.profile)
+        }.formStyle(.grouped)
       } else {
         ContentUnavailableView {
-          Label("专注模式", systemImage: "scope")
+          Label("当前空闲", systemImage: "timer")
         } description: {
-          Text("为不同任务分别设置日历、标签和应用与网站名单。")
+          Text(idleMessage)
         } actions: {
-          Button("创建模式", action: library.create).buttonStyle(.borderedProminent)
+          if monitor.access != .granted || monitor.readFailed {
+            Button("设置日历") { showConnection = true }.buttonStyle(.borderedProminent)
+          }
+          Button("创建模式", action: library.create)
         }
       }
     }
     .navigationTitle("Ytiv")
+    .onChange(of: library.profiles) { monitor.requestRefresh() }
     .frame(minWidth: 730, minHeight: 500)
     .sheet(item: $library.draft) { draft in
-      ProfileEditor(library: library, profile: draft)
+      ProfileEditor(
+        library: library, profile: draft, editingActive: monitor.current?.profile.id == draft.id)
     }
     .sheet(isPresented: $showConnection) {
-      VStack(alignment: .trailing) {
-        ConnectionView(bridgeReady: bridgeReady)
-        Button("完成") { showConnection = false }
-          .keyboardShortcut(.cancelAction).padding([.bottom, .trailing])
-      }
+      ScheduleSettings(monitor: monitor, bridgeReady: bridgeReady)
     }
     .alert(
       "删除模式？",
@@ -113,6 +125,15 @@ struct ProfileWindow: View {
       Button("好") {}
     } message: {
       Text(library.errorMessage ?? "")
+    }
+  }
+
+  private var idleMessage: String {
+    if monitor.readFailed { return "日历读取失败，稍后将自动重试。" }
+    switch monitor.access {
+    case .disabled: return "开启日历联动，让日程自动切换专注模式。"
+    case .denied, .needsAuthorization: return "日历访问不可用，请重新授权。自动专注已暂停。"
+    case .granted: return "当前没有匹配的日程。可用日历名称或 #标签 设置触发条件。"
     }
   }
 
@@ -146,16 +167,7 @@ struct ProfileWindow: View {
           Text("未设置触发条件").foregroundStyle(.secondary)
         }
       }
-      Section("限制规则") {
-        LabeledContent("应用", value: profile.applicationMode.title)
-        ForEach(profile.appIDs, id: \.self) { id in ApplicationLabel(id: id) }
-        LabeledContent("网站", value: profile.websiteMode.title)
-        if !profile.domains.isEmpty {
-          Text(profile.domains.joined(separator: "、")).textSelection(.enabled)
-        }
-      }
-      Text("当前版本仅保存配置，尚未执行日程匹配和拦截。")
-        .font(.callout).foregroundStyle(.secondary)
+      rules(profile)
       Button("删除模式…", role: .destructive) { deletion = profile }
         .accessibilityIdentifier("deleteProfile")
     }
@@ -169,5 +181,19 @@ struct ProfileWindow: View {
       .accessibilityIdentifier("duplicateProfile")
       Button("编辑") { library.edit(profile) }.accessibilityIdentifier("editProfile")
     }
+  }
+
+  @ViewBuilder
+  private func rules(_ profile: FocusProfile) -> some View {
+    Section("限制规则") {
+      LabeledContent("应用", value: profile.applicationMode.title)
+      ForEach(profile.appIDs, id: \.self) { id in ApplicationLabel(id: id) }
+      LabeledContent("网站", value: profile.websiteMode.title)
+      if !profile.domains.isEmpty {
+        Text(profile.domains.joined(separator: "、")).textSelection(.enabled)
+      }
+    }
+    Text("当前版本显示专注状态和规则，尚未执行应用或网站拦截。")
+      .font(.callout).foregroundStyle(.secondary)
   }
 }

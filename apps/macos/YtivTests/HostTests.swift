@@ -1,9 +1,12 @@
 import XCTest
 
+@testable import Ytiv
+
 final class HostTests: XCTestCase {
   private let origin = "chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/"
 
   func testChromeReceivesAppReply() throws {
+    let start = Date()
     let data = try exchange(from: origin, message: #"{"type":"ping"}"#)
     let size = try XCTUnwrap(
       data.prefix(4).withUnsafeBytes {
@@ -12,6 +15,8 @@ final class HostTests: XCTestCase {
     XCTAssertEqual(Int(size), data.count - 4)
     let reply = try JSONDecoder().decode([String: String].self, from: data.dropFirst(4))
     XCTAssertEqual(reply, ["type": "pong", "client": "Ytiv"])
+    let last = try XCTUnwrap(HandshakeServer.lastHandshake)
+    XCTAssertGreaterThanOrEqual(last, start)
   }
 
   private func exchange(from sender: String, message: String) throws -> Data {

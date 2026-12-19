@@ -1,4 +1,5 @@
 import EventKit
+import FocusCore
 import XCTest
 
 @testable import Ytiv
@@ -27,6 +28,17 @@ final class LiveCalendarTests: XCTestCase {
       return versions
     }
     let before = snapshot()
+    let events = try await CalendarFeed().events(at: start, calendarName: name)
+    let occurrence = try XCTUnwrap(
+      events.first { !$0.isAllDay && !$0.isCancelled && $0.end > start })
+    XCTAssertTrue(events.allSatisfy { $0.calendarName == name })
+    var profile = FocusProfile(name: "日历测试")
+    profile.calendars = [name]
+    var schedule = FocusSchedule()
+    let match = schedule.evaluate(
+      events: [occurrence], profiles: [profile], at: max(start, occurrence.start))
+    XCTAssertTrue(match.current?.profile.id == profile.id)
+    XCTAssertTrue(match.nextChange == occurrence.end)
     let result = await CalendarProbe.run(name: name)
     XCTAssertEqual(result, before.isEmpty ? .empty : .found)
     XCTAssertFalse(before.isEmpty, "No timed event in next seven days")

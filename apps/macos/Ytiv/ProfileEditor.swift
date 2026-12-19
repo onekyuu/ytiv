@@ -4,12 +4,14 @@ import UniformTypeIdentifiers
 
 struct ProfileEditor: View {
   let library: ProfileLibrary
+  let editingActive: Bool
   @State private var fields: ProfileFields
   @State private var pickingApps = false
   @State private var pickerMessage: String?
 
-  init(library: ProfileLibrary, profile: FocusProfile) {
+  init(library: ProfileLibrary, profile: FocusProfile, editingActive: Bool) {
     self.library = library
+    self.editingActive = editingActive
     _fields = State(initialValue: ProfileFields(profile: profile))
   }
 
@@ -28,6 +30,7 @@ struct ProfileEditor: View {
       }.padding(18)
       Divider()
       Form {
+        if editingActive { Text("本次专注沿用开始时的规则，修改将在下次生效。").foregroundStyle(.secondary) }
         Section {
           TextField("模式名称", text: $fields.profile.name, prompt: Text("例如 日语面试"))
             .accessibilityIdentifier("profileName")

@@ -428,8 +428,15 @@ final class ProviderTests: XCTestCase {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
     let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
-    let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
-    sources.setEnabled(false)
+    let file = SettingsFile(url: dir.appendingPathComponent("settings.json"))
+    var profile = FocusProfile(name: "口语练习")
+    profile.tags = ["#jp"]
+    profile.websiteMode = .block
+    profile.domains = ["video.test"]
+    var settings = FocusSettings()
+    settings.profiles = [profile]
+    try file.save(settings)
+    let original = try Data(contentsOf: file.url)
     let grant = #"{"access_token":"google","refresh_token":"r","expires_in":3600}"#
     let directory = #"{"items":[{"id":"ignored","summary":"学习"},{"id":"keep","summary":"学习"}]}"#
     let outlookDirectory = #"{"value":[{"id":"out","name":"学习"}]}"#
@@ -438,8 +445,16 @@ final class ProviderTests: XCTestCase {
       grant, directory, directory, try sample("google"),
       grant.replacingOccurrences(of: "google", with: "outlook"), outlookDirectory, outlookDirectory,
       try sample("outlook"),
-      database, notionSchema, notionSchema, try sample("notion"), directory, try sample("google"))
-    let feed = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+      database, notionSchema, notionSchema, try sample("notion"), directory, directory,
+      try sample("google"))
+    func reopen(_ expected: CalendarSource) -> (CalendarSources, CloudCalendarFeed) {
+      let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
+      XCTAssertEqual(sources.selectedSource, expected)
+      return (sources, CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" }))
+    }
+
+    var (sources, feed) = reopen(.apple)
+    sources.setEnabled(false)
     defer {
       for source in CalendarSource.allCases {
         if let connection = sources.connection(for: source) { try? store.delete(connection.id) }
@@ -450,15 +465,47 @@ final class ProviderTests: XCTestCase {
     try await feed.confirm(google, resourceIDs: ["keep"])
     XCTAssertFalse(sources.enabled)
     sources.setEnabled(true)
+    (sources, feed) = reopen(.google)
     let first = try await feed.events(at: window.start)
     let outlook = try await feed.authorize(.microsoft, browser: ConsentBrowser())
     try await feed.confirm(outlook, resourceIDs: ["out"])
+    (sources, feed) = reopen(.outlook)
     let second = try await feed.events(at: window.start)
     let notion = try await feed.discoverNotion(token: "notion", databaseID: "db")
     try await feed.confirm(notion, resourceIDs: ["tasks"], dateID: "when", notesID: "memo")
+    (sources, feed) = reopen(.notion)
     let third = try await feed.events(at: window.start)
-    try sources.select(.google)
-    let again = try await feed.events(at: window.start)
+
+    // The Apple leg checks cloud silence without requesting permission to read personal calendars.
+    try sources.select(.apple)
+    (sources, feed) = reopen(.apple)
+    let beforeApple = await http.requests.count
+    let inactive = try await feed.events(at: window.start)
+    let afterApple = await http.requests.count
+    XCTAssertTrue(inactive.isEmpty)
+    XCTAssertEqual(beforeApple, afterApple)
+    try await feed.activate(.google)
+    (sources, feed) = reopen(.google)
+    let input = CalendarInput(sources: sources, cloud: feed)
+    let again = try await input.events(at: window.start)
+    let library = try file.load()
+    let monitor = FocusMonitor(
+      profiles: { library.profiles }, now: { self.window.start },
+      access: { input.access }, read: { _ in again })
+    monitor.usesEventKit = { sources.appleEnabled }
+    await monitor.refresh()
+    XCTAssertEqual(monitor.current?.profile.id, profile.id)
+    let sync = Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8)
+    let reply = try XCTUnwrap(ChromeSession(monitor: monitor).reply(to: sync))
+    let state = try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
+    XCTAssertEqual(state["type"] as? String, "state")
+    XCTAssertEqual(state["endMs"] as? Int64, 1_797_727_200_000)
+    let removed = try XCTUnwrap(sources.connection(for: .outlook))
+    try await sources.disconnect(.outlook)
+    XCTAssertNil(try store.read(removed.id))
+    XCTAssertEqual(sources.selectedSource, .google)
+    XCTAssertNotNil(sources.connection(for: .notion))
+    XCTAssertEqual(try Data(contentsOf: file.url), original)
     XCTAssertEqual(first.first?.id, again.first?.id)
     let expected = try XCTUnwrap(
       JSONSerialization.jsonObject(with: Data(try sample("expected").utf8)) as? [String: Any])
@@ -472,6 +519,15 @@ final class ProviderTests: XCTestCase {
       XCTAssertEqual(event.end.ISO8601Format(), expected["end"] as? String)
     }
     let calls = await http.requests
+    XCTAssertEqual(calls.filter { $0.url?.path.hasSuffix("/token") == true }.count, 2)
+    XCTAssertEqual(
+      calls.compactMap { $0.value(forHTTPHeaderField: "Authorization") },
+      [
+        "Bearer google", "Bearer google", "Bearer google",
+        "Bearer outlook", "Bearer outlook", "Bearer outlook",
+        "Bearer notion", "Bearer notion", "Bearer notion", "Bearer notion",
+        "Bearer google", "Bearer google", "Bearer google",
+      ])
     XCTAssertFalse(calls.contains { $0.url?.path.contains("ignored") == true })
     XCTAssertEqual(calls.last?.value(forHTTPHeaderField: "Authorization"), "Bearer google")
   }

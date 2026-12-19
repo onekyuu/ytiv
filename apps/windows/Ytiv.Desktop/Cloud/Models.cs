@@ -32,18 +32,26 @@ public enum Source { Google, Outlook, Notion }
 public sealed record Resource(string Id, string Name);
 public sealed record Connection(Source Source, Guid Id, Resource[] Resources, string Database = "", BindingIds? Mapping = null)
 {
+    // 日历显示名和勾选顺序不决定调度会话的身份。
+    public bool SameSelection(Connection? other) =>
+        ReferenceEquals(this, other) || other != null && Source == other.Source && Id == other.Id &&
+        Database == other.Database && Mapping == other.Mapping &&
+        Resources.Select(r => r.Id).ToHashSet(StringComparer.Ordinal).SetEquals(other.Resources.Select(r => r.Id));
+
     public bool IsValid => Enum.IsDefined(Source) && Id != Guid.Empty && Resources is { Length: > 0 } &&
         Resources.All(r => r != null && !string.IsNullOrWhiteSpace(r.Id) && r.Name != null) &&
         Resources.DistinctBy(r => r.Id).Count() == Resources.Length &&
         (Source != Source.Notion || (Resources.Length == 1 && !string.IsNullOrWhiteSpace(Database) &&
             Mapping is { Title.Length: > 0, Date.Length: > 0 }));
 }
-public sealed record CalendarSettings(Source? Selected, Connection[] Saved, int Version = 1)
+public sealed record CalendarSettings(Source? Selected, Connection[] Saved, int Version = 1,
+    Guid[]? PendingCleanup = null)
 {
     public Connection? Active => Saved.FirstOrDefault(c => c.Source == Selected);
     public bool IsValid => Version == 1 && Saved != null && Saved.All(c => c is { IsValid: true }) &&
         Saved.DistinctBy(c => c.Source).Count() == Saved.Length && Saved.DistinctBy(c => c.Id).Count() == Saved.Length &&
-        (Selected == null || Active != null);
+        (Selected == null || Active != null) &&
+        (PendingCleanup == null || PendingCleanup.All(id => id != Guid.Empty && Saved.All(c => c.Id != id)));
 }
 public sealed record BindingIds(string Title, string Date, string? Memo);
 public sealed record Column(string Id, string Name, string Type);

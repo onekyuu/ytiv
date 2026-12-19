@@ -15,7 +15,13 @@ public sealed record FocusProfile(string Id, string Name)
     public ListMode WebsiteMode { get; init; }
     public ImmutableArray<string> Domains { get; init; } = [];
 
-    public bool IsValid =>
+    internal static bool IsTagSeparator(char c) =>
+        char.IsWhiteSpace(c) || "，、。；：！？（）【】「」『』,;!?()[]".Contains(c);
+
+    public bool IsValid => IsReadable && Tags.All(tag => !tag.Any(IsTagSeparator));
+
+    // 旧配置允许标签带分隔标点。保留其他可用标签和日历名，编辑时再要求纠正。
+    public bool IsReadable =>
         !string.IsNullOrWhiteSpace(Id) && !string.IsNullOrWhiteSpace(Name) &&
         Unique(Calendars) && !Tags.IsDefault && !Tags.Any(string.IsNullOrWhiteSpace) &&
         Tags.DistinctBy(tag => tag.Normalize(), StringComparer.OrdinalIgnoreCase).Count() == Tags.Length &&
@@ -49,7 +55,7 @@ public sealed record FocusProfile(string Id, string Name)
             normalized.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static bool IsCanonicalDomain(string domain) =>
+    public static bool IsCanonicalDomain(string domain) =>
         domain.Length <= 253 && domain.Contains('.') &&
         domain.Split('.').All(label => label.Length is >= 1 and <= 63 &&
             label[0] != '-' && label[^1] != '-' &&

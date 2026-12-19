@@ -271,4 +271,31 @@ public class DesktopTests
         }
         finally { window.Close(); folder.Delete(true); }
     });
+
+    [InteractiveFact]
+    public Task RetryCleanupWithoutActiveSource() => OnDesktop(() =>
+    {
+        var folder = Directory.CreateTempSubdirectory("ytiv-cleanup-");
+        var session = new DesktopSession(new SettingsStore(folder.FullName));
+        var manager = new CloudManager(session, new(folder.FullName));
+        var id = Guid.NewGuid();
+        manager.Commit(new(Source.Google, id, [new("g", "学习")]), [1]);
+        var window = new MainWindow(session) { ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Attach(manager, (_, _) => throw new InvalidOperationException());
+            window.Show();
+            Control<TabControl>(window, "Workspace").SelectedIndex = 3;
+            var path = Path.Combine(folder.FullName, "credentials", id + ".bin");
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Click(window, "DisconnectSource");
+                Assert.Contains("待清理", Control<TextBlock>(window, "CloudStatus").Text);
+            }
+            Click(window, "RetryCleanup");
+            Assert.False(File.Exists(path));
+            Assert.DoesNotContain("待清理", Control<TextBlock>(window, "CloudStatus").Text);
+        }
+        finally { window.Close(); folder.Delete(true); }
+    });
 }

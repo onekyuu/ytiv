@@ -35,22 +35,27 @@ public sealed class DesktopSession
             return;
         Settings = store.Recover(useBackup);
         NeedsRecovery = false;
+        Recovered?.Invoke();
+        Tick();
     }
 
     public void Save(DesktopSettings settings)
     {
         store.Save(settings);
-        var changed = Settings.Calendars?.Active != settings.Calendars?.Active ||
-            Settings.LinkEnabled != settings.LinkEnabled;
+        var previous = Settings.Calendars?.Active;
+        var active = settings.Calendars?.Active;
+        var sameSelection = previous?.SameSelection(active) ?? active == null;
+        var changed = !sameSelection || Settings.LinkEnabled != settings.LinkEnabled;
         Settings = settings;
         if (changed || !settings.LinkEnabled)
         {
-            events = [];
+            ClearEvents();
             schedule = new();
             Decision = new(null, null);
         }
         if (changed) SourceChanged?.Invoke();
-        Tick();
+        EvaluateLocal();
+        if (changed) PollRequested?.Invoke();
     }
 
     public FocusDecision Decision { get; private set; } = new(null, null);
@@ -58,16 +63,28 @@ public sealed class DesktopSession
     private IReadOnlyList<FocusEvent> events = [];
     public IClock Clock { get; }
     public event Action? Changed;
+    internal event Action? Recovered;
     internal event Action? BeforeTick;
+    internal event Action? PollRequested;
     internal event Action? SourceChanged;
 
-    internal void RetainCurrentOnly() =>
-        events = Decision.Current is { } current ? [current.Event] : [];
+    private bool retainingCurrent;
 
-    internal void ClearEvents() => events = [];
+    internal void RetainCurrentOnly()
+    {
+        retainingCurrent = true;
+        events = Decision.Current is { } current ? [current.Event] : [];
+    }
+
+    internal void ClearEvents()
+    {
+        retainingCurrent = false;
+        events = [];
+    }
 
     public void Publish(IReadOnlyList<FocusEvent> items)
     {
+        retainingCurrent = false;
         events = Settings.LinkEnabled ? items.ToArray() : [];
         Tick();
     }
@@ -86,8 +103,16 @@ public sealed class DesktopSession
 
     public void Tick()
     {
+        EvaluateLocal();
+        PollRequested?.Invoke();
+    }
+
+    private void EvaluateLocal()
+    {
         BeforeTick?.Invoke();
         Decision = schedule.Evaluate(events, Settings.Profiles, Clock.UtcNow);
+        // 临时故障只允许连续延续当前实例。退出后即使回拨时钟也不能重新启动。
+        if (retainingCurrent && Decision.Current == null) ClearEvents();
         schedule.TemporaryAccessMinutes = Settings.TemporaryAccessMinutes;
         schedule.CompleteHold(Clock.Elapsed);
         Changed?.Invoke();
@@ -99,7 +124,7 @@ public sealed class DesktopSession
     {
         if (change is SystemChange.Lock or SystemChange.Unlock or SystemChange.Suspend or SystemChange.Resume)
             CancelRequest();
-        Tick();
+        EvaluateLocal();
         if (Settings.LinkEnabled && change is not (SystemChange.Lock or SystemChange.Suspend))
             RefreshRequested?.Invoke();
     }

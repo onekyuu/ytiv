@@ -155,4 +155,35 @@ public class ReleaseTests
         Assert.Null(Record.Exception(() => main.OpenRelease(Pad)));
         Assert.True(Assert.Single(main.OwnedWindows.Cast<Window>()).IsVisible);
     }, background: true);
+
+    [InteractiveFact]
+    public Task LegacyTagPreservesWebsiteRelease() => EditorTests.OnDesktop(() =>
+    {
+        var folder = Directory.CreateTempSubdirectory("ytiv-legacy-");
+        var store = new SettingsStore(folder.FullName);
+        var profile = new FocusProfile("study", "学习")
+        {
+            Tags = ["#study", "#old,test"], Domains = ["example.org"], WebsiteMode = ListMode.Block
+        };
+        File.WriteAllBytes(store.FilePath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+            new DesktopSettings([profile], LinkEnabled: true)));
+        var clock = new Clock();
+        var session = new DesktopSession(store, clock);
+        session.Publish([new("lesson", clock.UtcNow, clock.UtcNow.AddHours(1), Title: "#study")]);
+        var main = new MainWindow(session) { ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            main.Show();
+            Control<ComboBox>(main, "TargetType").SelectedIndex = 1;
+            var target = Control<TextBox>(main, "TargetId");
+            target.Text = "https://example.org";
+            Click(main, "RequestAccess");
+            Assert.Empty(main.OwnedWindows.Cast<Window>());
+            target.Text = "example.org";
+            Click(main, "RequestAccess");
+            var dialog = Assert.Single(main.OwnedWindows.Cast<Window>());
+            Assert.Contains("example.org", Control<TextBlock>(dialog, "Heading").Text);
+        }
+        finally { main.Close(); folder.Delete(true); }
+    });
 }

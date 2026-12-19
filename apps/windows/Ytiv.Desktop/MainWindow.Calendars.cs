@@ -30,7 +30,16 @@ public partial class MainWindow
             ? $"当前 · {active.Source}  {string.Join("、", cloud.Names)}\n" +
                 (session.Settings.LinkEnabled ? cloud.Status : "联动已关闭")
             : "尚未选择来源";
+        RetryCleanup.Visibility = cloud.CleanupWarning.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (cloud.CleanupWarning.Length > 0 && (cloud.Current == null || !session.Settings.LinkEnabled))
+            CloudStatus.Text += "\n" + cloud.CleanupWarning;
         ManualRefresh.IsEnabled = cloud.Current != null && session.Settings.LinkEnabled;
+    }
+
+    private void RetryCredentials(object sender, RoutedEventArgs e)
+    {
+        cloud?.RetryCleanup();
+        CloudSummary();
     }
 
     private void ResetEditor()

@@ -35,7 +35,7 @@ public sealed class SettingsStore(string directory)
         }
         if (data is not { Version: 1, TemporaryAccessMinutes: > 0 } || data.Profiles.IsDefault ||
             data.Calendars is { IsValid: false } ||
-            data.Profiles.Any(p => p is not { IsValid: true }) ||
+            data.Profiles.Any(p => p is not { IsReadable: true }) ||
             data.Profiles.DistinctBy(p => p.Id).Count() != data.Profiles.Length)
             throw new InvalidDataException();
         return data;
@@ -45,7 +45,11 @@ public sealed class SettingsStore(string directory)
 
     public void Save(DesktopSettings settings)
     {
-        Load();
+        var original = Load();
+        if (settings.Profiles.IsDefault || settings.Profiles.Any(profile =>
+            profile is not { IsReadable: true } || !profile.IsValid &&
+            !original.Profiles.Any(old => old.Id == profile.Id && old.Tags.SequenceEqual(profile.Tags))))
+            throw new InvalidDataException();
         Write(settings, FilePath + ".bak");
     }
 

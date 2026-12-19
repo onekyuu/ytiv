@@ -18,7 +18,7 @@ public sealed partial class FocusSchedule
     public FocusDecision Evaluate(IEnumerable<FocusEvent> events,
         IReadOnlyList<FocusProfile> profiles, DateTimeOffset now)
     {
-        var enabled = profiles.Where(p => p.IsEnabled && p.IsValid).ToArray();
+        var enabled = profiles.Where(p => p.IsEnabled && p.IsReadable).ToArray();
         var retained = new Dictionary<string, Candidate>();
         var candidates = new List<Candidate>();
         foreach (var item in events)
@@ -85,12 +85,11 @@ public sealed partial class FocusSchedule
 
     private static HashSet<string> ExtractTags(string text)
     {
-        const string delimiters = "，、。；：！？（）【】「」『』,;!?()[]";
         var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var start = 0;
         for (var i = 0; i <= text.Length; i++)
         {
-            if (i < text.Length && !char.IsWhiteSpace(text[i]) && !delimiters.Contains(text[i]))
+            if (i < text.Length && !FocusProfile.IsTagSeparator(text[i]))
                 continue;
             if (start < i && text[start] == '#')
                 tags.Add(text[start..i].Normalize());

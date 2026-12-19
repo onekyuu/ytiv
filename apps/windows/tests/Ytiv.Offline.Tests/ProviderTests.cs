@@ -228,4 +228,24 @@ public sealed class ProviderTests
         Assert.Equal("intro #jp", item.Notes);
         await Assert.ThrowsAsync<JsonException>(() => reader.Read(choice, resource, "test", Start));
     }
+
+    [Theory]
+    [InlineData(Source.Google)]
+    [InlineData(Source.Outlook)]
+    public async Task OnlyVisibleHtmlCanTriggerFocus(Source source)
+    {
+        const string html = "<span style='display:none'>#jp</span>" +
+            "<div style='color:red; VISIBILITY: Hidden !important'><b>#private</b></div>" +
+            "<span style='display:inline'>#work</span>";
+        var sample = source == Source.Google
+            ? Sample("google").Replace("<b>#jp</b>", html)
+            : Sample("outlook").Replace("\"text\"", "\"html\"").Replace("#jp", html);
+        var reader = new CalendarReader(new(new Handler(sample)));
+        var calendar = new Resource("one", "其他");
+        var c = new Connection(source, Guid.NewGuid(), [calendar]);
+        var item = Assert.Single(await reader.Read(c, calendar, "test", Start));
+        Assert.Equal("#work", item.Notes);
+        var profile = new Ytiv.Core.FocusProfile("jp", "学习") { Tags = ["#jp"] };
+        Assert.Null(new Ytiv.Core.FocusSchedule().Evaluate([item], [profile], Start).Current);
+    }
 }

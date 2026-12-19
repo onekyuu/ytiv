@@ -169,6 +169,8 @@
                     <StackPanel MaxWidth="640" HorizontalAlignment="Left" Margin="6">
                         <TextBlock Text="日程来源" FontSize="20" FontWeight="SemiBold"/>
                         <TextBlock x:Name="CloudStatus" Margin="0,8" TextWrapping="Wrap"/>
+                        <Button x:Name="RetryCleanup" Content="重试清理旧凭据" Visibility="Collapsed"
+                                HorizontalAlignment="Left" Click="RetryCredentials"/>
                         <Label Target="{Binding ElementName=Provider}" Content="选择一个来源"/>
                         <ComboBox x:Name="Provider" MinWidth="260" HorizontalAlignment="Left"/>
                         <StackPanel x:Name="NotionConfig" Visibility="Collapsed">

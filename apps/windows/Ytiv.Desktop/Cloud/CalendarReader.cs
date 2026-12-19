@@ -91,9 +91,35 @@ public sealed partial class CalendarReader(HttpClient http)
         if (string.IsNullOrEmpty(html)) return "";
         using var document = new HtmlParser().ParseDocument(html);
         foreach (var node in document.QuerySelectorAll("script,style,template,[hidden]")) node.Remove();
+        foreach (var node in document.QuerySelectorAll("[style]"))
+            if (HiddenByInlineStyle(node.GetAttribute("style")!)) node.Remove();
         foreach (var node in document.QuerySelectorAll("br,p,div,li,tr,h1,h2,h3,h4,h5,h6"))
             node.Parent?.InsertBefore(document.CreateTextNode(" "), node);
         return document.Body?.TextContent.Trim() ?? "";
+    }
+
+    // 日历正文在本地解析，不加载远程样式或运行脚本。
+    private static bool HiddenByInlineStyle(string style)
+    {
+        var display = (Hidden: false, Important: false);
+        var visibility = (Hidden: false, Important: false);
+        foreach (var declaration in style.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = declaration.Split(':', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length != 2) continue;
+            var value = parts[1].Split('!', 2, StringSplitOptions.TrimEntries);
+            var important = value.Length == 2 && value[1].Equals("important", StringComparison.OrdinalIgnoreCase);
+            switch (parts[0].ToLowerInvariant())
+            {
+                case "display" when important || !display.Important:
+                    display = (value[0].Equals("none", StringComparison.OrdinalIgnoreCase), important);
+                    break;
+                case "visibility" when important || !visibility.Important:
+                    visibility = (value[0].ToLowerInvariant() is "hidden" or "collapse", important);
+                    break;
+            }
+        }
+        return display.Hidden || visibility.Hidden;
     }
 
     private static FocusEvent? GraphEvent(Connection connection, Resource resource, JsonElement e)

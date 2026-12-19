@@ -60,4 +60,20 @@ public class SharedFixtureTests(ITestOutputHelper output)
     private static JsonElement Read(string name) =>
         JsonSerializer.Deserialize<JsonElement>(
             File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", name + ".json")));
+
+    [Fact]
+    public void SharedTagValidationAndMatching()
+    {
+        foreach (var item in Read("tag-rules").EnumerateArray())
+        {
+            var tag = item.GetProperty("tag").GetString()!;
+            var valid = item.GetProperty("valid").GetBoolean();
+            var profile = new FocusProfile("p", "学习") { Tags = [tag] };
+            Assert.Equal(valid, profile.IsValid);
+            var start = DateTimeOffset.UnixEpoch;
+            var lesson = new FocusEvent("one", start, start.AddHours(1), Title: $"练习（{tag}）");
+            var decision = new FocusSchedule().Evaluate([lesson], [profile], start);
+            Assert.Equal(valid, decision.Current != null);
+        }
+    }
 }

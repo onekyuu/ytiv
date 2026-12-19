@@ -133,7 +133,7 @@ public partial class MainWindow : Window
         };
         if (!updated.IsValid)
         {
-            Message.Text = "请检查名称、#标签、域名和重复项。域名不能包含协议或路径。";
+            Message.Text = "请检查名称、标签、域名和重复项。标签以 # 开头，不能包含分隔标点。域名不能包含协议或路径。";
             return;
         }
         ReplaceSelected(updated);
@@ -260,7 +260,7 @@ public partial class MainWindow : Window
         bool site = TargetType.SelectedIndex == 1;
         if (site)
             value = value.TrimEnd('.').ToLowerInvariant();
-        if (value.Length == 0 || (site && !(profile with { Domains = [value] }).IsValid))
+        if (value.Length == 0 || (site && !FocusProfile.IsCanonicalDomain(value)))
         {
             Message.Text = "请输入应用标识或完整主机名，不含协议和路径。";
             return;

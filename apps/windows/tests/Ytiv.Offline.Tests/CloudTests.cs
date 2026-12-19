@@ -4,7 +4,7 @@ using Ytiv.Desktop.Cloud;
 
 namespace Ytiv.Offline.Tests;
 
-public sealed class CloudTests
+public sealed partial class CloudTests
 {
     private static readonly Resource Study = new("a", "学习");
     private static Connection Google() => new(Source.Google, Guid.NewGuid(), [Study]);

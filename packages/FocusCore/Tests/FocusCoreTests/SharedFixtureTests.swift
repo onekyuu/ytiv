@@ -169,4 +169,23 @@ final class SharedFixtureTests: XCTestCase {
     let events: [Event]
     let steps: [Step]
   }
+
+  func testSharedTagValidationAndMatching() throws {
+    struct Example: Decodable {
+      let tag: String
+      let valid: Bool
+    }
+    let start = Date(timeIntervalSince1970: 0)
+    for item in try read("tag-rules", as: [Example].self) {
+      var profile = FocusProfile(name: "学习")
+      profile.tags = [item.tag]
+      XCTAssertEqual(profile.validationIssue == nil, item.valid, item.tag)
+      let event = FocusEvent(
+        id: "one", title: "练习（\(item.tag)）", notes: "", calendarName: "",
+        start: start, end: start.addingTimeInterval(3600), isAllDay: false, isCancelled: false)
+      var schedule = FocusSchedule()
+      let decision = schedule.evaluate(events: [event], profiles: [profile], at: start)
+      XCTAssertEqual(decision.current != nil, item.valid, item.tag)
+    }
+  }
 }

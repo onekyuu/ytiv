@@ -14,18 +14,25 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
     private TimeSpan? expires;
     private int failures;
     private bool revoked;
+    private bool started;
     private string message = "尚未刷新";
     public TimeSpan? ValidUntil => expires;
     private IClock Clock => session.Clock;
-    public string Status => message +
+    public string CleanupWarning => pendingCleanup.Count == 0 ? "" : "旧凭据待清理，请重试";
+    public string Status => message + (pendingCleanup.Count == 0 ? "" : " · " + CleanupWarning) +
         (expires != null && Clock.Elapsed >= expires ? " · 数据已失效" : "") +
         (LastSuccess is { } last ? $" · 上次成功 {last.ToLocalTime():MM-dd HH:mm:ss}" : "");
     public DateTimeOffset? LastSuccess { get; private set; }
 
     public Task Start()
     {
+        if (started) return Task.CompletedTask;
+        started = true;
+        RetryCleanup();
+        session.Recovered += RetryCleanup;
         session.SourceChanged += Reset;
-        session.BeforeTick += Poll;
+        session.BeforeTick += Expire;
+        session.PollRequested += Poll;
         session.RefreshRequested += Wake;
         return Refresh();
     }
@@ -45,9 +52,13 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
 
     private void Wake() => _ = Refresh();
 
-    private void Poll()
+    private void Expire()
     {
         if (expires != null && Clock.Elapsed >= expires) session.ClearEvents();
+    }
+
+    private void Poll()
+    {
         if (pending == null && Clock.Elapsed >= next) Wake();
     }
 
@@ -166,33 +177,72 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
         return access;
     }
 
+    // 与断开或替换一起持久化旧 ID。删除可重复执行，下次保存连接时再移除已完成的 ID。
+    private readonly HashSet<Guid> pendingCleanup = [.. session.Settings.Calendars?.PendingCleanup ?? []];
+
+    public void RetryCleanup()
+    {
+        pendingCleanup.Clear();
+        pendingCleanup.UnionWith(session.Settings.Calendars?.PendingCleanup ?? []);
+        foreach (var id in pendingCleanup.ToArray())
+        {
+            if (Saved.Any(c => c.Id == id)) continue;
+            try
+            {
+                vault.Delete(id);
+                pendingCleanup.Remove(id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 下次启动或用户重试时继续清理，保留状态提示。
+            }
+        }
+    }
+
+    private void SaveConnections(Source? selected, Connection[] saved, bool enabled, Guid? retired)
+    {
+        var cleanup = new HashSet<Guid>(pendingCleanup);
+        if (retired.HasValue) cleanup.Add(retired.Value);
+        session.Save(session.Settings with
+        {
+            Calendars = new(selected, saved, PendingCleanup: [.. cleanup]),
+            LinkEnabled = enabled
+        });
+        RetryCleanup();
+    }
+
     public void Commit(Connection choice, byte[]? cache = null)
     {
         var old = Find(choice.Source);
         if (!choice.IsValid || (cache == null ? old?.Id != choice.Id : Saved.Any(c => c.Id == choice.Id)))
             throw new InvalidDataException();
+        var reselecting = choice.SameSelection(Current);
         var saved = Saved.Where(c => c.Source != choice.Source).Append(choice).ToArray();
         if (cache != null) vault.Save(choice.Id, cache);
-        try { session.Save(session.Settings with { Calendars = new(choice.Source, saved) }); }
+        try
+        {
+            SaveConnections(choice.Source, saved, session.Settings.LinkEnabled,
+                old?.Id != choice.Id ? old?.Id : null);
+        }
         catch
         {
             if (cache != null) vault.Delete(choice.Id);
             throw;
         }
-        if (old != null && old.Id != choice.Id) vault.Delete(old.Id);
+        if (old != null && old.Id != choice.Id) waits.Remove(old.Id);
+        if (started && reselecting)
+        {
+            revoked = false;
+            Wake();
+        }
     }
 
     public void Disconnect(Source source)
     {
         if (Find(source) is not { } choice) return;
         var active = Current?.Source == source;
-        session.Save(session.Settings with
-        {
-            Calendars = new(active ? null : Current?.Source, Saved.Where(c => c.Source != source).ToArray()),
-            LinkEnabled = !active && session.Settings.LinkEnabled
-        });
-        if (active) pending?.Cancel();
+        SaveConnections(active ? null : Current?.Source, Saved.Where(c => c.Source != source).ToArray(),
+            !active && session.Settings.LinkEnabled, choice.Id);
         waits.Remove(choice.Id);
-        vault.Delete(choice.Id);
     }
 }

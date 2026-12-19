@@ -96,8 +96,8 @@ public struct FocusSchedule: Sendable {
     init?(event: FocusEvent, profiles: [FocusProfile], previous: Self?) {
       let tags = Set(
         [event.title, event.notes].flatMap { text in
-          text.split { $0.isWhitespace || "，、。；：！？（）【】「」『』,;!?()[]".contains($0) }
-            .filter { $0.hasPrefix("#") }.map { $0.lowercased() }
+          text.split(whereSeparator: FocusProfile.isTagSeparator)
+            .filter { FocusProfile.isTag(String($0)) }.map { $0.lowercased() }
         })
       // A time edit keeps the selected rules. Retagging can select another mode.
       if let previous, previous.tags == tags, previous.calendar == event.calendarName {

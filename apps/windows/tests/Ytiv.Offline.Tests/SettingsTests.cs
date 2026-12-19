@@ -92,4 +92,23 @@ public class SettingsTests
         Assert.Empty(store.Load().Profiles);
         Assert.Equal(2, env.Config.GetFiles("*.damaged").Length);
     }
+
+    [Fact]
+    public void LegacyTagCanBeEditedWithoutLosingOtherSettings()
+    {
+        using var env = new OfflineEnvironment();
+        var store = new SettingsStore(env.Config.FullName);
+        var legacy = Study with { Tags = ["#jp,test", "#good"] };
+        var settings = new DesktopSettings([legacy], 3, true);
+        Assert.Throws<InvalidDataException>(() => store.Save(settings));
+        File.WriteAllBytes(store.FilePath, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(settings));
+        var session = new DesktopSession(store, env.Clock);
+        Assert.False(session.NeedsRecovery);
+        session.Save(session.Settings with { TemporaryAccessMinutes = 5 });
+        Assert.Equal("#jp,test", store.Load().Profiles[0].Tags[0]);
+        session.Publish([new("one", env.Clock.UtcNow, env.Clock.UtcNow.AddHours(1), Title: "#good")]);
+        Assert.NotNull(session.Decision.Current);
+        session.Save(session.Settings with { Profiles = [Study] });
+        Assert.Equal("#study", Assert.Single(store.Load().Profiles[0].Tags));
+    }
 }

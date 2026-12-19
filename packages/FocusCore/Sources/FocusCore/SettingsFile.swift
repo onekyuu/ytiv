@@ -18,8 +18,8 @@ public struct SettingsFile {
 
   public func save(_ settings: FocusSettings) throws {
     // The file may have changed since the editor was opened.
-    _ = try load()
-    try settings.validate()
+    let previous = try load()
+    try settings.validate(previous: previous)
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try JSONEncoder().encode(settings).write(to: url, options: .atomic)

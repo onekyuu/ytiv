@@ -29,7 +29,7 @@ public sealed class CredentialVault(string directory)
 
     public void Delete(Guid id)
     {
-        if (Directory.Exists(Path.GetDirectoryName(FilePath(id))))
-            File.Delete(FilePath(id));
+        try { File.Delete(FilePath(id)); }
+        catch (DirectoryNotFoundException) { /* 目录已移除，凭据也已不存在。 */ }
     }
 }

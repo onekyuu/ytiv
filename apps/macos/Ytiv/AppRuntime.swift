@@ -6,6 +6,7 @@ import SwiftUI
 final class AppRuntime: NSObject, NSApplicationDelegate {
   let library: ProfileLibrary
   let monitor: FocusMonitor
+  private let feed = CalendarFeed()
   let applicationGuard: ApplicationGuard
   let setup: ChromeSetup?
   let server: HandshakeServer?
@@ -38,14 +39,29 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
       let installed = locations.contains { app.path.hasPrefix($0.path + "/") }
       setup = ChromeSetup(app: app, support: .applicationSupportDirectory, canInstall: installed)
     #endif
-    monitor = Self.makeMonitor(library: library, environment: environment)
+    monitor = Self.makeMonitor(library: library, environment: environment, feed: feed)
     server = HandshakeServer(monitor: monitor)
     applicationGuard = ApplicationGuard(monitor: monitor, frontmost: ForegroundApp.current)
     super.init()
     library.selection = nil
   }
 
-  private static func makeMonitor(library: ProfileLibrary, environment: [String: String])
+  func loadCalendarNames() async throws -> [String] {
+    #if DEBUG
+      let environment = ProcessInfo.processInfo.environment
+      if environment["YTIV_UI_TEST_DIRECTORY"] != nil {
+        guard let names = environment["YTIV_UI_TEST_CALENDARS"] else {
+          throw CocoaError(.fileReadNoPermission)
+        }
+        return try JSONDecoder().decode([String].self, from: Data(names.utf8))
+      }
+    #endif
+    return try await feed.calendarNames()
+  }
+
+  private static func makeMonitor(
+    library: ProfileLibrary, environment: [String: String], feed: CalendarFeed
+  )
     -> FocusMonitor
   {
     let profiles = { library.profiles }
@@ -90,7 +106,6 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
           profiles: profiles, now: Date.init, accessMinutes: accessMinutes, read: { _ in [event] })
       }
     #endif
-    let feed = CalendarFeed()
     return FocusMonitor(
       profiles: profiles, now: Date.init,
       access: {

@@ -8,6 +8,14 @@ actor CalendarFeed {
     try await store.requestFullAccessToEvents()
   }
 
+  func calendarNames() async throws -> [String] {
+    if CalendarAccess.system == .needsAuthorization {
+      guard try await requestFullAccess() else { throw CocoaError(.fileReadNoPermission) }
+    }
+    guard CalendarAccess.system == .granted else { throw CocoaError(.fileReadNoPermission) }
+    return store.calendars(for: .event).map(\.title)
+  }
+
   static func map(_ event: EKEvent) -> FocusEvent? {
     let original =
       event.hasRecurrenceRules || event.isDetached ? event.occurrenceDate ?? event.startDate : nil

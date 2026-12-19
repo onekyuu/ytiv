@@ -8,6 +8,7 @@ struct ProfileWindow: View {
   let applicationGuard: ApplicationGuard
   let setup: ChromeSetup?
   let bridgeReady: Bool
+  let loadCalendarNames: () async throws -> [String]
   @State private var openCalendarAfterWelcome = false
   @State private var showConnection = false
   private enum RequestSheet: Identifiable, Hashable {
@@ -125,7 +126,8 @@ struct ProfileWindow: View {
     .frame(minWidth: 730, minHeight: 500)
     .sheet(item: $library.draft) { draft in
       ProfileEditor(
-        library: library, profile: draft, editingActive: monitor.current?.profile.id == draft.id)
+        library: library, profile: draft, editingActive: monitor.current?.profile.id == draft.id,
+        loadCalendarNames: loadCalendarNames)
     }
     .sheet(
       isPresented: Binding(get: { setup?.showWelcome == true }, set: { setup?.showWelcome = $0 }),
@@ -291,7 +293,5 @@ struct ProfileWindow: View {
         Text(profile.domains.joined(separator: "、")).textSelection(.enabled)
       }
     }
-    Text("当前版本显示专注状态和规则，尚未执行应用或网站拦截。")
-      .font(.callout).foregroundStyle(.secondary)
   }
 }

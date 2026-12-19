@@ -53,6 +53,20 @@ final class ProfileLibraryTests: XCTestCase {
     XCTAssertEqual(ProfileLibrary(url: url).profiles, [original])
   }
 
+  func testCalendarSelectionPreservesCompleteNamesAndMergesManualEntries() throws {
+    let url = try location()
+    let library = ProfileLibrary(url: url)
+    var profile = FocusProfile(name: "面试")
+    profile.calendars = ["学习，复习", "Work, Personal", "旧日历"]
+    var fields = ProfileFields(profile: profile)
+    XCTAssertEqual(fields.value.calendars, profile.calendars)
+    fields.calendarNames = "补充、旧日历，运动"
+    library.save(fields.value)
+    let saved = try XCTUnwrap(ProfileLibrary(url: url).selected)
+    XCTAssertEqual(saved.calendars, ["学习，复习", "Work, Personal", "旧日历", "补充", "运动"])
+    XCTAssertEqual(ProfileFields(profile: saved).value.calendars, saved.calendars)
+  }
+
   func testInterviewFormRoundTrip() throws {
     let url = try location()
     let library = ProfileLibrary(url: url)
@@ -67,7 +81,8 @@ final class ProfileLibraryTests: XCTestCase {
     let reopened = ProfileLibrary(url: url)
     let saved = try XCTUnwrap(reopened.selected)
     let editor = ProfileFields(profile: saved)
-    XCTAssertEqual(editor.calendarNames, "日语学习")
+    XCTAssertEqual(editor.profile.calendars, ["日语学习"])
+    XCTAssertEqual(editor.value.calendars, ["日语学习"])
     XCTAssertEqual(editor.tagText, "#jp")
     XCTAssertEqual(editor.domainText, "chatgpt.com")
     XCTAssertEqual(

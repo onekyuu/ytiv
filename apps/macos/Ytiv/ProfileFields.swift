@@ -3,21 +3,34 @@ import Foundation
 
 struct ProfileFields {
   var profile: FocusProfile
-  var calendarNames: String
+  // Only newly typed names use delimiters. A selected calendar may itself contain commas.
+  var calendarNames = ""
   var tagText: String
   var domainText: String
 
   init(profile: FocusProfile) {
     self.profile = profile
-    calendarNames = profile.calendars.joined(separator: "，")
     tagText = profile.tags.joined(separator: " ")
     domainText = profile.domains.joined(separator: "，")
+  }
+
+  mutating func applyTypedCalendarNames() {
+    profile.calendars = combinedCalendars
+    calendarNames = ""
+  }
+
+  private var combinedCalendars: [String] {
+    var names = profile.calendars
+    for name in entries(calendarNames, splitSpaces: false) where !names.contains(name) {
+      names.append(name)
+    }
+    return names
   }
 
   var value: FocusProfile {
     var edited = profile
     edited.name = edited.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    edited.calendars = entries(calendarNames, splitSpaces: false)
+    edited.calendars = combinedCalendars
     edited.tags = entries(tagText, splitSpaces: true)
     edited.domains = entries(domainText, splitSpaces: true).map { FocusProfile.domain($0) ?? $0 }
     return edited

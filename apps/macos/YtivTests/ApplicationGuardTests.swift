@@ -21,6 +21,47 @@ final class ApplicationGuardTests: XCTestCase {
     return mode
   }
 
+  func testZeroDurationCalendarEntryDoesNotBlockUntilEndIsExtended() async {
+    let weChat = "com.tencent.xinWeChat"
+    var mode = FocusProfile(name: "test")
+    mode.calendars = ["test"]
+    mode.applicationMode = .block
+    mode.appIDs = [weChat]
+    let beginning = Date(timeIntervalSince1970: 14 * 3600 + 30 * 60)
+    var now = beginning
+    var item = FocusEvent(
+      id: "one", title: "test", notes: "", calendarName: "test", start: beginning,
+      end: beginning, isAllDay: false, isCancelled: false)
+    let monitor = FocusMonitor(profiles: { [mode] }, now: { now }, read: { _ in [item] })
+    let workspace = Workspace()
+    workspace.activeID = weChat
+    let guardApps = ApplicationGuard(monitor: monitor, frontmost: workspace.frontmost)
+    guardApps.start()
+    defer { guardApps.stop() }
+    await monitor.refresh()
+    XCTAssertNil(monitor.current)
+    now = beginning.addingTimeInterval(60)
+    await monitor.refresh()
+    await settle()
+    XCTAssertNil(monitor.current)
+    XCTAssertEqual(workspace.activeID, weChat)
+
+    item.end = beginning.addingTimeInterval(30 * 60)
+    await monitor.refresh()
+    await settle()
+    XCTAssertEqual(monitor.current?.profile.id, mode.id)
+    XCTAssertEqual(monitor.remaining, 29 * 60)
+    XCTAssertNil(workspace.activeID)
+    XCTAssertEqual(guardApps.interruption?.id, weChat)
+
+    now = item.end
+    await monitor.refresh()
+    workspace.activate(weChat)
+    await settle()
+    XCTAssertNil(monitor.current)
+    XCTAssertEqual(workspace.activeID, weChat)
+  }
+
   func testFocusStartAndReactivationCutAwayOnlyRestrictedApp() async {
     let mode = profile
     let time = start

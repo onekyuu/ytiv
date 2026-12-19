@@ -5,11 +5,17 @@ import UniformTypeIdentifiers
 struct ProfileEditor: View {
   let library: ProfileLibrary
   let editingActive: Bool
+  let loadCalendarNames: () async throws -> [String]
   @State private var fields: ProfileFields
+  @State private var pickingCalendars = false
   @State private var pickingApps = false
   @State private var pickerMessage: String?
 
-  init(library: ProfileLibrary, profile: FocusProfile, editingActive: Bool) {
+  init(
+    library: ProfileLibrary, profile: FocusProfile, editingActive: Bool,
+    loadCalendarNames: @escaping () async throws -> [String]
+  ) {
+    self.loadCalendarNames = loadCalendarNames
     self.library = library
     self.editingActive = editingActive
     _fields = State(initialValue: ProfileFields(profile: profile))
@@ -37,14 +43,39 @@ struct ProfileEditor: View {
           Toggle("启用模式", isOn: $fields.profile.isEnabled)
         }
         Section {
-          TextField("日历名称", text: $fields.calendarNames, prompt: Text("日语学习"))
+          LabeledContent("所属日历") {
+            Button {
+              fields.applyTypedCalendarNames()
+              pickingCalendars = true
+            } label: {
+              Label("选择日历…", systemImage: "calendar.badge.plus")
+            }
+            .accessibilityIdentifier("pickCalendars")
+            .sheet(isPresented: $pickingCalendars) {
+              CalendarPicker(selection: $fields.profile.calendars, load: loadCalendarNames)
+            }
+          }
+          ForEach(fields.profile.calendars, id: \.self) { name in
+            HStack {
+              Text(verbatim: name)
+              Spacer()
+              Button {
+                fields.profile.calendars.removeAll { $0 == name }
+              } label: {
+                Image(systemName: "minus.circle")
+              }
+              .buttonStyle(.borderless)
+              .accessibilityLabel("移除日历 " + name)
+            }
+          }
+          TextField("手动添加", text: $fields.calendarNames, prompt: Text("输入其他日历名称"))
             .accessibilityIdentifier("calendarNames")
           TextField("日程标签", text: $fields.tagText, prompt: Text("#jp"))
             .accessibilityIdentifier("tags")
         } header: {
           Label("触发条件", systemImage: "calendar")
         } footer: {
-          Text("多项用逗号分隔。标签优先于日历，留空也可保存。")
+          Text("日历可多选，手动输入多项时用逗号分隔。标签优先，留空也可保存。")
         }
         Section {
           policy("应用限制", selection: $fields.profile.applicationMode)

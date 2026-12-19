@@ -2,7 +2,10 @@ import XCTest
 
 @MainActor
 final class ProfileWindowTests: XCTestCase {
-  private func launchIsolatedApp(withSchedule: Bool = false, blockSite: Bool = false) throws
+  private func launchIsolatedApp(
+    withSchedule: Bool = false, blockSite: Bool = false,
+    calendars: [String]? = nil
+  ) throws
     -> XCUIApplication
   {
     let app = XCUIApplication()
@@ -13,6 +16,10 @@ final class ProfileWindowTests: XCTestCase {
       try FileManager.default.removeItem(at: folder)
     }
     app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
+    if let calendars {
+      app.launchEnvironment["YTIV_UI_TEST_CALENDARS"] = String(
+        decoding: try JSONEncoder().encode(calendars), as: UTF8.self)
+    }
     if withSchedule {
       let json = """
         {"temporaryAccessMinutes":3,"profiles":[{
@@ -85,6 +92,26 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertEqual(window.title, "Your time is valuable")
   }
 
+  func testIdleAndProfileOmitTimingGuidanceAndObsoleteCopy() throws {
+    let app = try launchIsolatedApp(withSchedule: true)
+    let timing = app.staticTexts.matching(
+      NSPredicate(format: "value CONTAINS %@", "结束时间须晚于开始时间")
+    ).firstMatch
+    XCTAssertTrue(app.staticTexts["当前没有匹配的日程。可用日历名称或 #标签 设置触发条件。"].waitForExistence(timeout: 3))
+    XCTAssertFalse(timing.exists)
+    XCTAssertTrue(
+      app.staticTexts["currentEvent"].waitForExistence(timeout: 10),
+      "Menu status: \(app.statusItems["ytivStatus"].label)")
+    let obsolete = app.staticTexts["当前版本显示专注状态和规则，尚未执行应用或网站拦截。"]
+    XCTAssertFalse(obsolete.exists)
+    app.staticTexts.matching(
+      NSPredicate(format: "value == %@ AND identifier != %@", "面试练习", "currentMode")
+    ).firstMatch.click()
+    XCTAssertTrue(app.buttons["editProfile"].waitForExistence(timeout: 3))
+    XCTAssertFalse(timing.exists)
+    XCTAssertFalse(obsolete.exists)
+  }
+
   func testBackgroundScheduleAndReopen() throws {
     let app = try launchIsolatedApp(withSchedule: true)
     let window = app.windows["main"]
@@ -131,6 +158,55 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(original.exists)
     app.buttons["editProfile"].click()
     XCTAssertEqual(name.value as? String, "12345")
+  }
+
+  func testPickExistingCalendarsAndEditSelection() throws {
+    let app = try launchIsolatedApp(calendars: ["日语学习", "工作，面试", "日语学习"])
+    app.buttons["createProfile"].click()
+    let name = app.textFields["profileName"]
+    name.click()
+    name.typeText("12345")
+    let manual = app.textFields["calendarNames"]
+    manual.click()
+    manual.typeText("234")
+    let choose = app.buttons["pickCalendars"]
+    XCTAssertTrue(choose.waitForExistence(timeout: 3))
+    choose.click()
+    let study = app.checkBoxes["日语学习"]
+    let work = app.checkBoxes["工作，面试"]
+    XCTAssertTrue(study.waitForExistence(timeout: 3))
+    XCTAssertEqual(app.checkBoxes.matching(identifier: "日语学习").count, 1)
+    study.click()
+    work.click()
+    app.buttons["finishCalendarSelection"].click()
+    app.buttons["saveProfile"].click()
+    XCTAssertTrue(app.staticTexts["234、日语学习、工作，面试"].waitForExistence(timeout: 3))
+    app.buttons["editProfile"].click()
+    choose.click()
+    XCTAssertTrue(study.waitForExistence(timeout: 3))
+    XCTAssertEqual(study.value as? Int, 1)
+    XCTAssertEqual(work.value as? Int, 1)
+    study.click()
+    app.buttons["finishCalendarSelection"].click()
+    app.buttons["saveProfile"].click()
+    XCTAssertTrue(app.staticTexts["234、工作，面试"].waitForExistence(timeout: 3))
+  }
+
+  func testCalendarPickerWithoutPermissionKeepsManualEntryAvailable() throws {
+    let app = try launchIsolatedApp()
+    app.buttons["createProfile"].click()
+    app.buttons["pickCalendars"].click()
+    XCTAssertTrue(app.staticTexts["calendarPermissionRequired"].waitForExistence(timeout: 3))
+    app.buttons["finishCalendarSelection"].click()
+    XCTAssertTrue(app.textFields["calendarNames"].isEnabled)
+    XCTAssertTrue(app.textFields["tags"].isEnabled)
+  }
+
+  func testCalendarPickerExplainsEmptyList() throws {
+    let app = try launchIsolatedApp(calendars: [])
+    app.buttons["createProfile"].click()
+    app.buttons["pickCalendars"].click()
+    XCTAssertTrue(app.staticTexts["calendarListEmpty"].waitForExistence(timeout: 3))
   }
 
   func testEditorShowsRulesAndWarning() throws {

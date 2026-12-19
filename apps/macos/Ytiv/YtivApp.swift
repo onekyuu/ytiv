@@ -10,7 +10,7 @@ struct YtivApp: App {
       ProfileWindow(
         library: runtime.library, monitor: runtime.monitor,
         applicationGuard: runtime.applicationGuard, setup: runtime.setup,
-        bridgeReady: runtime.server != nil
+        bridgeReady: runtime.server != nil, loadCalendarNames: runtime.loadCalendarNames
       )
       .onAppear { runtime.openMain = { openWindow(id: "main") } }
     }

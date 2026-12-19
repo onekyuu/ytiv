@@ -1,0 +1,17 @@
+schema: spec-driven
+
+context: |
+  Language: zh-CN
+  All artifacts must be written in zh-CN.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+rules:
+  tasks:
+    - 每项新增或变更行为及缺陷修复都采用 TDD。按需求场景写出可观察的测试入口、输入、预期结果，再描述使测试通过的最小实现。
+    - 每次只推进一个行为。测试与实现放在同一任务内，先验证失败再实现并回归。仅搭建工具、编写文档和联合验收的任务写明对应检查。
+
+operations:
+  apply:
+    guidance:
+      - 按 TDD 执行每个行为。先通过公开接口添加一个测试并运行，确认因缺少目标行为而失败，再写最小实现，复跑同一测试及相关回归。
+      - 保留测试名称、运行命令、预期失败原因和通过结果。环境错误不算有效失败。任务内所有行为验证通过后再勾选。

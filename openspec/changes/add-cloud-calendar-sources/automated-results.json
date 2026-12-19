@@ -1,0 +1,1087 @@
+{
+  "baseline": "c9c197b",
+  "scope": "本次工作区的离线自动验收，按用例名称取最后一次结果。保留首次失败和跳过记录。",
+  "counts": {
+    "FocusCore": {
+      "passed": 30
+    },
+    "Ytiv": {
+      "passed": 122,
+      "skipped": 2
+    },
+    "YtivUI": {
+      "passed": 23
+    },
+    "Chrome unit": {
+      "passed": 7
+    },
+    "Chrome browser": {
+      "passed": 13
+    }
+  },
+  "runs": [
+    {
+      "group": "FocusCore",
+      "run": "swift",
+      "tests": [
+        {
+          "name": "FocusCoreTests.FocusCoreTests testPackageBoundary",
+          "status": "passed",
+          "seconds": 0.008
+        },
+        {
+          "name": "FocusCoreTests.FocusExceptionTests testBlankReasonCannotStartHold",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusExceptionTests testClickOrInterruptedPressNeverAccumulates",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusExceptionTests testContinuousPressCompletesExactlyOnceAtThirtySeconds",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "FocusCoreTests.FocusExceptionTests testCustomDurationIsFixedAtGrantAndExpiryIsProactive",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusExceptionTests testEarlyEndWaitsForExplicitConfirmationAndCanBeCancelled",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusExceptionTests testOnlyExactTargetIsAllowedForThreeMinutesAfterGrant",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testAllDayAndCancelledNeverParticipate",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testBackToBackOccurrencesIgnoreInvalidIntervals",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testCalendarFallbackSkipsDisabledAndUnconfiguredProfiles",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testCalendarRetagUsesCurrentConfigurationForNewMode",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testChangingOtherEventTagsKeepsRulesWhenWinningModeIsUnchanged",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testCoveredInstanceKeepsItsSnapshotUntilItEnds",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testEarlierTaggedEventBeatsLaterCalendarWithoutMergingRules",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testEditingProfileTriggersDoesNotEndSessionButEditingEventDoes",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testEqualMatchTypeUsesLaterStartThenProfileOrder",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testFullTagInTitleOrNotesIgnoringCase",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testMovingEventIntoFutureDiscardsOldRulesBeforeComputingNextChange",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testOverrideRestoresPreviousModeAndSkipsHiddenBoundaries",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testRuleEditsWaitForNextInstanceButEndTimeChangesImmediately",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testTagBoundariesKeepCompoundTagsIntact",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testTiedOccurrencesOfSameProfileHaveStableIdentity",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.FocusScheduleTests testTwoSessionsWithBreakAndExactBoundaries",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.ProfileTests testCanKeepProfileWithoutTriggers",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.ProfileTests testCopyIsDisabledAndIndependent",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.ProfileTests testSharedDomainRules",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.ProfileTests testSitePermissionCannotBypassApplicationRules",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "FocusCoreTests.SettingsFileTests testCorruptionBlocksOverwrite",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "FocusCoreTests.SettingsFileTests testInvalidSettingsNeverReplaceGoodData",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "FocusCoreTests.SettingsFileTests testReopenRestoresOrderAndGlobalSettings",
+          "status": "passed",
+          "seconds": 0.001
+        }
+      ]
+    },
+    {
+      "group": "Ytiv",
+      "run": "mac-final",
+      "tests": [
+        {
+          "name": "YtivTests.ApplicationGuardTests testChromeDisconnectGraceRecoveryAndTemporaryAccess",
+          "status": "passed",
+          "seconds": 0.031
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testCoverageReflectsSyncWithoutRestrictingUnfilteredChrome",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testEssentialSystemActionsStayAvailableEvenWithEmptyWhitelist",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testFocusStartAndReactivationCutAwayOnlyRestrictedApp",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testGrantOnlyAllowsOneAppAndExpiryChecksUnchangedForeground",
+          "status": "passed",
+          "seconds": 2.61
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testHideRefusalShowsFallbackWithoutRepeatedFocusStealing",
+          "status": "passed",
+          "seconds": 0.104
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testModeChangeRechecksFrontmostAndDiscardsPreviousNotice",
+          "status": "passed",
+          "seconds": 0.105
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testWakeAndRevocationReleaseBothForegroundAndChromeRules",
+          "status": "passed",
+          "seconds": 0.428
+        },
+        {
+          "name": "YtivTests.ApplicationGuardTests testZeroDurationCalendarEntryDoesNotBlockUntilEndIsExtended",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.CalendarAuthorizationTests testDesktopClientConfiguration",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.CalendarAuthorizationTests testFailedSessionsNeverExchangeAndAllowRetry",
+          "status": "passed",
+          "seconds": 0.015
+        },
+        {
+          "name": "YtivTests.CalendarAuthorizationTests testLoopbackCallbackClosesListenerBeforeExchange",
+          "status": "passed",
+          "seconds": 0.031
+        },
+        {
+          "name": "YtivTests.CalendarAuthorizationTests testTaskCancellationReleasesBrowserWithoutExchanging",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testConcurrentAccessRefreshesOnceAndPersistsRotation",
+          "status": "passed",
+          "seconds": 0.064
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testDisconnectIsScopedAndPendingCleanupSurvivesRestart",
+          "status": "passed",
+          "seconds": 0.046
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testInvalidRefreshCannotOverwriteStoredCredential",
+          "status": "passed",
+          "seconds": 0.019
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testIsolatedKeychainRestoresTokensOutsideConfiguration",
+          "status": "passed",
+          "seconds": 0.022
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testLateRefreshCanRotateOnlyTheStillSavedCredential",
+          "status": "passed",
+          "seconds": 0.055
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testReauthorizingDifferentAccountRequiresFreshSelection",
+          "status": "passed",
+          "seconds": 0.037
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testRefreshWithoutReplacementKeepsExistingRefreshToken",
+          "status": "passed",
+          "seconds": 0.028
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testRejectedRefreshRequiresReauthorizationEvenAfterRestart",
+          "status": "passed",
+          "seconds": 0.029
+        },
+        {
+          "name": "YtivTests.CalendarCredentialTests testSwitchingBackPreservesAuthorizationAndResourceSelection",
+          "status": "passed",
+          "seconds": 0.039
+        },
+        {
+          "name": "YtivTests.CalendarFeedTests testMappedEventSelectsCalendarProfile",
+          "status": "passed",
+          "seconds": 0.039
+        },
+        {
+          "name": "YtivTests.CalendarFeedTests testRecurringOccurrencesPreserveDetailsAndIdentity",
+          "status": "passed",
+          "seconds": 0.006
+        },
+        {
+          "name": "YtivTests.CalendarHTTPTests testCalendarWritesAreRejectedBeforeTransport",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.CalendarHTTPTests testDefaultTransportIsOfflineInUnitTests",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.CalendarHTTPTests testEveryReadOnlyProviderRouteIsAllowed",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "YtivTests.CalendarHTTPTests testRejectsCrossOriginRedirectWithoutContactingDestination",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.CalendarHTTPTests testRejectsUntrustedInitialRequest",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "YtivTests.CalendarProbeTests testAuthorizationFailureIsNotAnEmptyCalendar",
+          "status": "passed",
+          "seconds": 0.102
+        },
+        {
+          "name": "YtivTests.CalendarProbeTests testAuthorizedReadsOnlyRequestedCalendarAndSkipsAllDay",
+          "status": "passed",
+          "seconds": 0.102
+        },
+        {
+          "name": "YtivTests.CalendarProbeTests testCalendarUsageDescription",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.CalendarProbeTests testDeniedNeverQueriesEvents",
+          "status": "passed",
+          "seconds": 0.102
+        },
+        {
+          "name": "YtivTests.CalendarProbeTests testExcludesCancelledAndAllDayEvents",
+          "status": "passed",
+          "seconds": 0.102
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testClockCorrectionCannotExtendOfflineDeadline",
+          "status": "passed",
+          "seconds": 0.106
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testCloudBoundaryDuringSlowReadUsesKnownEventsWithoutRestartingIO",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testCloudIgnoresEventKitNoticesButRespondsToWake",
+          "status": "passed",
+          "seconds": 0.479
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testDisabledThenReenabledInvalidatesOldInputEvenForSameSource",
+          "status": "passed",
+          "seconds": 0.107
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testEmptyIsSuccessAndRevocationImmediatelyDropsRestrictions",
+          "status": "passed",
+          "seconds": 0.045
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testExpiryDuringSlowPollStillReleasesAtOriginalEnd",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testManualRefreshRespectsBackoffAndRecoveryResetsIt",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testOfflineRetentionExpiresWithChromeAndNeverStartsStaleEvents",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testServerWaitAndMonotonicSleepExpiry",
+          "status": "passed",
+          "seconds": 0.103
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testStaleCloudResultAfterSwitchBackCannotRestoreSession",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testStatusSeparatesEmptyFailureAndReconnectWithoutErasingLastSuccess",
+          "status": "passed",
+          "seconds": 0.103
+        },
+        {
+          "name": "YtivTests.CalendarRefreshTests testSwitchImmediatelyClearsRulesAndPendingException",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ChromeInstallationTests testChangedBundledExtensionReopensGuideOnceAndMountedCopyCannotInstall",
+          "status": "passed",
+          "seconds": 0.07
+        },
+        {
+          "name": "YtivTests.ChromeInstallationTests testExportAndUpgradeKeepSettingsAndRemoveOnlyManagedFiles",
+          "status": "passed",
+          "seconds": 0.043
+        },
+        {
+          "name": "YtivTests.ChromeInstallationTests testFailedRegistrationLeavesNoUnmanagedExportAndConflictsKeepOriginalData",
+          "status": "passed",
+          "seconds": 0.006
+        },
+        {
+          "name": "YtivTests.ChromeInstallationTests testFinderMetadataDoesNotBlockUpdatesAndUnrecognizedDirectoriesArePreserved",
+          "status": "passed",
+          "seconds": 0.006
+        },
+        {
+          "name": "YtivTests.ChromeInstallationTests testLaunchRegistersEmbeddedHostAndRepairsMissingRegistration",
+          "status": "passed",
+          "seconds": 0.006
+        },
+        {
+          "name": "YtivTests.ChromeInstallationTests testMovedAppCanRepairAndRemovalPersistsWithoutTouchingForeignFiles",
+          "status": "passed",
+          "seconds": 0.031
+        },
+        {
+          "name": "YtivTests.ChromeInstallationTests testReplacedRegistrationSymlinkIsNotOwnedEvenWhenContentsMatch",
+          "status": "passed",
+          "seconds": 0.004
+        },
+        {
+          "name": "YtivTests.CloudCalendarTests testCorruptSelectionNeverFallsBackToLegacyAppleSwitch",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.CloudCalendarTests testMigratesApplePreferenceOnceWithoutChangingProfiles",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.CloudCalendarTests testOccurrenceIDsAreScopedToResourceAndDeduplicated",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "YtivTests.CloudCalendarTests testOfflineFixtures",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.CloudCalendarTests testRestoresSelectedResourceByID",
+          "status": "passed",
+          "seconds": 0.01
+        },
+        {
+          "name": "YtivTests.CloudCalendarTests testWindowIncludesOnlyOverlappingIntervals",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testActiveSessionGrantsAndInterruptedHoldsDoNotCrossOccurrences",
+          "status": "passed",
+          "seconds": 0.101
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testAutomaticStartBoundaryAndWakeAfterEnd",
+          "status": "passed",
+          "seconds": 1.822
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testCalendarChangeRecomputesWithoutWaitingForTimer",
+          "status": "passed",
+          "seconds": 0.418
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testEarlyEndHandsOffToCoveredRulesWhileCalendarIsRefreshing",
+          "status": "passed",
+          "seconds": 0.005
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testEarlyFinishSkipsOnlyOneOccurrenceAndRestoresCoveredMode",
+          "status": "passed",
+          "seconds": 0.008
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testGlobalDurationAcrossModesAndStaleEndConfirmation",
+          "status": "passed",
+          "seconds": 0.108
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testLateStartupReadCannotRestoreCancelledSession",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testLaunchDuringEventUsesActualTimeAndSnapshot",
+          "status": "passed",
+          "seconds": 0.104
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testMissingExtensionDoesNotGetAnotherGracePeriodAtAdjacentBoundary",
+          "status": "passed",
+          "seconds": 1.106
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testPermissionRequestStartsMatchingAndRevocationImmediatelyClearsFocus",
+          "status": "passed",
+          "seconds": 0.104
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testRevokingAndRestoringAccessStopsReadsAndReevaluates",
+          "status": "passed",
+          "seconds": 0.107
+        },
+        {
+          "name": "YtivTests.FocusMonitorTests testShortOverrideInvalidatesHoldAndWebsiteRequestEvenBetweenSyncs",
+          "status": "passed",
+          "seconds": 0.103
+        },
+        {
+          "name": "YtivTests.HostTests testChromeReceivesAppReply",
+          "status": "passed",
+          "seconds": 0.313
+        },
+        {
+          "name": "YtivTests.HostTests testOnlyValidSyncMarksChromeConnectedAndRecoveryUpdatesTime",
+          "status": "passed",
+          "seconds": 0.104
+        },
+        {
+          "name": "YtivTests.HostTests testRejectsDifferentOrigin",
+          "status": "passed",
+          "seconds": 0.065
+        },
+        {
+          "name": "YtivTests.HostTests testRejectsUnknownMessage",
+          "status": "passed",
+          "seconds": 0.019
+        },
+        {
+          "name": "YtivTests.HostTests testSharedProtocolReplacesRulesAndClearsAtEnd",
+          "status": "passed",
+          "seconds": 0.104
+        },
+        {
+          "name": "YtivTests.HostTests testSiteRequestIsPinnedToOneRevisionAndGrantHasConfiguredDuration",
+          "status": "passed",
+          "seconds": 0.106
+        },
+        {
+          "name": "YtivTests.HostTests testSyncReturnsCompleteIdleStateOnEveryConnection",
+          "status": "passed",
+          "seconds": 0.032
+        },
+        {
+          "name": "YtivTests.LaunchTests testApplicationBundle",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "YtivTests.LiveCalendarTests testReadOnlyTimedEvent",
+          "status": "skipped",
+          "seconds": 0.103
+        },
+        {
+          "name": "YtivTests.LiveCalendarTests testTwoCalendarSessionsWithABreak",
+          "status": "skipped",
+          "seconds": 0.104
+        },
+        {
+          "name": "YtivTests.LoginItemTests testChangeSurvivesRelaunchAndApprovalIsNotEnabled",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.LoginItemTests testRegistrationFailureIsVisibleAndNeverPretendsSuccess",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProfileLibraryTests testCalendarSelectionPreservesCompleteNamesAndMergesManualEntries",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProfileLibraryTests testCreateEditAndCancelDraft",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProfileLibraryTests testDuplicateToggleReorderAndRemove",
+          "status": "passed",
+          "seconds": 0.006
+        },
+        {
+          "name": "YtivTests.ProfileLibraryTests testFailedWritePreservesDraftAndSuccessfulRetryClearsError",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProfileLibraryTests testGlobalAccessDurationSurvivesModeChangesAndRelaunch",
+          "status": "passed",
+          "seconds": 0.004
+        },
+        {
+          "name": "YtivTests.ProfileLibraryTests testInterviewFormRoundTrip",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProfileLibraryTests testPickedApplicationsUseBundleIDsAndRejectInvalidURLs",
+          "status": "passed",
+          "seconds": 0.0
+        },
+        {
+          "name": "YtivTests.ProviderTests testCancelledOrInvalidSelectionKeepsActiveChoiceAndCredentials",
+          "status": "passed",
+          "seconds": 0.015
+        },
+        {
+          "name": "YtivTests.ProviderTests testCatalogAndSwitchBackRespectConnectionRateLimit",
+          "status": "passed",
+          "seconds": 0.116
+        },
+        {
+          "name": "YtivTests.ProviderTests testConnectionThroughSelectionAndReadingUsesOnlySavedSource",
+          "status": "passed",
+          "seconds": 0.184
+        },
+        {
+          "name": "YtivTests.ProviderTests testDirectoryRenameUpdatesCandidatesWithoutChangingRules",
+          "status": "passed",
+          "seconds": 0.042
+        },
+        {
+          "name": "YtivTests.ProviderTests testExpiredPageBudgetCannotSendAnotherPage",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.ProviderTests testGoogleCalendarDirectory",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.ProviderTests testGoogleConsentAndCodeExchange",
+          "status": "passed",
+          "seconds": 0.102
+        },
+        {
+          "name": "YtivTests.ProviderTests testGoogleDescriptionMatchesOnlyVisibleText",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testGoogleEmptyPageAndSelectedCalendar",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testGoogleMovedOccurrenceAndExcludedRecords",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testGoogleRateLimitDiffersFromRevokedPermission",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testHiddenMarkupCannotTriggerTags",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.ProviderTests testLocalClockRejectsSpringGapAndAutumnAmbiguity",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testManageSavedCalendarsWithoutReauthorization",
+          "status": "passed",
+          "seconds": 0.028
+        },
+        {
+          "name": "YtivTests.ProviderTests testMissingCalendarDoesNotDiscardAnotherSelectedCalendar",
+          "status": "passed",
+          "seconds": 0.117
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionDiscoversDataSourcesAndTypedProperties",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionMissingDatePropertyDoesNotClearSnapshot",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionPermissionFailuresAreActionable",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionQueryPaginatesAndKeepsOngoingRanges",
+          "status": "passed",
+          "seconds": 0.009
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionRejectsTruncatedOrLoopingPages",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionRenameKeepsMappingAndMissingColumnsRequireSelection",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionSkipsInvalidDatesAndTrashedPages",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testNotionUsesOnlySelectedRichTextAndTitle",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testOAuthRefreshRejectsInvalidGrantAndKeepsTransientFailureDistinct",
+          "status": "passed",
+          "seconds": 0.001
+        },
+        {
+          "name": "YtivTests.ProviderTests testOutlookConsentAndRefresh",
+          "status": "passed",
+          "seconds": 0.103
+        },
+        {
+          "name": "YtivTests.ProviderTests testOutlookDirectoryAndNonDefaultWindow",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProviderTests testOutlookExceptionIdentityAndFiltering",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testOutlookFullBodyAndRedactedContent",
+          "status": "passed",
+          "seconds": 0.003
+        },
+        {
+          "name": "YtivTests.ProviderTests testOutlookPaginationPreservesHeadersAndRejectsOtherOrigins",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testRepeatedCursorOrPartialGoogleResponseNeverPublishes",
+          "status": "passed",
+          "seconds": 0.002
+        },
+        {
+          "name": "YtivTests.ProviderTests testRestartAndSwitchBackRefreshesOnlySelectedAccount",
+          "status": "passed",
+          "seconds": 0.179
+        },
+        {
+          "name": "YtivTests.ProviderTests testRuntimeReadsSelectedCloudWithoutApplePermission",
+          "status": "passed",
+          "seconds": 0.054
+        },
+        {
+          "name": "YtivTests.ProviderTests testSavedConnectionRevalidatesOnceAfter401WithoutReplacingOriginalOnFailure",
+          "status": "passed",
+          "seconds": 0.162
+        },
+        {
+          "name": "YtivTests.ProviderTests testSensitiveValuesNeverReachConfigurationDiagnosticsOrChrome",
+          "status": "passed",
+          "seconds": 0.157
+        }
+      ]
+    },
+    {
+      "group": "YtivUI",
+      "run": "ui",
+      "tests": [
+        {
+          "name": "YtivUITests.AppInterceptionTests testCalendarPairInMenuAndForeground",
+          "status": "skipped",
+          "seconds": 0.227
+        },
+        {
+          "name": "YtivUITests.AppInterceptionTests testDirectGrantReturnsToDraftAndExpiresWithoutSwitch",
+          "status": "failed",
+          "seconds": 30.362
+        },
+        {
+          "name": "YtivUITests.AppInterceptionTests testFocusStartsOverAnUnsavedDocument",
+          "status": "passed",
+          "seconds": 16.298
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testBackgroundScheduleAndReopen",
+          "status": "passed",
+          "seconds": 14.713
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testCalendarPickerExplainsEmptyList",
+          "status": "passed",
+          "seconds": 4.467
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testCalendarPickerWithoutPermissionKeepsManualEntryAvailable",
+          "status": "passed",
+          "seconds": 5.298
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testChangeGlobalDurationInSettings",
+          "status": "passed",
+          "seconds": 7.012
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testChromeStatusFollowsSyncAndTimeoutWhileSettingsStayOpen",
+          "status": "skipped",
+          "seconds": 0.133
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testChromeUnlockPinsTheRequestedSite",
+          "status": "skipped",
+          "seconds": 0.085
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testCloudSetupDoesNotChangeSourceOnCancel",
+          "status": "passed",
+          "seconds": 9.638
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testContinuousHoldGrantsWithoutSecondConfirmation",
+          "status": "passed",
+          "seconds": 42.907
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testCreateAndDeleteCopy",
+          "status": "passed",
+          "seconds": 15.447
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testEarlyEndCanBeCancelledBeforeConfirmation",
+          "status": "passed",
+          "seconds": 11.904
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testEarlyEndNeedsAFullMinuteAndManualConfirmation",
+          "status": "passed",
+          "seconds": 74.378
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testEditorShowsRulesAndWarning",
+          "status": "passed",
+          "seconds": 4.805
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testFirstLaunchOffersBrowserSetupAndRemembersRemoval",
+          "status": "passed",
+          "seconds": 18.202
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testGrantedCalendarMatchesIdleStatusAfterDone",
+          "status": "passed",
+          "seconds": 18.348
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testIdleAndProfileOmitTimingGuidanceAndObsoleteCopy",
+          "status": "passed",
+          "seconds": 10.011
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testMainWindowShowsFullName",
+          "status": "passed",
+          "seconds": 2.834
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testPickExistingCalendarsAndEditSelection",
+          "status": "passed",
+          "seconds": 17.387
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testSettingsExposeSchedulingPermissionChromeAndLoginControls",
+          "status": "passed",
+          "seconds": 5.902
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testTemporaryAccessRequiresHolding",
+          "status": "passed",
+          "seconds": 11.406
+        },
+        {
+          "name": "YtivUITests.ProfileWindowTests testWelcomeOpensCalendarSettingsWithoutPromptingForAccess",
+          "status": "passed",
+          "seconds": 5.411
+        }
+      ]
+    },
+    {
+      "group": "YtivUI",
+      "run": "retry-foreground",
+      "tests": [
+        {
+          "name": "YtivUITests.AppInterceptionTests testDirectGrantReturnsToDraftAndExpiresWithoutSwitch",
+          "status": "passed",
+          "seconds": 108.639
+        }
+      ]
+    },
+    {
+      "group": "YtivUI",
+      "run": "apps/macos/build/chrome-connection",
+      "tests": [
+        {
+          "name": "YtivUITests.ProfileWindowTests testChromeStatusFollowsSyncAndTimeoutWhileSettingsStayOpen",
+          "status": "passed",
+          "seconds": 21.689
+        }
+      ]
+    },
+    {
+      "group": "YtivUI",
+      "run": "apps/macos/build/phase7-live",
+      "tests": [
+        {
+          "name": "YtivUITests.ProfileWindowTests testChromeUnlockPinsTheRequestedSite",
+          "status": "passed",
+          "seconds": 49.967
+        }
+      ]
+    },
+    {
+      "group": "YtivUI",
+      "run": "pair-ui",
+      "tests": [
+        {
+          "name": "YtivUITests.AppInterceptionTests testCalendarPairInMenuAndForeground",
+          "status": "passed",
+          "seconds": 56.246
+        }
+      ]
+    },
+    {
+      "group": "Chrome unit",
+      "run": "chrome-unit",
+      "tests": [
+        {
+          "name": "only a reply from the Ytiv app confirms the connection",
+          "status": "passed"
+        },
+        {
+          "name": "unexpected or incomplete replies cannot show connected",
+          "status": "passed"
+        },
+        {
+          "name": "the built MV3 popup script is available",
+          "status": "passed"
+        },
+        {
+          "name": "the worker only requests the required tab and messaging permissions and has a stable host identity",
+          "status": "passed"
+        },
+        {
+          "name": "a connection accepts full state then rejects malformed, stale and foreign snapshots",
+          "status": "passed"
+        },
+        {
+          "name": "register the exact extension for this host and clean up",
+          "status": "passed"
+        },
+        {
+          "name": "only top-level web addresses matching the shared domain rules are restricted",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "group": "Chrome browser",
+      "run": "browser",
+      "tests": [
+        {
+          "name": "top-level visits and external links are redirected without breaking embeds",
+          "status": "passed"
+        },
+        {
+          "name": "a policy switch scans both windows and unloads the playing document",
+          "status": "passed"
+        },
+        {
+          "name": "return stays locked across modes and restores only the clicked tab",
+          "status": "passed"
+        },
+        {
+          "name": "unlock sends only this hostname, and expiry rechecks the open tab",
+          "status": "passed"
+        },
+        {
+          "name": "reconnect accepts the new Mac's complete snapshot even at revision zero",
+          "status": "passed"
+        },
+        {
+          "name": "offline worker wakes with the saved rules and releases at the original deadline",
+          "status": "passed"
+        },
+        {
+          "name": "popup describes incognito and profile limits without restricting a second profile",
+          "status": "passed"
+        },
+        {
+          "name": "an unused return button disappears when the website grant expires offline",
+          "status": "passed"
+        },
+        {
+          "name": "authorized incognito windows can display the local restriction page",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "group": "Chrome browser",
+      "run": "connection",
+      "tests": [
+        {
+          "name": "settings show Chrome while the real native host is connected",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "group": "Chrome browser",
+      "run": "unlock",
+      "tests": [
+        {
+          "name": "real native host opens a pinned Mac sheet and returns the grant",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "group": "Chrome browser",
+      "run": "pair-browser",
+      "tests": [
+        {
+          "name": "calendar pair restricts existing tabs twice with a usable break",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "group": "Chrome browser",
+      "run": "exit",
+      "tests": [
+        {
+          "name": "Mac exit keeps restrictions until the original deadline",
+          "status": "passed"
+        }
+      ]
+    }
+  ]
+}

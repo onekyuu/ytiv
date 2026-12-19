@@ -79,12 +79,17 @@ Ytiv 是一款为个人使用设计的 macOS 专注工具。你在选定的日�
 
 ## 仓库导航
 
+在 Windows 上接手第三阶段时，先看[跨设备交接](agent.md)和 [Windows 开发说明](docs/windows-development.md)。当前可安装的客户端为 macOS 版，Windows 工程从[第三阶段任务 1.1](openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)开始搭建。
+
 | 目录 | 职责 |
 | --- | --- |
-| [apps/macos](apps/macos/README.md) | SwiftUI 客户端、Apple 日历接入、应用拦截与本机通信宿主 |
+| [AGENTS.md](AGENTS.md) | 仓库协作约定、开发流程和测试边界 |
+| [docs/PRD.md](docs/PRD.md) | 第一版产品需求和验收场景 |
+| [openspec/changes](openspec/changes/) | 各阶段提案、设计、行为规格、任务和脱敏验收记录 |
+| [apps/macos](apps/macos/README.md) | SwiftUI 客户端、Apple 与云端日历接入、应用拦截和本机通信宿主 |
 | [packages/FocusCore](packages/FocusCore/README.md) | 可独立测试的日程匹配、名单和解锁规则 |
 | [extensions/chrome](extensions/chrome/README.md) | TypeScript 和 Manifest V3 扩展、网站限制与拦截页 |
-| [fixtures](fixtures/README.md) | 跨模块共用的域名和消息样例 |
+| [fixtures](fixtures/README.md) | 跨模块共用的域名、消息与日历样例 |
 
 ## 开发环境检查
 

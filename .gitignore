@@ -1,6 +1,17 @@
-# Local requirements and planning
-/docs/
-/openspec/
+# Local credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+*.local.xcconfig
+client_secret*.json
+
+# Windows desktop build output and user settings
+/apps/windows/**/bin/
+/apps/windows/**/obj/
+/apps/windows/**/.vs/
+/apps/windows/**/TestResults/
+/apps/windows/**/*.user
+/apps/windows/**/*.suo
 
 # macOS
 .DS_Store

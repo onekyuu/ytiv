@@ -6,10 +6,10 @@ struct YtivApp: App {
   @NSApplicationDelegateAdaptor(AppRuntime.self) private var runtime
   @Environment(\.openWindow) private var openWindow
   var body: some Scene {
-    Window("Ytiv", id: "main") {
+    Window("Your time is valuable", id: "main") {
       ProfileWindow(
         library: runtime.library, monitor: runtime.monitor,
-        applicationGuard: runtime.applicationGuard,
+        applicationGuard: runtime.applicationGuard, setup: runtime.setup,
         bridgeReady: runtime.server != nil
       )
       .onAppear { runtime.openMain = { openWindow(id: "main") } }

@@ -29,6 +29,13 @@ final class ProfileWindowTests: XCTestCase {
     return app
   }
 
+  func testMainWindowShowsFullName() throws {
+    let app = try launchIsolatedApp()
+    let window = app.windows["main"]
+    XCTAssertTrue(window.waitForExistence(timeout: 4))
+    XCTAssertEqual(window.title, "Your time is valuable")
+  }
+
   func testBackgroundScheduleAndReopen() throws {
     let app = try launchIsolatedApp(withSchedule: true)
     let window = app.windows["main"]
@@ -212,5 +219,61 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["activeGrant"].waitForExistence(timeout: 4))
     XCTAssertFalse(hold.exists)
     XCTAssertTrue(app.staticTexts["currentEvent"].exists)
+  }
+
+  func testFirstLaunchOffersBrowserSetupAndRemembersRemoval() throws {
+    continueAfterFailure = false
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    let app = XCUIApplication()
+    addTeardownBlock { @MainActor in
+      app.terminate()
+      try FileManager.default.removeItem(at: folder)
+    }
+    app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
+    app.launchEnvironment["YTIV_UI_TEST_INSTALLATION"] = "1"
+    app.launch()
+    let later = app.buttons["skipSetup"]
+    XCTAssertTrue(later.waitForExistence(timeout: 4))
+    XCTAssertTrue(app.buttons["setupCalendar"].exists)
+    XCTAssertTrue(app.buttons["showChromeFolder"].isEnabled)
+    later.click()
+    XCTAssertTrue(later.waitForNonExistence(timeout: 2))
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(app.buttons["scheduleSettings"].waitForExistence(timeout: 3))
+    XCTAssertFalse(later.exists)
+    app.buttons["scheduleSettings"].click()
+    app.buttons["chromeSetup"].click()
+    let remove = app.buttons["removeIntegration"]
+    XCTAssertTrue(remove.waitForExistence(timeout: 3))
+    remove.click()
+    app.buttons["confirmRemoval"].click()
+    XCTAssertTrue(remove.waitForNonExistence(timeout: 3))
+    app.terminate()
+    app.launch()
+    app.buttons["scheduleSettings"].click()
+    app.buttons["chromeSetup"].click()
+    XCTAssertFalse(remove.exists)
+    app.buttons["installIntegration"].click()
+    XCTAssertTrue(remove.waitForExistence(timeout: 4))
+  }
+
+  func testWelcomeOpensCalendarSettingsWithoutPromptingForAccess() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    let app = XCUIApplication()
+    addTeardownBlock { @MainActor in
+      app.terminate()
+      try FileManager.default.removeItem(at: folder)
+    }
+    app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
+    app.launchEnvironment["YTIV_UI_TEST_INSTALLATION"] = "1"
+    app.launch()
+    let calendar = app.buttons["setupCalendar"]
+    XCTAssertTrue(calendar.waitForExistence(timeout: 4))
+    calendar.click()
+    XCTAssertTrue(app.switches["calendarScheduling"].waitForExistence(timeout: 4))
+    XCTAssertTrue(app.staticTexts["calendarPermission"].exists)
   }
 }

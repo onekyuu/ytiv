@@ -7,6 +7,8 @@ struct ScheduleSettings: View {
   let library: ProfileLibrary
   let monitor: FocusMonitor
   let bridgeReady: Bool
+  let setup: ChromeSetup?
+  @State private var showSetup = false
   @AppStorage(CalendarAccess.preferenceKey) private var enabled = false
   @State private var login = LoginItem()
   @State private var permission = CalendarAccess.system
@@ -17,7 +19,8 @@ struct ScheduleSettings: View {
   @State private var duration: Int
   @State private var customMinutes: String
 
-  init(library: ProfileLibrary, monitor: FocusMonitor, bridgeReady: Bool) {
+  init(library: ProfileLibrary, monitor: FocusMonitor, bridgeReady: Bool, setup: ChromeSetup?) {
+    self.setup = setup
     self.library = library
     self.monitor = monitor
     self.bridgeReady = bridgeReady
@@ -87,6 +90,11 @@ struct ScheduleSettings: View {
           if let message = login.errorMessage { Text(message).foregroundStyle(.red) }
         }
         Section("Chrome 扩展") {
+          if let setup {
+            Button("安装与修复 Chrome 扩展…") { showSetup = true }
+              .accessibilityIdentifier("chromeSetup")
+              .sheet(isPresented: $showSetup) { SetupGuide(setup: setup, monitor: monitor) }
+          }
           Text(bridgeReady ? "本机通信已就绪" : "本机通信不可用，请检查是否重复启动。")
             .accessibilityIdentifier("chromeConnection")
           if let allowed = monitor.chromeIncognitoAllowed {

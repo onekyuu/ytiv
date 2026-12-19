@@ -7,6 +7,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
   let library: ProfileLibrary
   let monitor: FocusMonitor
   let applicationGuard: ApplicationGuard
+  let setup: ChromeSetup?
   let server: HandshakeServer?
   private var statusItem: NSStatusItem?
   private var startup: Task<Void, Never>?
@@ -22,6 +23,21 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     #endif
     let library = ProfileLibrary(url: directory.appendingPathComponent("settings.json"))
     self.library = library
+    #if DEBUG
+      if environment["YTIV_UI_TEST_INSTALLATION"] == "1",
+        environment["YTIV_UI_TEST_DIRECTORY"] != nil
+      {
+        setup = ChromeSetup(app: Bundle.main.bundleURL, support: directory, canInstall: true)
+      } else {
+        setup = nil
+      }
+    #else
+      let app = Bundle.main.bundleURL
+      let locations = FileManager.default.urls(
+        for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
+      let installed = locations.contains { app.path.hasPrefix($0.path + "/") }
+      setup = ChromeSetup(app: app, support: .applicationSupportDirectory, canInstall: installed)
+    #endif
     monitor = Self.makeMonitor(library: library, environment: environment)
     server = HandshakeServer(monitor: monitor)
     applicationGuard = ApplicationGuard(monitor: monitor, frontmost: ForegroundApp.current)

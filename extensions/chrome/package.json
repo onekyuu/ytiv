@@ -7,6 +7,7 @@
     "test:exit": "npm run build && YTIV_TEST_EXIT=1 node --test --test-name-pattern=\"Mac exit\" tests/chrome.integration.js",
     "test:calendar": "npm run build && bash scripts/test-mac.sh calendar",
     "test:mac": "npm run build && bash scripts/test-mac.sh",
+    "test:distribution": "node --test tests/distribution.integration.js",
     "test:browser": "npm run build && node --test tests/chrome.integration.js",
     "test": "npm run build && node --test tests/*.test.js"
   },

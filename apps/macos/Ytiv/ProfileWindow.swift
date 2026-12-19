@@ -6,7 +6,9 @@ struct ProfileWindow: View {
   let library: ProfileLibrary
   let monitor: FocusMonitor
   let applicationGuard: ApplicationGuard
+  let setup: ChromeSetup?
   let bridgeReady: Bool
+  @State private var openCalendarAfterWelcome = false
   @State private var showConnection = false
   private enum RequestSheet: Identifiable, Hashable {
     case access(AccessTarget?)
@@ -119,15 +121,30 @@ struct ProfileWindow: View {
         }
       }
     }
-    .navigationTitle("Ytiv")
     .onChange(of: library.profiles) { monitor.requestRefresh() }
     .frame(minWidth: 730, minHeight: 500)
     .sheet(item: $library.draft) { draft in
       ProfileEditor(
         library: library, profile: draft, editingActive: monitor.current?.profile.id == draft.id)
     }
+    .sheet(
+      isPresented: Binding(get: { setup?.showWelcome == true }, set: { setup?.showWelcome = $0 }),
+      onDismiss: {
+        if openCalendarAfterWelcome {
+          openCalendarAfterWelcome = false
+          showConnection = true
+        }
+      }
+    ) {
+      if let setup {
+        SetupGuide(setup: setup, monitor: monitor) {
+          openCalendarAfterWelcome = true
+          setup.showWelcome = false
+        }
+      }
+    }
     .sheet(isPresented: $showConnection) {
-      ScheduleSettings(library: library, monitor: monitor, bridgeReady: bridgeReady)
+      ScheduleSettings(library: library, monitor: monitor, bridgeReady: bridgeReady, setup: setup)
     }
     .sheet(item: $requestSheet, onDismiss: monitor.cancelRequest) { request in
       if let session = monitor.current {

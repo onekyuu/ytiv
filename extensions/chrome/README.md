@@ -4,20 +4,13 @@ Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受�
 
 ## 安装与检查
 
-1. 按[仓库构建步骤](../../README.md#构建与测试)生成 `Ytiv.app`、`YtivHost` 和 `extensions/chrome/dist/`。扩展和宿主应来自同一版本。
-2. 日常使用时，将宿主放在固定的本机路径。以下命令从仓库根目录运行，注册到当前用户的 Google Chrome 数据目录。脚本只接受本扩展的固定来源，拒绝覆盖已有注册。
+1. 把 DMG 中的 Ytiv 拖到「应用程序」，推出磁盘映像后启动。应用把内置的 `Contents/Helpers/YtivHost` 注册到当前用户的 Google Chrome，并将扩展导出到 `~/Library/Application Support/Ytiv/ChromeExtension`。
+2. 在 Ytiv「设置与连接 → 安装与修复 Chrome 扩展」里点「复制文件夹路径」。在 Chrome 打开 `chrome://extensions`，启用开发者模式，点「加载已解压的扩展程序」。在文件选择窗口按 ⇧⌘G，粘贴路径并选中该文件夹。
+3. 扩展 ID 应为 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。每个配置文件都需单独加载。如需保护无痕窗口，请在扩展详情开启无痕访问。点扩展弹窗的「重新检查」确认同步。
+4. 覆盖升级后按提示重新加载扩展。若文件缺失，重启或点「修复连接」。若同名注册或扩展文件已被其他程序修改，Ytiv 会保留原内容，请先确认来源再备份处理。
+5. 在 Chrome 各配置移除扩展，然后在 Ytiv 选择「移除集成」。应用保留专注模式及停用记录，重新打开不会自动安装，可随时手动恢复。
 
-```sh
-host="$HOME/Library/Application Support/Ytiv/YtivHost"
-mkdir -p "$(dirname "$host")"
-cp -n apps/macos/build/Build/Products/Debug/YtivHost "$host"
-node extensions/chrome/scripts/host.js install "$host"
-open apps/macos/build/Build/Products/Debug/Ytiv.app
-```
-
-3. 在每个需要保护的 Chrome 配置文件中打开 `chrome://extensions`，启用开发者模式，加载已解压的 `extensions/chrome/dist/`。扩展 ID 应为 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。若需覆盖无痕窗口，在扩展详情中开启「在无痕模式下启用」。
-4. 查看扩展弹窗的连接状态。若没有同步，请依次检查 Ytiv 是否运行、扩展是否启用、注册文件指向的宿主是否可执行。重建扩展后在扩展管理页重新加载。排查期间如 Chrome 被切离，可在 Mac 提示中临时放行 Chrome。
-5. 卸载前先结束专注并返回需要的网页。在各配置文件移除扩展，然后执行 `node extensions/chrome/scripts/host.js remove "$host"`。脚本检查注册内容一致才删除。更新宿主时先解除注册，再换用新构建的宿主并重新注册。
+开发版仍可按[临时配置说明](../../README.md#使用独立-chrome-配置验证连接)使用脚本注册。早期版本若已手动注册，先在仓库根目录用 `node extensions/chrome/scripts/host.js remove "$host"` 移除原注册，`host` 须指向当时注册的绝对路径。此脚本不会移除新版应用管理的注册。
 
 ## 数据与权限
 
@@ -48,6 +41,8 @@ open apps/macos/build/Build/Products/Debug/Ytiv.app
 - `npm run test:mac` 通过 Xcode 窗口测试启动模拟日程，使用真实宿主从网页申请放行并连续按住 31 秒。保持桌面解锁，运行期间请勿操作测试窗口。
 - `npm run test:exit` 需要先构建 Debug 客户端和宿主。仅停止临时启动的客户端，等待模拟日程的 3 分钟期限，验证手动返回。
 
-后三项请先退出其他 Ytiv 实例，并逐条运行，避免争用本机端口。
+- `npm run test:distribution` 从[本地生成的 DMG](../../README.md#生成分享包)检查安装、覆盖更新和真实浏览器连接。
+
+除测试宿主的独立浏览器测试外，请先退出其他 Ytiv 实例，并逐条运行，避免争用本机端口。
 
 [返回仓库首页](../../README.md)

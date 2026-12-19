@@ -1,8 +1,7 @@
 import Foundation
 
 private func relay() throws {
-  let expectedOrigin = "chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/"
-  guard CommandLine.arguments.dropFirst().first == expectedOrigin,
+  guard CommandLine.arguments.dropFirst().first == Bridge.extensionOrigin,
     let port = CFMessagePortCreateRemote(nil, Bridge.name)
   else { exit(1) }
   // A native connection belongs to one Mac process. Reconnect on port invalidation.

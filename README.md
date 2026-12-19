@@ -4,7 +4,17 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母，意为「你的时间很宝
 
 Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历中安排时间，在 Ytiv 中配置专注模式。比如给一段日程加上 `#jp` 标签，到点后只允许使用 Obsidian、mpz、mpv 和 Chrome 中的 ChatGPT，日程结束后解除限制。
 
-**当前进度为 Phase 8，本机联合验收。** 开启日历联动后，客户端按当前模式限制 Mac 前台应用。要限制网站，请同时安装 [Chrome 扩展及本机宿主](extensions/chrome/README.md)。
+**当前进度为 Phase 9，本地打包与小范围分发。** 开启日历联动后，客户端按当前模式限制 Mac 前台应用。网站限制需要手动加载[随包提供的 Chrome 扩展](extensions/chrome/README.md)。
+
+## 朋友试用
+
+支持 macOS 14 及以上的 Apple 芯片和 Intel Mac。打开 DMG，将 Ytiv 拖入「应用程序」，推出磁盘映像后再启动。接收者无需安装 Xcode、Node.js 或运行终端命令。
+
+这是本地 Ad Hoc 签名的内测版，未经过 Apple 公证。请先确认来源和校验值。macOS 可能阻止首次启动，按 [Apple 安全打开应用说明](https://support.apple.com/zh-cn/102445)处理，无需关闭系统安全保护。
+
+打开「设置与连接」，按需开启日历联动。正式版从「应用程序」启动后自动注册本机宿主，导出扩展文件。要使用网站限制，点「安装与修复 Chrome 扩展」，按引导加载扩展。要限制整个 Chrome，直接在模式的应用规则中配置即可。
+
+更新时先退出 Ytiv，覆盖旧应用，启动新版后按提示重新加载扩展。卸载前先在 Chrome 移除扩展，关闭登录启动，在 Ytiv 的「安装与修复 Chrome 扩展」中选择「移除集成」，再退出并移除应用。个人专注模式会保留。详见[镜像内的安装说明](apps/macos/scripts/安装说明.txt)。
 
 ## 配置一个专注模式
 
@@ -75,6 +85,22 @@ xcrun swift --version
 node --version
 npm --version
 plutil -extract CFBundleShortVersionString raw "/Applications/Google Chrome.app/Contents/Info.plist"
+```
+
+## 生成分享包
+
+在仓库根目录执行以下命令。打包需要 Xcode、Node.js 和 npm。脚本编译并测试扩展，干净构建 Release，验证主程序和宿主架构、签名、版本及扩展资源，再生成并挂载校验只读 DMG。
+
+```sh
+bash apps/macos/scripts/package.sh
+```
+
+产物位于 `apps/macos/build/distribution/`，包括 `Ytiv-<版本>.dmg` 和对应的 `.sha256`。版本取自 `apps/macos/project.yml` 中的 `MARKETING_VERSION`，发布时同步调整 `extensions/chrome/manifest.json` 的版本，增加 `CURRENT_PROJECT_VERSION` 并重新生成 Xcode 工程。
+
+退出正在运行的 Ytiv，按[扩展测试说明](extensions/chrome/README.md#测试)准备 Chrome for Testing。以下命令把镜像中的应用装入临时用户目录，验证首启、替换、修复、配置保留和真实宿主连接。
+
+```sh
+npm --prefix extensions/chrome run test:distribution
 ```
 
 ## 构建与测试

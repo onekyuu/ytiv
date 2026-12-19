@@ -17,9 +17,24 @@ targets:
     sources: [Ytiv, Shared]
     dependencies:
       - package: FocusCore
+      - target: YtivHost
+        link: false
+        embed: false
+    postBuildScripts:
+      - name: Embed YtivHost
+        inputFiles: ["$(BUILT_PRODUCTS_DIR)/YtivHost"]
+        outputFiles: ["$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/YtivHost"]
+        script: |
+          set -eu
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          /usr/bin/install -m 755 "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+      - name: Embed Chrome extension
+        basedOnDependencyAnalysis: false
+        script: /bin/bash "$SRCROOT/scripts/embed-extension.sh"
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.mac
       INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Ytiv 只读访问日历，按日程标签和日历名称自动切换专注模式，或检查指定的测试日历。不会修改日程。"
+      INFOPLIST_FILE: Ytiv/Info.plist
       MARKETING_VERSION: "0.1.0"
       CURRENT_PROJECT_VERSION: 1
   YtivHost:

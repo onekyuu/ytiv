@@ -8,4 +8,15 @@
 
 预期结果依据需求规格独立写出。使用虚构数据，避免提交个人日程、浏览记录或解锁理由。
 
+## 专注时间线
+
+[focus-timelines.json](focus-timelines.json) 提供 5 条独立时间线、20 个检查点，覆盖交叠、同级排序、相邻实例、编辑延时与名单快照、长按中断和许可到期。预期按 W08–W10 手写。每条时间线独立初始化，步骤按数组顺序执行。
+
+- 所有时间均为相对 2026-12-20 09:00:00 UTC 的整数秒，单调计时也从 0 开始。严格比较，不设容差。区间开始含、结束不含。
+- `profiles` 按优先顺序排列，默认启用。缺省文本为空，缺省数组为空。应用和域名的 `blockedApps`、`blockedDomains` 表示黑名单。事件默认非全天、未取消，`id` 表示实例。
+- 在 `at` 先按 ID 合并 `editProfile`、`editEvent` 字段并保持后续状态，再判断当前实例与模式。会话变化清除许可和申请。最后执行可选的 `hold`、`cancel` 或 `complete`。长按使用测试进程内的非空占位理由，时长采用 30 秒和默认放行 3 分钟。
+- `expected` 给出当前实例、模式、下次实例切换时刻 `next`（无已知切换时为 null）、有效许可目标全集 `grants`，以及需要检查时的当前快照 `blockedApps`。许可到期不改变 `next`。前缀 `app:` 和 `site:` 分别标识应用和准确主机名。
+
+从根目录运行 `dotnet test apps/windows/tests/Ytiv.Core.Tests --filter SharedFixtureTests --logger "console;verbosity=detailed"` 和 `xcrun swift test --package-path packages/FocusCore --filter SharedFixtureTests`。两端应报告 5 条时间线、20 步、9 个域名案例和 11 条协议消息（4 条有效、7 条无效）。第 1 组检查读取和结构，第 2 组再逐步比对规则输出。
+
 [返回仓库首页](../README.md)

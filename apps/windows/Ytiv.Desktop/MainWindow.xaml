@@ -1,0 +1,5 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="Ytiv" Width="480" Height="320">
+    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+               Text="Ytiv 开发版 · 尚未启用日程联动" />
+</Window>

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "overlap",
+    "profiles": [
+      {"id": "study", "calendars": ["学习"]},
+      {"id": "interview", "tags": ["#jp"]}
+    ],
+    "events": [
+      {"id": "lesson", "calendar": "学习", "start": 0, "end": 7200},
+      {"id": "oral", "calendar": "学习", "notes": "练习，#JP", "start": 1800, "end": 3600},
+      {"id": "other", "title": "#japanese", "start": 2400, "end": 5400}
+    ],
+    "steps": [
+      {"at": 0, "expected": {"event": "lesson", "profile": "study", "next": 1800, "grants": []}},
+      {"at": 1800, "expected": {"event": "oral", "profile": "interview", "next": 3600, "grants": []}},
+      {"at": 2400, "expected": {"event": "oral", "profile": "interview", "next": 3600, "grants": []}},
+      {"at": 3600, "expected": {"event": "lesson", "profile": "study", "next": 7200, "grants": []}},
+      {"at": 7200, "expected": {"event": null, "profile": null, "next": null, "grants": []}}
+    ]
+  },
+  {
+    "id": "tie-break",
+    "profiles": [
+      {"id": "first", "tags": ["#a"]},
+      {"id": "second", "tags": ["#b"]}
+    ],
+    "events": [
+      {"id": "a", "title": "#b", "start": 60, "end": 600},
+      {"id": "c", "title": "#a", "start": 60, "end": 600},
+      {"id": "b", "title": "#a", "start": 60, "end": 600},
+      {"id": "d", "title": "#b", "start": 120, "end": 300}
+    ],
+    "steps": [
+      {"at": 0, "expected": {"event": null, "profile": null, "next": 60, "grants": []}},
+      {"at": 60, "expected": {"event": "b", "profile": "first", "next": 120, "grants": []}},
+      {"at": 120, "expected": {"event": "d", "profile": "second", "next": 300, "grants": []}}
+    ]
+  },
+  {
+    "id": "adjacent",
+    "profiles": [{"id": "study", "tags": ["#study"], "blockedApps": ["pad"]}],
+    "events": [
+      {"id": "series-1", "title": "#study", "start": 0, "end": 60},
+      {"id": "series-2", "title": "#study", "start": 60, "end": 600}
+    ],
+    "steps": [
+      {"at": 0, "action": "hold", "target": "app:pad", "expected": {"event": "series-1", "profile": "study", "next": 60, "grants": []}},
+      {"at": 30, "action": "complete", "expected": {"event": "series-1", "profile": "study", "next": 60, "grants": ["app:pad"]}},
+      {"at": 60, "expected": {"event": "series-2", "profile": "study", "next": 600, "grants": []}}
+    ]
+  },
+  {
+    "id": "edit-and-resume",
+    "profiles": [
+      {"id": "study", "calendars": ["学习"]},
+      {"id": "interview", "tags": ["#jp"], "blockedApps": ["pad"]}
+    ],
+    "events": [
+      {"id": "lesson", "calendar": "学习", "start": 0, "end": 7200},
+      {"id": "oral", "notes": "#JP", "start": 1800, "end": 3600}
+    ],
+    "steps": [
+      {"at": 1800, "expected": {"event": "oral", "profile": "interview", "next": 3600, "blockedApps": ["pad"], "grants": []}},
+      {
+        "at": 2700,
+        "editProfile": {"id": "interview", "blockedApps": ["player"]},
+        "editEvent": {"id": "oral", "end": 4500},
+        "expected": {"event": "oral", "profile": "interview", "next": 4500, "blockedApps": ["pad"], "grants": []}
+      },
+      {"at": 4500, "expected": {"event": "lesson", "profile": "study", "next": 7200, "blockedApps": [], "grants": []}}
+    ]
+  },
+  {
+    "id": "hold-and-expiry",
+    "profiles": [{"id": "study", "tags": ["#study"], "blockedDomains": ["example.org"]}],
+    "events": [{"id": "lesson", "title": "#study", "start": 0, "end": 600}],
+    "steps": [
+      {"at": 0, "action": "hold", "target": "site:www.example.org", "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": []}},
+      {"at": 29, "action": "cancel", "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": []}},
+      {"at": 30, "action": "hold", "target": "site:www.example.org", "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": []}},
+      {"at": 60, "action": "complete", "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": ["site:www.example.org"]}},
+      {"at": 239, "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": ["site:www.example.org"]}},
+      {"at": 240, "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": []}}
+    ]
+  }
+]

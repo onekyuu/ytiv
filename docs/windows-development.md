@@ -1,6 +1,6 @@
 # Windows 开发说明
 
-第三阶段目标是在 Windows 11 x64 上独立运行 Ytiv。交接时已有 [OpenSpec 规划](../openspec/changes/add-windows-desktop/proposal.md)、[技术设计](../openspec/changes/add-windows-desktop/design.md)和[任务清单](../openspec/changes/add-windows-desktop/tasks.md)，尚未创建 `apps/windows/`。下文将现在就能做的检查与建好工程后才能执行的命令分开。
+第三阶段目标是在 Windows 11 x64 上独立运行 Ytiv。[第 1 组](../openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)已建立解决方案、共享夹具与隔离测试工具。[技术设计](../openspec/changes/add-windows-desktop/design.md)描述后续规则和系统集成，尚未交付可用客户端。
 
 ## 1. 准备 Windows 环境
 
@@ -36,6 +36,22 @@ openspec.cmd --version
 
 应能看到 x64 架构、10.0.x SDK、WPF 模板、Node.js 24.x 和 OpenSpec 1.16.0。如果找不到 `openspec.cmd`，用 `npm.cmd prefix --global` 确认全局安装位置在用户 PATH 中，重新打开终端。
 
+如果系统已有旧版 Node，而当前用户把 Node 24、npm 和 OpenSpec 并排安装在 `%LOCALAPPDATA%\Programs\ytiv-tools`，可仅为本次 PowerShell 会话优先使用该目录。以下命令也适用于解压到用户目录的 SDK。
+
+```powershell
+$tools = "$env:LOCALAPPDATA\Programs\ytiv-tools"
+$sdk = "$env:LOCALAPPDATA\Programs\dotnet"
+if (Test-Path "$tools\node.exe") { $env:Path = "$tools;$env:Path" }
+if (Test-Path "$sdk\dotnet.exe") {
+    $env:DOTNET_ROOT = $sdk
+    $env:Path = "$sdk;$env:Path"
+}
+node --version
+npm.cmd --version
+openspec.cmd --version
+dotnet --version
+```
+
 Chrome 和 [Chrome for Testing](https://developer.chrome.com/blog/chrome-for-testing/) 在浏览器联调时使用。[Inno Setup](https://jrsoftware.org/isinfo.php) 在第 7 组打包时使用。第 1 组不需要真实日历账号、客户端 ID 或令牌。
 
 ## 2. 克隆并检查交接内容
@@ -59,14 +75,14 @@ openspec.cmd instructions apply --change add-windows-desktop --json
 
 - 五个入口文件都应可见。若文件缺失，先确认检出的是包含文档提交的 `main`，而非 `v0.2.0` 标签。
 - 交接基线有三条变更，严格校验应全部通过。Windows 的 4/4 指提案、规格、设计和任务清单齐全。代码进度看 `instructions apply` 中的 `progress` 和未勾选任务。
-- 第三阶段从 [1.1 工程搭建](../openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)开始。第一、二阶段尚未归档，阅读相应的 `openspec/changes/` 目录。
+- 第三阶段按[任务清单](../openspec/changes/add-windows-desktop/tasks.md)和本次指定的任务组继续。第一、二阶段尚未归档，阅读相应的 `openspec/changes/` 目录。
 
-## 3. 工程创建前的离线检查
+## 3. 共享样例和扩展类型检查
 
 在仓库根目录运行。首次安装依赖需要访问 npm 仓库或已有本地缓存，后面的样例检查与类型检查不访问真实日历。
 
 ```powershell
-node -e "const fs=require('node:fs'); for(const name of ['domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
+node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
 Push-Location .\extensions\chrome
 try {
     npm.cmd ci --ignore-scripts --no-audit --no-fund
@@ -79,20 +95,11 @@ try {
 git status --short
 ```
 
-预期输出 6 个样例名，类型检查成功，干净检出中没有新增 Git 变更。现有 [扩展构建脚本](../extensions/chrome/package.json) 依赖 Unix 的 `cp`，Mac 联调用 Bash 和 Xcode。第 6.1 项完成之前，Windows 上先用上述类型检查，不能据此宣称完整浏览器联调通过。
+预期输出 7 个样例名，类型检查成功，干净检出中没有新增 Git 变更。现有 [扩展构建脚本](../extensions/chrome/package.json) 依赖 Unix 的 `cp`，Mac 联调用 Bash 和 Xcode。第 6.1 项完成之前，Windows 上先用上述类型检查，不能据此宣称完整浏览器联调通过。
 
-## 4. 从第 1 组开始实施
+## 4. 还原、构建和测试
 
-先在 Codex 中打开仓库根目录，按 [交接任务](../agent.md#在新会话继续)启动。避免手工和代理重复生成同一工程。建议用独立分支，例如 `git switch -c codex/windows-desktop`。
-
-| 计划落点 | 验收时要确认 |
-| --- | --- |
-| `apps/windows/Ytiv.Core` | 纯 `net10.0`，从固定时间、日程与有序模式得到唯一决策。单测不依赖 WPF、网络或当前桌面 |
-| `apps/windows/Ytiv.Desktop` | [WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/overview/) 与 `net10.0-windows`，负责托盘、授权、调度、前台窗口与客户端状态 |
-| `apps/windows/Ytiv.Host` | 本机宿主处理 Chrome 的输入输出及进程间转发，桌面端持有真实专注状态 |
-| `apps/windows/tests` | 规则、适配器、宿主和显式启用的桌面交互测试 |
-
-**下列命令在第 1.1 项创建解决方案和测试项目后使用。** [.NET 10 的解决方案命令](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-sln)默认生成 `.slnx`。以下假定 `apps/windows` 目录仅有一个解决方案，若有多个则指定实际文件名。
+从仓库根目录执行。解决方案为 [Ytiv.slnx](../apps/windows/Ytiv.slnx)。首次还原需要 NuGet 包源或缓存。如果报 NU1100，先用 `dotnet nuget list source` 检查。没有可用源时可按本机策略配置官方源 `dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org`。
 
 ```powershell
 Push-Location .\apps\windows
@@ -101,14 +108,39 @@ try {
     if ($LASTEXITCODE -ne 0) { throw '还原失败' }
     dotnet build --no-restore
     if ($LASTEXITCODE -ne 0) { throw '构建失败' }
-    dotnet test --no-build
+    dotnet test --no-build --logger "console;verbosity=detailed"
     if ($LASTEXITCODE -ne 0) { throw '测试失败' }
 } finally {
     Pop-Location
 }
 ```
 
-确认测试日志中有预期的项目、用例名和数量。第 1.2 项补充 `fixtures/focus-timelines.json`，参考 [FocusCore 规则](../packages/FocusCore/README.md)和[现有样例](../fixtures/README.md)。Windows 上验证 .NET 结果，回到 Mac 后运行 `xcrun swift test --package-path packages/FocusCore` 检查相同输入。没有运行的端保留待验证记录。
+| 项目（相对 apps/windows） | Debug 输出或检查项 |
+| --- | --- |
+| `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，目前仅建好工程 |
+| `Ytiv.Desktop` | `bin/Debug/net10.0-windows/Ytiv.Desktop.exe`，WPF 占位窗口 |
+| `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，协议接入前直接退出 |
+| `tests/Ytiv.Core.Tests` | 2 项，核对程序集依赖和[共享样例](../fixtures/README.md)计数 |
+| `tests/Ytiv.Offline.Tests` | 7 项，独立临时配置、可控时钟和本地日历响应 |
+| `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
+| `tests/Ytiv.Interactive.Tests` | 1 项，默认发现并跳过，显式启用后只操作专用编辑器 |
+
+第 1 组基线应发现三个测试程序集，默认通过 9 项，跳过 1 项。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[验证记录](../openspec/changes/add-windows-desktop/verification.md)。
+
+在独立的交互式 PowerShell 会话中，按需从仓库根目录短暂显示专用编辑器，验证隐藏后再显示仍保留合成文字。不要把开关写进用户或系统环境变量。
+
+```powershell
+$previous = $env:YTIV_INTERACTIVE_TESTS
+try {
+    $env:YTIV_INTERACTIVE_TESTS = '1'
+    dotnet test apps/windows/tests/Ytiv.Interactive.Tests --no-build --logger "console;verbosity=normal"
+    if ($LASTEXITCODE -ne 0) { throw '编辑器测试失败' }
+} finally {
+    $env:YTIV_INTERACTIVE_TESTS = $previous
+}
+```
+
+构建后核对 `git status --short --untracked-files=all`。工程、测试和合成夹具应受版本控制，`bin`、`obj`、`TestResults`、IDE 用户文件和本地 `*.local.json` 不入库。凭据和授权文件保存在仓库外，禁止把个人配置放进夹具目录。
 
 ## 5. 平台边界和联调
 

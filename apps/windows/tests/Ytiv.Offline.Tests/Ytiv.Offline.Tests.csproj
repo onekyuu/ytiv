@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Test.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../../../fixtures/calendars/*.json" LinkBase="fixtures/calendars" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

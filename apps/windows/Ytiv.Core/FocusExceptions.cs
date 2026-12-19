@@ -13,7 +13,7 @@ public sealed partial class FocusSchedule
     private sealed record End(TimeSpan Deadline) : Request(Deadline);
     private Request? pending;
 
-    public int TemporaryAccessMinutes { get; init; } = 3;
+    public int TemporaryAccessMinutes { get; set; } = 3;
 
     public bool BeginHold(AccessTarget target, string reason, TimeSpan elapsed)
     {
@@ -58,4 +58,11 @@ public sealed partial class FocusSchedule
 
     public IReadOnlyCollection<AccessTarget> ActiveGrants(TimeSpan elapsed) =>
         grants.Keys.Where(target => HasGrant(target, elapsed)).ToArray();
+
+    public AccessTarget? PendingHold => (pending as Hold)?.Target;
+
+    public TimeSpan RequestRemaining(TimeSpan elapsed) =>
+        pending != null && pending.Deadline > elapsed ? pending.Deadline - elapsed : TimeSpan.Zero;
+
+    public bool EndRequested => pending is End;
 }

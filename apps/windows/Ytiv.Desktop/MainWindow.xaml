@@ -1,5 +1,165 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        Title="Ytiv" Width="480" Height="320">
-    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
-               Text="Ytiv 开发版 · 尚未启用日程联动" />
+<Window x:Class="Ytiv.Desktop.MainWindow"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="Ytiv · 日程专注" Width="920" Height="680" MinWidth="620" MinHeight="440"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Foreground="#163448"
+        Background="#F3F7F9" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="Margin" Value="0,4,8,4"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#B5C8D0"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="7,5"/>
+            <Setter Property="BorderBrush" Value="#A7BEC9"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="20">
+        <TextBlock DockPanel.Dock="Top" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,14">Ytiv · 日程专注</TextBlock>
+        <Border DockPanel.Dock="Top" x:Name="RecoveryPanel" Background="#FFF0DC" Padding="12" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock TextWrapping="Wrap" Text="配置无法读取，已暂停限制。恢复时会另存原文件。"/>
+                <WrapPanel>
+                    <Button x:Name="RestoreBackup" Content="恢复上一份备份" Click="Recover"/>
+                    <Button x:Name="ResetSettings" Content="使用空配置" Click="Recover"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <TextBlock DockPanel.Dock="Bottom" x:Name="Message" Margin="0,8,0,0" Foreground="#98451A"
+                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        <TabControl x:Name="Workspace" Padding="14" BorderBrush="#D4E1E6">
+            <TabItem Header=" 专注状态 ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Background="#154952" Padding="22" CornerRadius="8" Margin="0,4,0,18">
+                            <StackPanel>
+                                <TextBlock x:Name="StatusText" Foreground="White" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="EventSummary" Foreground="#C4EAE3" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="当前限制" FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="RulesSummary" Margin="0,10,0,16" TextWrapping="Wrap" LineHeight="25"/>
+                        <StackPanel x:Name="AccessPanel">
+                            <Label Target="{Binding ElementName=TargetId}" Content="临时放行 · 输入应用标识或准确主机名" Padding="0,8"/>
+                            <WrapPanel>
+                                <ComboBox x:Name="TargetType" SelectedIndex="0" Width="84" Padding="6"
+                                          AutomationProperties.Name="放行类型" VerticalAlignment="Center">
+                                    <ComboBoxItem>应用</ComboBoxItem>
+                                    <ComboBoxItem>网站</ComboBoxItem>
+                                </ComboBox>
+                                <TextBox x:Name="TargetId" Width="240" Margin="8,4"/>
+                                <Button x:Name="RequestAccess" Content="申请放行(_A)" Click="Request"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="GrantStatus" TextWrapping="Wrap" Margin="0,12" Foreground="#126963"/>
+                            <Button x:Name="EndSession" Content="提前结束本次专注(_E)" HorizontalAlignment="Left" Click="End"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header=" 专注模式 ">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="210"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,14,0">
+                        <WrapPanel DockPanel.Dock="Top">
+                            <Button x:Name="CreateProfile" Content="新建(_N)" Click="Create"/>
+                            <Button x:Name="CopyProfile" Content="复制(_C)" Click="Copy"/>
+                        </WrapPanel>
+                        <WrapPanel DockPanel.Dock="Bottom">
+                            <Button x:Name="MoveUp" Content="上移(_U)" Click="Move"/>
+                            <Button x:Name="MoveDown" Content="下移(_D)" Click="Move"/>
+                        </WrapPanel>
+                        <ListBox VirtualizingPanel.IsVirtualizing="False" x:Name="Profiles" SelectionChanged="SelectProfile" AutomationProperties.Name="模式顺序" BorderBrush="#D4E1E6"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Thumb Width="22" Cursor="SizeNS" Focusable="False" ToolTip="拖动排序"
+                                               DragCompleted="FinishDrag" AutomationProperties.Name="拖动排序">
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <TextBlock Text="☰" Foreground="#57788C" VerticalAlignment="Center"/>
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                        <StackPanel Margin="6">
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                        <TextBlock FontSize="12" Foreground="#42697D">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="已启用"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                                            <Setter Property="Text" Value="已停用"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <DockPanel Grid.Column="1">
+                        <TextBlock x:Name="EmptyHint" Text="新建一个模式，设置触发条件和名单。" Margin="12"/>
+                        <DockPanel x:Name="Editor">
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                <Button x:Name="SaveProfile" Content="保存模式(_S)" Click="Save"
+                                        Background="#126963" Foreground="White"/>
+                                <Button x:Name="ToggleProfile" Click="Toggle"/>
+                                <Button x:Name="DeleteProfile" Content="删除" Click="Delete"/>
+                                <Button x:Name="ConfirmDelete" Content="确认删除" Foreground="#A73821"
+                                        Visibility="Collapsed" Click="Delete"/>
+                            </WrapPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,12,0">
+                                <StackPanel>
+                                    <Label Target="{Binding ElementName=ProfileName}" Content="模式名称" Padding="0,8,0,4"/>
+                                    <TextBox x:Name="ProfileName"/>
+                                    <Label Target="{Binding ElementName=Tags}" Content="完整标签（空格分隔）" Padding="0,8,0,4"/>
+                                    <TextBox x:Name="Tags"/>
+                                    <Label Target="{Binding ElementName=Calendars}" Content="日历名称（每行一个）" Padding="0,8,0,4"/>
+                                    <TextBox x:Name="Calendars" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
+                                    <Label Target="{Binding ElementName=Applications}" Content="应用标识（每行一个）" Padding="0,8,0,4"/>
+                                    <ComboBox x:Name="AppPolicy" AutomationProperties.Name="应用策略" Padding="6" Margin="0,0,0,4">
+                                        <ComboBoxItem>不限制</ComboBoxItem>
+                                        <ComboBoxItem>黑名单 · 拦截所列目标</ComboBoxItem>
+                                        <ComboBoxItem>白名单 · 仅允许所列目标</ComboBoxItem>
+                                    </ComboBox>
+                                    <TextBox x:Name="Applications" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
+                                    <Label Target="{Binding ElementName=Domains}" Content="域名（每行一个）" Padding="0,8,0,4"/>
+                                    <ComboBox x:Name="SitePolicy" AutomationProperties.Name="网站策略" Padding="6" Margin="0,0,0,4">
+                                        <ComboBoxItem>不限制</ComboBoxItem>
+                                        <ComboBoxItem>黑名单 · 拦截所列目标</ComboBoxItem>
+                                        <ComboBoxItem>白名单 · 仅允许所列目标</ComboBoxItem>
+                                    </ComboBox>
+                                    <TextBox x:Name="Domains" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header=" 通用设置 ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="8">
+                        <CheckBox x:Name="Login" Content="登录后在通知区域启动（立即应用）"
+                                  Margin="0,6,0,14" Click="SetLogin"/>
+                        <CheckBox x:Name="LinkEnabled" Content="按日程自动切换专注模式" Margin="0,6"/>
+                        <TextBlock TextWrapping="Wrap" Foreground="#496578" Margin="0,2,0,16"
+                                   Text="当前版本尚未连接云端日历。没有可用日程时不会启动专注。"/>
+                        <Label Target="{Binding ElementName=Minutes}" Content="临时放行时长（分钟）" Padding="0,6"/>
+                        <TextBox x:Name="Minutes" Width="120" HorizontalAlignment="Left"/>
+                        <Button x:Name="SavePreferences" Content="保存设置(_S)" Click="SaveGeneral"
+                                HorizontalAlignment="Left" Margin="0,12"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>

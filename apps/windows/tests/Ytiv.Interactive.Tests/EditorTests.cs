@@ -16,14 +16,16 @@ public sealed class InteractiveFactAttribute : FactAttribute
 public class EditorTests
 {
     [InteractiveFact]
-    public async Task TestPadKeepsUnsavedTextAcrossHideAndShow()
+    public Task TestPadKeepsUnsavedTextAcrossHideAndShow() => OnDesktop(CheckEditor);
+
+    public static async Task OnDesktop(Action check)
     {
         var result = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
             try
             {
-                CheckEditor();
+                check();
                 result.SetResult();
             }
             catch (Exception error)

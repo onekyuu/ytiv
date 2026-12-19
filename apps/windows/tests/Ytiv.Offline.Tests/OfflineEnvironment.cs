@@ -42,7 +42,7 @@ public sealed class OfflineEnvironment : IDisposable
     }
 }
 
-public sealed class TestClock
+public sealed class TestClock : Ytiv.Desktop.IClock
 {
     public DateTimeOffset UtcNow { get; set; } = DateTimeOffset.UnixEpoch;
     public TimeSpan Elapsed { get; private set; }

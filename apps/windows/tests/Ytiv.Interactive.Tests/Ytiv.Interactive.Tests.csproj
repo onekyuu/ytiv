@@ -5,6 +5,7 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Ytiv.Desktop/Ytiv.Desktop.csproj" />
     <ProjectReference Include="../Ytiv.TestPad/Ytiv.TestPad.csproj" />
   </ItemGroup>
 </Project>

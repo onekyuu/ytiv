@@ -1,0 +1,66 @@
+import Foundation
+
+enum CalendarCredentialError: Error, Equatable {
+  case reconnectRequired, superseded
+}
+
+actor CalendarCredentials {
+  typealias Refresh = @Sendable (String) async throws -> CalendarToken
+  private var refreshing: [UUID: Task<String, Error>] = [:]
+  private let store: any CalendarSecretStore
+
+  init(store: any CalendarSecretStore = CalendarKeychain()) {
+    self.store = store
+  }
+
+  func save(_ token: CalendarToken, for id: UUID) throws {
+    guard !token.accessToken.isEmpty, !token.requiresAuthorization else {
+      throw CalendarCredentialError.reconnectRequired
+    }
+    try store.write(token, for: id)
+  }
+
+  func remove(_ id: UUID) throws {
+    refreshing[id]?.cancel()
+    try store.delete(id)
+  }
+
+  func accessToken(for id: UUID, refresh: @escaping Refresh) async throws -> String {
+    try Task.checkCancellation()
+    if let task = refreshing[id] { return try await task.value }
+    guard let token = try store.read(id), !token.requiresAuthorization else {
+      throw CalendarCredentialError.reconnectRequired
+    }
+    guard let expiry = token.expiresAt, expiry <= Date() else { return token.accessToken }
+    guard let secret = token.refreshToken, !secret.isEmpty else {
+      throw CalendarCredentialError.reconnectRequired
+    }
+
+    // The shared task must finish writing the rotated token before any reader can use it.
+    let task = Task {
+      defer { refreshing[id] = nil }
+      var next: CalendarToken
+      do {
+        next = try await refresh(secret)
+      } catch CalendarCredentialError.reconnectRequired {
+        try Task.checkCancellation()
+        if try store.read(id) == token {
+          var invalid = token
+          invalid.requiresAuthorization = true
+          try store.write(invalid, for: id)
+        }
+        throw CalendarCredentialError.reconnectRequired
+      }
+      try Task.checkCancellation()
+      guard try store.read(id) == token else { throw CalendarCredentialError.superseded }
+      guard let expiry = next.expiresAt, expiry > Date(), !next.accessToken.isEmpty,
+        next.refreshToken != "", !next.requiresAuthorization
+      else { throw URLError(.cannotParseResponse) }
+      if next.refreshToken == nil { next.refreshToken = secret }
+      try store.write(next, for: id)
+      return next.accessToken
+    }
+    refreshing[id] = task
+    return try await task.value
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "calendarName": "学习",
+  "title": "口语",
+  "notes": "#jp",
+  "start": "2026-12-20T00:00:00Z",
+  "end": "2026-12-20T01:00:00Z",
+  "instances": {
+    "google": "g1",
+    "outlook": "m1",
+    "notion": "p1"
+  }
+}

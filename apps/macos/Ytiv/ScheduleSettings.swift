@@ -8,8 +8,10 @@ struct ScheduleSettings: View {
   let bridgeReady: Bool
   let setup: ChromeSetup?
   @State private var showSetup = false
-  @AppStorage(CalendarAccess.preferenceKey) private var enabled = false
+  @Environment(CalendarSources.self) private var sources
+  private var enabled: Bool { sources.appleEnabled }
   @State private var login = LoginItem()
+  @State private var cleanupFailed = false
   @State private var requestFailed = false
   @State private var requesting = false
   @Environment(\.dismiss) private var dismiss
@@ -46,8 +48,18 @@ struct ScheduleSettings: View {
       Divider()
       Form {
         Section {
-          Toggle("按 Apple 日历自动专注", isOn: $enabled)
+          Toggle("按 Apple 日历自动专注", isOn: Binding(get: { enabled }, set: sources.setEnabled))
             .accessibilityIdentifier("calendarScheduling")
+            .disabled(sources.loadFailed)
+          if let error = sources.errorMessage { Text(error).foregroundStyle(.red) }
+          if !sources.pendingCleanup.isEmpty {
+            Button("重试清理已断开的日历凭据") {
+              Task {
+                do { try await sources.retryCleanup() } catch { cleanupFailed = true }
+              }
+            }
+            if cleanupFailed { Text("凭据清理失败，请检查钥匙串后重试。").foregroundStyle(.red) }
+          }
           Text(permissionMessage).accessibilityIdentifier("calendarPermission")
           if enabled && monitor.access == .needsAuthorization {
             Button("请求日历权限") { requesting = true }.disabled(requesting)

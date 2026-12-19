@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": "g1",
+      "status": "confirmed",
+      "summary": "口语",
+      "description": "<b>#jp</b>",
+      "start": {
+        "dateTime": "2026-12-20T09:00:00+09:00"
+      },
+      "end": {
+        "dateTime": "2026-12-20T10:00:00+09:00"
+      }
+    }
+  ]
+}

@@ -32,7 +32,7 @@ actor CalendarFeed {
       guard calendars.count == 1 else { throw CocoaError(.fileReadNoSuchFile) }
       scope = calendars
     }
-    let end = now.addingTimeInterval(7 * 24 * 60 * 60)
+    let end = CalendarWindow(start: now).end
     let predicate = store.predicateForEvents(withStart: now, end: end, calendars: scope)
     return store.events(matching: predicate).compactMap(Self.map)
   }

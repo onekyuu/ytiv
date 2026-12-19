@@ -4,5 +4,9 @@
 <dict>
   <key>CFBundleIconFile</key>
   <string>Ytiv.icns</string>
+  <key>YtivGoogleClientID</key>
+  <string>$(YTIV_GOOGLE_CLIENT_ID)</string>
+  <key>YtivMicrosoftClientID</key>
+  <string>$(YTIV_MICROSOFT_CLIENT_ID)</string>
 </dict>
 </plist>

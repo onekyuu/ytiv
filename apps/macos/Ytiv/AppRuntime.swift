@@ -4,6 +4,7 @@ import SwiftUI
 
 @MainActor
 final class AppRuntime: NSObject, NSApplicationDelegate {
+  let calendarSources: CalendarSources
   let library: ProfileLibrary
   let monitor: FocusMonitor
   private let feed = CalendarFeed()
@@ -20,8 +21,12 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     #if DEBUG
       if let path = environment["YTIV_UI_TEST_DIRECTORY"] {
         directory = URL(fileURLWithPath: path)
+      } else if NSClassFromString("XCTestCase") != nil {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+          "YtivTests-" + UUID().uuidString)
       }
     #endif
+    calendarSources = CalendarSources(directory: directory)
     let library = ProfileLibrary(url: directory.appendingPathComponent("settings.json"))
     self.library = library
     #if DEBUG
@@ -39,7 +44,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
       let installed = locations.contains { app.path.hasPrefix($0.path + "/") }
       setup = ChromeSetup(app: app, support: .applicationSupportDirectory, canInstall: installed)
     #endif
-    monitor = Self.makeMonitor(library: library, environment: environment, feed: feed)
+    monitor = Self.makeMonitor(
+      library: library, environment: environment, feed: feed, sources: calendarSources)
     server = HandshakeServer(monitor: monitor)
     applicationGuard = ApplicationGuard(monitor: monitor, frontmost: ForegroundApp.current)
     super.init()
@@ -60,7 +66,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
   }
 
   private static func makeMonitor(
-    library: ProfileLibrary, environment: [String: String], feed: CalendarFeed
+    library: ProfileLibrary, environment: [String: String], feed: CalendarFeed,
+    sources: CalendarSources
   )
     -> FocusMonitor
   {
@@ -109,7 +116,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     return FocusMonitor(
       profiles: profiles, now: Date.init,
       access: {
-        guard UserDefaults.standard.bool(forKey: CalendarAccess.preferenceKey) else {
+        guard sources.appleEnabled else {
           return .disabled
         }
         return .system

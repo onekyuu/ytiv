@@ -15,7 +15,7 @@ final class ChromeSession {
   }
 
   private struct Rules: Equatable {
-    let occurrence: String
+    let generation: Int
     let profile: FocusProfile
     let end: Date
     let grants: [String: Int64]
@@ -40,7 +40,7 @@ final class ChromeSession {
     else { return nil }
     let rules = monitor.websiteSession.map {
       Rules(
-        occurrence: $0.event.id, profile: $0.profile, end: $0.event.end,
+        generation: monitor.sessionGeneration, profile: $0.profile, end: $0.event.end,
         grants: monitor.websiteGrants)
     }
     if rules != last {

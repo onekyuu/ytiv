@@ -36,6 +36,15 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     let accessMinutes = { library.accessMinutes }
     #if DEBUG
       if environment["YTIV_UI_TEST_DIRECTORY"] != nil || NSClassFromString("XCTestCase") != nil {
+        if environment["YTIV_UI_TEST_PAIR"] == "1",
+          let path = environment["YTIV_UI_TEST_DIRECTORY"],
+          let calendar = library.profiles.first?.calendars.first,
+          let replay = CalendarReplay(directory: URL(fileURLWithPath: path), calendar: calendar)
+        {
+          return FocusMonitor(
+            profiles: profiles, now: replay.now, accessMinutes: accessMinutes,
+            read: { _ in replay.events })
+        }
         guard let title = environment["YTIV_UI_TEST_EVENT"] else {
           return FocusMonitor(
             profiles: profiles, now: Date.init, access: { .disabled }, read: { _ in [] })
@@ -102,3 +111,43 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     button.toolTip = "显示当前专注状态"
   }
 }
+
+#if DEBUG
+  // Replay only anonymous intervals. The original calendar and system clock stay untouched.
+  private struct CalendarReplay {
+    private static let stepSeconds: TimeInterval = 12
+    private let started = ContinuousClock.now
+    private let boundaries: [Date]
+    let events: [FocusEvent]
+
+    init?(directory: URL, calendar: String) {
+      let url = directory.appendingPathComponent("intervals.json")
+      guard let data = try? Data(contentsOf: url),
+        let lengths = try? JSONDecoder().decode([TimeInterval].self, from: data),
+        lengths.count == 3, lengths.allSatisfy({ $0 > 0 && $0.isFinite })
+      else { return nil }
+      // Anchor in the future so Chrome's own wall clock cannot expire a replay early.
+      let start = Date().addingTimeInterval(60)
+      let pause = start.addingTimeInterval(lengths[0])
+      let resume = pause.addingTimeInterval(lengths[1])
+      let end = resume.addingTimeInterval(lengths[2])
+      boundaries = [start.addingTimeInterval(-Self.stepSeconds), start, pause, resume, end]
+      events = [(start, pause), (resume, end)].enumerated().map { index, interval in
+        FocusEvent(
+          id: "pair-\(index)", title: "专注 \(index + 1)", notes: "", calendarName: calendar,
+          start: interval.0, end: interval.1, isAllDay: false, isCancelled: false)
+      }
+    }
+
+    func now() -> Date {
+      // Give the test apps and the browser twelve real seconds to observe each interval.
+      let elapsed = started.duration(to: .now).components
+      let position =
+        (Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18) / Self.stepSeconds
+      let index = Int(position)
+      guard index < boundaries.count - 1 else { return boundaries[boundaries.count - 1] }
+      let length = boundaries[index + 1].timeIntervalSince(boundaries[index])
+      return boundaries[index].addingTimeInterval(length * (position - Double(index)))
+    }
+  }
+#endif

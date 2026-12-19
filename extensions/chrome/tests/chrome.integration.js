@@ -389,3 +389,27 @@ test("authorized incognito windows can display the local restriction page", asyn
   }
   assert.fail("no local restriction page in the authorized incognito window");
 });
+
+if (process.env.YTIV_TEST_PAIR === "1") {
+  test("calendar pair restricts existing tabs twice with a usable break", async (t) => {
+    const host = resolve(
+      "../../apps/macos/build/Build/Products/Debug/YtivHost",
+    );
+    const { page, context } = await setup(t, state, host);
+    const chat = await context.newPage();
+    await chat.goto("https://chatgpt.com/");
+    await page.goto(address);
+    assert.equal(page.url(), address);
+    for (let segment = 0; segment < 2; segment++) {
+      await page.waitForURL(blocked, { timeout: 20000 });
+      await page.getByText("日语面试", { exact: true }).waitFor();
+      assert.equal(chat.url(), "https://chatgpt.com/");
+      const back = page.getByRole("button", { name: "返回原网站" });
+      assert.equal(await back.isVisible(), false);
+      await back.waitFor({ timeout: 18000 });
+      assert.equal(page.url(), blocked);
+      await back.click();
+      await page.waitForURL(address);
+    }
+  });
+}

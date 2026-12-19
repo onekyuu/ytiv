@@ -63,6 +63,55 @@ final class AppInterceptionTests: XCTestCase {
     return (app, pad, running)
   }
 
+  func testCalendarPairInMenuAndForeground() async throws {
+    guard let path = ProcessInfo.processInfo.environment["YTIV_PAIR_DIRECTORY"] else {
+      throw XCTSkip("Run npm run test:calendar with a dedicated calendar.")
+    }
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = path
+    app.launchEnvironment["YTIV_UI_TEST_PAIR"] = "1"
+    let padURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(
+      "YtivTestPad.app")
+    let pad = XCUIApplication(url: padURL)
+    addTeardownBlock { @MainActor in
+      app.terminate()
+      pad.terminate()
+    }
+    app.launch()
+    pad.launch()
+    let running = try XCTUnwrap(
+      NSRunningApplication.runningApplications(
+        withBundleIdentifier: "local.ytiv.testpad"
+      ).first { $0.bundleURL?.path == padURL.path })
+    let item = app.statusItems["ytivStatus"]
+    let mode = app.staticTexts["currentMode"]
+    XCTAssertTrue(item.waitForExistence(timeout: 4))
+    XCTAssertFalse(mode.exists)
+    for _ in 1...2 {
+      pad.activate()
+      try await waitForState("Test pad should be available outside focus", timeout: .seconds(4)) {
+        running.isActive && !running.isHidden
+      }
+      XCTAssertTrue(mode.waitForExistence(timeout: 20))
+      XCTAssertEqual(mode.value as? String, "日语面试")
+      XCTAssertTrue(item.label.contains(":"))
+      try await waitForState("The active test pad should be hidden", timeout: .seconds(3)) {
+        running.isHidden
+      }
+      XCTAssertTrue(app.staticTexts["interceptedApplication"].exists)
+      XCTAssertTrue(mode.waitForNonExistence(timeout: 18))
+      XCTAssertEqual(item.label, "Ytiv")
+      XCTAssertFalse(app.staticTexts["interceptedApplication"].exists)
+    }
+    pad.activate()
+    try await waitForState("Test pad should be usable after focus", timeout: .seconds(4)) {
+      running.isActive && !running.isHidden
+    }
+    try await Task.sleep(for: .seconds(3))
+    XCTAssertFalse(running.isHidden)
+  }
+
   func testFocusStartsOverAnUnsavedDocument() async throws {
     let (app, pad, running) = try await launchAndBlock()
     let prompt = app.staticTexts["interceptedApplication"]

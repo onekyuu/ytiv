@@ -4,7 +4,7 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母，意为「你的时间很宝
 
 Ytiv 是一款为个人使用设计的 macOS 专注工具。你在 Apple 日历中安排时间，在 Ytiv 中配置专注模式。比如给一段日程加上 `#jp` 标签，到点后只允许使用 Obsidian、mpz、mpv 和 Chrome 中的 ChatGPT，日程结束后解除限制。
 
-**当前进度为 Phase 7，Chrome 网站限制与连接恢复。** 开启日历联动后，客户端按当前模式限制 Mac 前台应用。要限制网站，请同时安装 [Chrome 扩展及本机宿主](extensions/chrome/README.md)。
+**当前进度为 Phase 8，本机联合验收。** 开启日历联动后，客户端按当前模式限制 Mac 前台应用。要限制网站，请同时安装 [Chrome 扩展及本机宿主](extensions/chrome/README.md)。
 
 ## 配置一个专注模式
 
@@ -116,6 +116,18 @@ TEST_RUNNER_YTIV_TEST_CALENDAR=test xcodebuild \
 ```
 
 也可在「设置与连接 → 单个日历只读检查」中输入测试日历名称，点击「授权并检查」。只想检查一个日历时，请保持自动联动关闭。
+
+### 两段日程联合回放
+
+先准备好 [Chrome for Testing](extensions/chrome/README.md#测试)，退出其他 Ytiv 实例。选一个名称唯一的专用测试日历，在未来七天内安排两段非全天日程，中间留出休息时间。运行期间保持桌面解锁，避免操作测试窗口。
+
+```sh
+YTIV_TEST_CALENDAR=test npm --prefix extensions/chrome run test:calendar
+```
+
+该命令只读取指定日历。先用空配置创建「日语面试」，按两条真实日程的起止时刻检查应用和网站规则，再用临时配置、两段时长和休息时长驱动 Debug 版回放。回放将准备、第一段、休息和第二段各压缩或延展到 12 秒，验证菜单栏、YtivTestPad 窗口与隔离 Chrome 的跳转和手动返回。不会更改系统时钟或日历，也不会将日程标题、备注或事件标识写入回放文件。
+
+默认从执行时刻开始查询。复跑短日程时，可同时设置 `YTIV_PAIR_START` 为上一次查询起点的 ISO 8601 时间（含时区）。找不到符合条件的两段时，联合命令会明确失败。日历测试、长按联调和客户端退出测试共用本机通信端口，请逐个运行。
 
 ### 可选的系统验收
 

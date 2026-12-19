@@ -251,6 +251,69 @@ final class ApplicationGuardTests: XCTestCase {
     XCTAssertTrue(monitor.isAllowed(.application("com.google.Chrome")))
   }
 
+  func testWakeAndRevocationReleaseBothForegroundAndChromeRules() async throws {
+    var mode = profile
+    mode.appIDs.append("com.google.Chrome")
+    mode.websiteMode = .block
+    mode.domains = ["youtube.com"]
+    let base = start
+    let item = event
+    var elapsed = 0.0
+    var access = CalendarAccess.granted
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { base.addingTimeInterval(elapsed) },
+      uptime: { elapsed }, chromeRunning: { true }, access: { access }, read: { _ in [item] })
+    let chrome = ChromeSession(monitor: monitor)
+    func policy() throws -> String? {
+      let data = try XCTUnwrap(
+        chrome.reply(to: Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8)))
+      let message = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+      return message["type"] as? String
+    }
+    let workspace = Workspace()
+    let guardApps = ApplicationGuard(monitor: monitor, frontmost: workspace.frontmost)
+    await monitor.start()
+    guardApps.start()
+    defer {
+      guardApps.stop()
+      monitor.stop()
+    }
+    XCTAssertEqual(try policy(), "state")
+    XCTAssertNil(workspace.activeID)
+    monitor.beginHold(.website("youtube.com"), reason: "练习")
+    elapsed = 30
+    XCTAssertTrue(monitor.completeHold())
+    elapsed = 300
+    NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+    try await Task.sleep(for: .milliseconds(200))
+    XCTAssertEqual(monitor.remaining, 1500)
+    XCTAssertTrue(monitor.grants.isEmpty)
+    XCTAssertFalse(monitor.isAllowed(.website("youtube.com")))
+    XCTAssertEqual(try policy(), "state")
+    access = .denied
+    await monitor.refresh()
+    await settle()
+    XCTAssertEqual(monitor.access, .denied)
+    XCTAssertEqual(try policy(), "clear")
+    XCTAssertNil(guardApps.interruption)
+    workspace.activate("test.chat")
+    await settle()
+    XCTAssertEqual(workspace.activeID, "test.chat")
+    access = .granted
+    await monitor.refresh()
+    await settle()
+    XCTAssertNil(workspace.activeID)
+    XCTAssertEqual(try policy(), "state")
+    elapsed = 1801
+    NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+    try await Task.sleep(for: .milliseconds(200))
+    XCTAssertEqual(try policy(), "clear")
+    XCTAssertNil(monitor.current)
+    XCTAssertNil(guardApps.interruption)
+    XCTAssertFalse(monitor.chromeDisconnected)
+    XCTAssertTrue(monitor.isAllowed(.application("test.chat")))
+  }
+
   func testHideRefusalShowsFallbackWithoutRepeatedFocusStealing() async {
     let item = event
     let mode = profile

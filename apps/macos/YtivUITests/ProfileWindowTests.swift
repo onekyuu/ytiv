@@ -174,6 +174,29 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["currentEvent"].exists)
   }
 
+  func testEarlyEndNeedsAFullMinuteAndManualConfirmation() throws {
+    let app = try launchIsolatedApp(withSchedule: true)
+    let open = app.buttons["endSession"]
+    XCTAssertTrue(open.waitForExistence(timeout: 12))
+    open.click()
+    let reason = app.textFields["endReason"]
+    reason.click()
+    reason.typeText("123")
+    let began = ContinuousClock.now
+    app.buttons["requestEnd"].click()
+    let confirm = app.buttons["confirmEnd"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+    XCTAssertFalse(confirm.isEnabled)
+    let enabled = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "enabled == YES"), object: confirm)
+    XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 66), .completed)
+    XCTAssertGreaterThanOrEqual(began.duration(to: .now), .seconds(60))
+    XCTAssertTrue(app.staticTexts["currentEvent"].exists)
+    confirm.click()
+    XCTAssertTrue(app.staticTexts["currentEvent"].waitForNonExistence(timeout: 4))
+    XCTAssertEqual(app.statusItems["ytivStatus"].label, "Ytiv")
+  }
+
   func testContinuousHoldGrantsWithoutSecondConfirmation() throws {
     let app = try launchIsolatedApp(withSchedule: true, blockSite: true)
     let open = app.buttons["temporaryAccess"]

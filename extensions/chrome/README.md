@@ -44,9 +44,10 @@ open apps/macos/build/Build/Products/Debug/Ytiv.app
 在此目录执行 `npm ci`、`npm test`。浏览器测试使用 Playwright Core 和 Chrome for Testing，可通过 `CHROME_FOR_TESTING` 指定本机可执行文件，或用 `npx playwright-core install chromium` 准备匹配版本。网站内容由测试本地提供。
 
 - `npm run test:browser` 使用独立浏览器配置和测试宿主，覆盖导航、多窗口视频、手动返回、放行、重连与离线到期。
+- `YTIV_TEST_CALENDAR=test npm run test:calendar` 使用[两段日程联合回放](../../README.md#两段日程联合回放)检查专注、休息和结束时的菜单栏、前台窗口及标签页。
 - `npm run test:mac` 通过 Xcode 窗口测试启动模拟日程，使用真实宿主从网页申请放行并连续按住 31 秒。保持桌面解锁，运行期间请勿操作测试窗口。
 - `npm run test:exit` 需要先构建 Debug 客户端和宿主。仅停止临时启动的客户端，等待模拟日程的 3 分钟期限，验证手动返回。
 
-后两项请先退出其他 Ytiv 实例，并逐条运行，避免争用本机端口。
+后三项请先退出其他 Ytiv 实例，并逐条运行，避免争用本机端口。
 
 [返回仓库首页](../../README.md)

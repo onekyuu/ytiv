@@ -38,6 +38,9 @@ final class FocusMonitor {
     if let lastChromeSync, uptime() - lastChromeSync > Self.connectionGrace {
       chromeIncognitoAllowed = nil
     }
+    // The boundary tick precedes the async calendar result. Let that result decide
+    // whether there was a real gap before resetting the connection timeout.
+    if let current, now() >= current.event.end { return }
     guard let session = websiteSession, session.profile.permits(appID: Self.chromeID),
       chromeRunning()
     else {
@@ -65,16 +68,23 @@ final class FocusMonitor {
   private var skipped: [String: Date] = [:]
   private let read: (Date) async throws -> [FocusEvent]
   private var schedule = FocusSchedule()
+  private var overlappingEvents: [FocusEvent] = []
   private var nextRefresh = Date.distantPast
   private var subscriptions = Set<AnyCancellable>()
   private var pending: Task<Void, Never>?
   private var revision = 0
+  // A covered occurrence can resume between two Chrome polls.
+  private(set) var sessionGeneration = 0
   var requestedWebsite: String?
   private(set) var current: FocusSession? {
     didSet {
       if oldValue?.event.id != current?.event.id || oldValue?.profile.id != current?.profile.id {
-        connectionRequiredSince = nil
-        chromeDisconnected = false
+        sessionGeneration += 1
+        let previousEnd = oldValue?.event.end ?? .distantPast
+        if (current?.event.start ?? .distantFuture) > previousEnd {
+          connectionRequiredSince = nil
+          chromeDisconnected = false
+        }
         requestedWebsite = nil
         exceptions = FocusExceptions()
       }
@@ -113,17 +123,30 @@ final class FocusMonitor {
     let request = revision
     nextRefresh = .distantFuture
     guard checkAccess() else { return }
+    let requestedAt = now()
+    if let current, requestedAt >= current.event.end {
+      selectKnownSuccessor(at: requestedAt)
+    }
     do {
-      let events = try await read(now())
+      let events = try await read(requestedAt)
       let time = now()
       guard !Task.isCancelled, request == revision, checkAccess() else { return }
       for event in events where skipped[event.id] != nil {
         skipped[event.id] = event.end
       }
       skipped = skipped.filter { $0.value > time }
-      let decision = schedule.evaluate(
-        events: events.filter { skipped[$0.id] == nil }, profiles: profiles(), at: time)
+      let eligible = events.filter { skipped[$0.id] == nil }
+      let decision = schedule.evaluate(events: eligible, profiles: profiles(), at: time)
       current = decision.current
+      // A lower-priority event can start without scheduling a calendar refresh.
+      if let winner = decision.current?.event {
+        overlappingEvents = eligible.filter {
+          $0.id != winner.id && !$0.isAllDay && !$0.isCancelled
+            && $0.start <= winner.end && time < $0.end
+        }
+      } else {
+        overlappingEvents = []
+      }
       nextRefresh = min(
         decision.nextChange ?? .distantFuture, time.addingTimeInterval(Self.rescanInterval))
       updateCountdown(at: time)
@@ -131,6 +154,7 @@ final class FocusMonitor {
     } catch {
       guard !Task.isCancelled, request == revision, checkAccess() else { return }
       nextRefresh = now().addingTimeInterval(Self.retryInterval)
+      overlappingEvents = []
       current = nil
       remaining = 0
       readFailed = true
@@ -141,6 +165,7 @@ final class FocusMonitor {
     access = authorization()
     guard access != .granted else { return true }
     schedule = FocusSchedule()
+    overlappingEvents = []
     current = nil
     remaining = 0
     readFailed = false
@@ -279,8 +304,15 @@ final class FocusMonitor {
   func confirmEnd() async {
     guard let active, exceptions.confirmEnd(at: uptime()) else { return }
     skipped[active.event.id] = active.event.end
-    current = nil
-    remaining = 0
+    selectKnownSuccessor(at: now())
     await refresh()
+  }
+
+  // Keep the menu, app guard and Chrome on the same rules during EventKit I/O.
+  // The fresh read still reconciles edits, cancellations and new arrivals.
+  private func selectKnownSuccessor(at time: Date) {
+    current = schedule.evaluate(events: overlappingEvents, profiles: profiles(), at: time).current
+    overlappingEvents.removeAll { $0.id == current?.event.id }
+    updateCountdown(at: time)
   }
 }

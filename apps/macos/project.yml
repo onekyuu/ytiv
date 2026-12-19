@@ -35,8 +35,8 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: local.ytiv.mac
       INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Ytiv 只读访问日历，按日程标签和日历名称自动切换专注模式，或检查指定的测试日历。不会修改日程。"
       INFOPLIST_FILE: Ytiv/Info.plist
-      MARKETING_VERSION: "0.1.4"
-      CURRENT_PROJECT_VERSION: 5
+      MARKETING_VERSION: "0.2.0"
+      CURRENT_PROJECT_VERSION: 6
   YtivHost:
     type: tool
     platform: macOS

@@ -82,5 +82,13 @@
       {"at": 239, "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": ["site:www.example.org"]}},
       {"at": 240, "expected": {"event": "lesson", "profile": "study", "next": 600, "grants": []}}
     ]
+  },
+  {
+    "id": "unicode-tag",
+    "profiles": [{"id": "reading", "tags": ["#café"]}],
+    "events": [{"id": "book", "title": "读书（#Cafe\u0301）", "start": 0, "end": 600}],
+    "steps": [
+      {"at": 0, "expected": {"event": "book", "profile": "reading", "next": 600, "grants": []}}
+    ]
   }
 ]

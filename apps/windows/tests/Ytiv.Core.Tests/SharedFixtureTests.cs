@@ -51,7 +51,7 @@ public class SharedFixtureTests(ITestOutputHelper output)
         }
         var counts = (timelines.GetArrayLength(), steps, domains.GetArrayLength(), messages);
         output.WriteLine($"timelines, steps, domains, protocol = {counts}");
-        Assert.Equal((5, 20, 9, 11), counts);
+        Assert.Equal((6, 21, 9, 11), counts);
     }
 
     private static string[] Ids(JsonElement items) =>

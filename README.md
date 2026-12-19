@@ -79,7 +79,7 @@ Ytiv 是一款为个人使用设计的 macOS 专注工具。你在选定的日�
 
 ## 仓库导航
 
-在 Windows 上接手第三阶段时，先看[跨设备交接](agent.md)和 [Windows 开发说明](docs/windows-development.md)。当前可安装的客户端为 macOS 版，[Windows 工程](apps/windows/Ytiv.slnx)已可构建并运行[第 1 组测试](docs/windows-development.md#4-还原构建和测试)，尚无可用安装包。
+在 Windows 上接手第三阶段时，先看[跨设备交接](agent.md)和 [Windows 开发说明](docs/windows-development.md)。当前可安装的客户端为 macOS 版，[Windows 工程](apps/windows/Ytiv.slnx)已可构建并运行[工程与规则测试](docs/windows-development.md#4-还原构建和测试)，尚无可用安装包。
 
 | 目录 | 职责 |
 | --- | --- |

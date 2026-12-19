@@ -1,6 +1,6 @@
 # Windows 开发说明
 
-第三阶段目标是在 Windows 11 x64 上独立运行 Ytiv。[第 1 组](../openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)已建立解决方案、共享夹具与隔离测试工具。[技术设计](../openspec/changes/add-windows-desktop/design.md)描述后续规则和系统集成，尚未交付可用客户端。
+第三阶段目标是在 Windows 11 x64 上独立运行 Ytiv。[第 1 组](../openspec/changes/add-windows-desktop/tasks.md#1-工程与共用测试数据)已建立解决方案、共享夹具与隔离测试工具。[第 2 组](../openspec/changes/add-windows-desktop/tasks.md#2-规则和解除)已实现离线规则和解除。桌面及系统集成见[技术设计](../openspec/changes/add-windows-desktop/design.md)，尚未交付可用客户端。
 
 ## 1. 准备 Windows 环境
 
@@ -117,15 +117,17 @@ try {
 
 | 项目（相对 apps/windows） | Debug 输出或检查项 |
 | --- | --- |
-| `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，目前仅建好工程 |
+| `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，包含唯一决策、快照、名单和会话解除 |
 | `Ytiv.Desktop` | `bin/Debug/net10.0-windows/Ytiv.Desktop.exe`，WPF 占位窗口 |
 | `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，协议接入前直接退出 |
-| `tests/Ytiv.Core.Tests` | 2 项，核对程序集依赖和[共享样例](../fixtures/README.md)计数 |
+| `tests/Ytiv.Core.Tests` | 31 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
 | `tests/Ytiv.Offline.Tests` | 7 项，独立临时配置、可控时钟和本地日历响应 |
 | `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
 | `tests/Ytiv.Interactive.Tests` | 1 项，默认发现并跳过，显式启用后只操作专用编辑器 |
 
-第 1 组基线应发现三个测试程序集，默认通过 9 项，跳过 1 项。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[验证记录](../openspec/changes/add-windows-desktop/verification.md)。
+第 2 组基线应发现三个测试程序集，默认通过 38 项，跳过 1 项。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)和[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)。
+
+同一来源持续复用一个 `FocusSchedule`。用 `Evaluate` 传入完整实例、按顺序排列的模式和当前绝对时刻，重复事件的每次实例使用独立稳定键。切换来源时新建调度器。调用解除方法前先更新日程，使用同一单调时钟提供 `elapsed`，按当前目标的规范应用标识或准确主机名查询许可。长按中断或用户取消时调用 `CancelRequest`。提前结束仅在用户确认时调用 `ConfirmEnd`，其返回值已包含重新选择的结果。
 
 在独立的交互式 PowerShell 会话中，按需从仓库根目录短暂显示专用编辑器，验证隐藏后再显示仍保留合成文字。不要把开关写进用户或系统环境变量。
 

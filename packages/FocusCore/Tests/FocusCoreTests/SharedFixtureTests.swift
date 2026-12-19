@@ -1,3 +1,4 @@
+import FocusCore
 import Foundation
 import XCTest
 
@@ -11,7 +12,7 @@ final class SharedFixtureTests: XCTestCase {
     let messages = valid.count + protocolData.invalidRequests.count + protocolData.invalidReplies.count
     let steps = timelines.reduce(0) { $0 + $1.steps.count }
     print("timelines, steps, domains, protocol = \(timelines.count), \(steps), \(domains.count), \(messages)")
-    XCTAssertEqual([timelines.count, steps, domains.count, messages], [5, 20, 9, 11])
+    XCTAssertEqual([timelines.count, steps, domains.count, messages], [6, 21, 9, 11])
     XCTAssertEqual(Set(timelines.map(\.id)).count, timelines.count)
     for timeline in timelines {
       XCTAssertFalse(timeline.steps.isEmpty)
@@ -48,19 +49,124 @@ final class SharedFixtureTests: XCTestCase {
     let invalidRequests, invalidReplies: [Message?]
   }
 
+  func testSharedTimelineDecisions() throws {
+    let timelines = try read("focus-timelines", as: [Timeline].self)
+    var count = 0
+    for timeline in timelines {
+      try replay(timeline)
+      count += timeline.steps.count
+      print("timeline \(timeline.id): \(timeline.steps.count)")
+    }
+    XCTAssertEqual(count, 21)
+  }
+
+  private func replay(_ timeline: Timeline) throws {
+    let base = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-20T09:00:00Z"))
+    func date(_ seconds: Int) -> Date { base.addingTimeInterval(Double(seconds)) }
+    var profiles = timeline.profiles.map { input in
+      var profile = FocusProfile(name: input.id)
+      profile.tags = input.tags ?? []
+      profile.calendars = input.calendars ?? []
+      profile.appIDs = input.blockedApps ?? []
+      profile.domains = input.blockedDomains ?? []
+      profile.applicationMode = .block
+      profile.websiteMode = .block
+      return profile
+    }
+    var events = timeline.events.map {
+      FocusEvent(
+        id: $0.id, title: $0.title ?? "", notes: $0.notes ?? "", calendarName: $0.calendar ?? "",
+        start: date($0.start), end: date($0.end), isAllDay: false, isCancelled: false)
+    }
+    var schedule = FocusSchedule()
+    var exceptions = FocusExceptions()
+    var previous: FocusSession?
+    for step in timeline.steps {
+      let label = "\(timeline.id) @ \(step.at)"
+      if let edit = step.editProfile {
+        let index = try XCTUnwrap(profiles.firstIndex { $0.name == edit.id }, label)
+        profiles[index].appIDs = edit.blockedApps
+      }
+      if let edit = step.editEvent {
+        let index = try XCTUnwrap(events.firstIndex { $0.id == edit.id }, label)
+        events[index].end = date(edit.end)
+      }
+      let decision = schedule.evaluate(events: events, profiles: profiles, at: date(step.at))
+      let current = decision.current
+      if previous?.event.id != current?.event.id || previous?.profile.id != current?.profile.id {
+        exceptions = FocusExceptions()
+      }
+      previous = current
+      let now = TimeInterval(step.at)
+      switch step.action {
+      case .hold:
+        let target = try accessTarget(XCTUnwrap(step.target))
+        exceptions.beginHold(target, reason: "test", at: now)
+      case .cancel:
+        exceptions.cancel()
+      case .complete:
+        XCTAssertNotNil(exceptions.completeHold(at: now), label)
+      case nil:
+        break
+      }
+      exceptions.expire(at: now)
+      let expected = step.expected
+      XCTAssertEqual(current?.event.id, expected.event, label)
+      XCTAssertEqual(current?.profile.name, expected.profile, label)
+      XCTAssertEqual(decision.nextChange, expected.next.map(date), label)
+      if let apps = expected.blockedApps {
+        XCTAssertEqual(current?.profile.appIDs, apps, label)
+      }
+      XCTAssertEqual(Set(exceptions.grants.keys), Set(try expected.grants.map(accessTarget)), label)
+    }
+  }
+
+  private func accessTarget(_ input: String) throws -> AccessTarget {
+    let parts = input.split(separator: ":", maxSplits: 1)
+    guard parts.count == 2 else { throw CocoaError(.fileReadCorruptFile) }
+    switch parts[0] {
+    case "app": return .application(String(parts[1]))
+    case "site": return .website(String(parts[1]))
+    default: throw CocoaError(.fileReadCorruptFile)
+    }
+  }
+
   private struct Timeline: Decodable {
-    struct Input: Decodable { let id: String }
+    struct Profile: Decodable {
+      let id: String
+      let tags, calendars, blockedApps, blockedDomains: [String]?
+    }
+    struct Event: Decodable {
+      let id: String
+      let start, end: Int
+      let title, notes, calendar: String?
+    }
     struct Step: Decodable {
+      enum Action: String, Decodable { case hold, cancel, complete }
+      struct ProfileEdit: Decodable {
+        let id: String
+        let blockedApps: [String]
+      }
+      struct EventEdit: Decodable {
+        let id: String
+        let end: Int
+      }
       struct Expected: Decodable {
         let event, profile: String?
         let next: Int?
         let grants: [String]
+        let blockedApps: [String]?
       }
       let at: Int
+      let editProfile: ProfileEdit?
+      let editEvent: EventEdit?
+      let action: Action?
+      let target: String?
       let expected: Expected
     }
     let id: String
-    let profiles, events: [Input]
+    let profiles: [Profile]
+    let events: [Event]
     let steps: [Step]
   }
 }

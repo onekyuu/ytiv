@@ -10,7 +10,7 @@ if [[ ! -f "$chrome/dist/manifest.json" ]]; then
 fi
 mkdir -p "$output"
 # Copy only the published assets and compiled modules, never stale files from dist.
-for file in manifest.json popup.html blocked.html blocked.css; do
+for file in manifest.json popup.html blocked.html blocked.css icon-32.png icon-64.png icon-128.png; do
   /usr/bin/install -m 644 "$chrome/dist/$file" "$output/$file"
 done
 for source in "$chrome"/src/*.ts; do

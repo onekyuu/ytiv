@@ -26,7 +26,7 @@ foreach ($name in 'Ytiv.Desktop', 'Ytiv.Host') {
     if (!$exe.VersionInfo.ProductVersion.StartsWith($version)) { throw '版本不符' }
     Write-Output "$name $version win-x64 $((Get-AuthenticodeSignature $exe.FullName).Status)"
 }
-$assets = @('manifest.json','popup.html','blocked.html','blocked.css')
+$assets = @('manifest.json','popup.html','blocked.html','blocked.css','icon-32.png','icon-64.png','icon-128.png')
 $assets += Get-ChildItem "$chrome\src\*.ts" | ForEach-Object { $_.BaseName + '.js' }
 New-Item -ItemType Directory -Path "$stage\Chrome" | Out-Null
 foreach ($file in $assets) {

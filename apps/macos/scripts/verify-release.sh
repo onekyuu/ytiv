@@ -22,7 +22,7 @@ codesign --verify --strict --deep "$app"
 if "$host" chrome-extension://untrusted/ </dev/null; then fail "invalid origin accepted"; fi
 
 extension="$app/Contents/Resources/ChromeExtension"
-for file in manifest.json popup.html popup.js worker.js blocked.html blocked.css blocked.js handshake.js native.js sites.js protocol.js; do
+for file in manifest.json popup.html popup.js worker.js blocked.html blocked.css icon-32.png icon-64.png icon-128.png blocked.js handshake.js native.js sites.js protocol.js; do
   [[ -s "$extension/$file" ]] || fail "missing bundled Chrome file: $file"
 done
 [[ $(plutil -extract manifest_version raw "$extension/manifest.json") == 3 ]] || fail "Chrome manifest"

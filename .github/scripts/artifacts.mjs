@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { versionFor } from "./version.mjs";
 
@@ -133,9 +140,12 @@ if (import.meta.main) {
     };
     if (command === "combine") {
       const assets = collect(directory, origin);
-      mkdirSync("packages");
+      const output = mkdtempSync(
+        join(process.env.RUNNER_TEMP, "ytiv-installers-"),
+      );
       for (const { name, data } of assets)
-        writeFileSync(join("packages", name), data);
+        writeFileSync(join(output, name), data);
+      appendFileSync(process.env.GITHUB_OUTPUT, `path=${output}\n`);
     } else {
       stageNative(command, directory, "native", origin);
     }

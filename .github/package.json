@@ -1,0 +1,13 @@
+{
+  "name": "ytiv-automation",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "validate": "cd .. && openspec validate --all --strict"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "1.16.0",
+    "yaml": "2.9.1"
+  }
+}

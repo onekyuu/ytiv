@@ -53,6 +53,8 @@ macOS v0.2.0 安装包未配置 Google 和 Microsoft 客户端 ID。使用这两
 
 ## 构建与测试
 
+双平台内测包、版本标签和 GitHub Release 草稿的操作见[双平台构建与发布](docs/release.md)。
+
 Windows 用户请按 [Windows 开发说明](docs/windows-development.md#4-还原构建和测试)使用 .NET 10 SDK 构建并测试。
 
 在 macOS 上安装 Xcode、Node.js 和 npm，退出正在运行的 Ytiv，然后在仓库根目录执行以下命令。

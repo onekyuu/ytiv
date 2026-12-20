@@ -1,6 +1,17 @@
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 
-for (const file of ["manifest.json", "popup.html", "blocked.html", "blocked.css"]) {
+if (process.env.YTIV_NUMERIC) {
+  const manifest = JSON.parse(await readFile("manifest.json", "utf8"));
+  manifest.version = process.env.YTIV_NUMERIC;
+  await writeFile(
+    "dist/manifest.json",
+    JSON.stringify(manifest, null, 2) + "\n",
+  );
+} else {
+  await copyFile("manifest.json", "dist/manifest.json");
+}
+
+for (const file of ["popup.html", "blocked.html", "blocked.css"]) {
   await copyFile(file, `dist/${file}`);
 }
 
@@ -11,7 +22,7 @@ const sizes = new Map([
   ["ic12", 64],
   ["ic07", 128],
 ]);
-for (let offset = 8; offset < icon.length; ) {
+for (let offset = 8; offset < icon.length;) {
   const type = icon.toString("ascii", offset, offset + 4);
   const length = icon.readUInt32BE(offset + 4);
   if (length < 8 || offset + length > icon.length) throw Error("Invalid ICNS");

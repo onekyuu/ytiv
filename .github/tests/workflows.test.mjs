@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import test from "node:test";
+import { parse } from "yaml";
+
+function workflow(name) {
+  const path = new URL(`../workflows/${name}.yml`, import.meta.url);
+  return existsSync(path) ? parse(readFileSync(path, "utf8")) : {};
+}
+
+test("branch pushes and PRs run read-only checks, tags use the release path", () => {
+  const ci = workflow("ci");
+  assert.deepEqual(ci.on?.push, { branches: ["**"] });
+  assert.ok("pull_request" in ci.on && "workflow_call" in ci.on);
+  assert.ok(!("pull_request_target" in ci.on));
+  assert.deepEqual(ci.permissions, { contents: "read" });
+  for (const job of Object.values(ci.jobs)) {
+    assert.equal(job.permissions, undefined);
+    assert.doesNotMatch(JSON.stringify(job), /secrets\.|contents: write/);
+  }
+});
+
+test("manual and called builds require CI and both native packages without write access", () => {
+  const build = workflow("build");
+  assert.deepEqual(Object.keys(build.on ?? {}).sort(), [
+    "workflow_call",
+    "workflow_dispatch",
+  ]);
+  assert.deepEqual(build.permissions, { contents: "read" });
+  assert.equal(build.jobs.ci.uses, "./.github/workflows/ci.yml");
+  for (const job of ["mac", "windows"])
+    assert.equal(build.jobs[job].needs, "ci");
+  assert.deepEqual(build.jobs.combine.needs, ["mac", "windows"]);
+  assert.doesNotMatch(
+    JSON.stringify(build),
+    /contents: write|StageOnly|secrets\./,
+  );
+});
+
+test("only the protected tag draft job receives write permission", () => {
+  const release = workflow("release");
+  assert.deepEqual(release.on?.push?.tags, ["v*"]);
+  assert.equal(release.permissions.contents, "read");
+  assert.equal(release.jobs.build.uses, "./.github/workflows/build.yml");
+  assert.equal(release.jobs.draft.needs, "build");
+  assert.equal(release.jobs.draft.permissions.contents, "write");
+  assert.match(release.jobs.draft.if, /github.ref_protected/);
+  assert.equal(release.concurrency["cancel-in-progress"], false);
+});

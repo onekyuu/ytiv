@@ -1,0 +1,93 @@
+name: Build installers
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '测试版本，例如 v0.4.0-beta.1（不会创建标签或发布）'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  YTIV_TAG: ${{ inputs.tag }}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  mac:
+    needs: ci
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.22.2
+      - run: node .github/scripts/version.mjs
+      - run: npm --prefix extensions/chrome ci --ignore-scripts
+      - run: bash apps/macos/scripts/package.sh
+      - run: node .github/scripts/artifacts.mjs mac apps/macos/build/distribution
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-mac
+          path: native/
+          if-no-files-found: error
+          overwrite: true
+
+  windows:
+    needs: ci
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.22.2
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.405
+      - run: node .github/scripts/version.mjs
+      - run: npm.cmd --prefix extensions/chrome ci --ignore-scripts
+      - run: ./.github/scripts/inno.ps1
+      - run: ./apps/windows/installer/build.ps1
+      - run: node .github/scripts/artifacts.mjs windows apps/windows/bin/installer
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-windows
+          path: native/
+          if-no-files-found: error
+          overwrite: true
+
+  combine:
+    needs: [mac, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.22.2
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: native-*
+          path: incoming
+      - run: node .github/scripts/artifacts.mjs combine incoming
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Ytiv-${{ inputs.tag }}-${{ github.sha }}
+          path: packages/
+          if-no-files-found: error
+          overwrite: true

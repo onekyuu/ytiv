@@ -118,14 +118,14 @@ try {
 | 项目（相对 apps/windows） | Debug 输出或检查项 |
 | --- | --- |
 | `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，包含唯一决策、快照、名单和会话解除 |
-| `Ytiv.Desktop` | `bin/Debug/net10.0-windows10.0.19041.0/Ytiv.Desktop.exe`，WPF 模式管理、托盘与状态窗口 |
+| `Ytiv.Desktop` | `bin/Debug/net10.0-windows10.0.19041.0/Ytiv.Desktop.exe`，WPF UI 4.3.0 双栏主窗口、模式和设置弹窗、托盘与解除 |
 | `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，校验扩展来源和二进制帧，连接当前用户会话的桌面管道 |
 | `tests/Ytiv.Core.Tests` | 32 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
-| `tests/Ytiv.Offline.Tests` | 87 项常规测试（含第四阶段 6 项提醒测试）、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
+| `tests/Ytiv.Offline.Tests` | 88 项常规测试（含第四阶段 6 项提醒测试）、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
 | `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
-| `tests/Ytiv.Interactive.Tests` | 27 项，默认发现并跳过，显式启用后只操作专用窗口和菜单 |
+| `tests/Ytiv.Interactive.Tests` | 68 项，默认发现并跳过。67 项使用隔离窗口和菜单，另 1 项同时要求真实时长开关 |
 
-第四阶段包含四个测试程序集（增加 22 项引导测试），预期默认通过 141 项，跳过 27 个交互用例与 1 个真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
+四个测试程序集包含 24 项运行时引导测试。Windows 上预期默认通过 144 项，跳过 68 个交互用例与 1 个离线真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
 
 同一来源持续复用一个 `FocusSchedule`。用 `Evaluate` 传入完整实例、按顺序排列的模式和当前绝对时刻，重复事件的每次实例使用独立稳定键。切换来源时新建调度器。调用解除方法前先更新日程，使用同一单调时钟提供 `elapsed`，按当前目标的规范应用标识或准确主机名查询许可。长按中断或用户取消时调用 `CancelRequest`。提前结束仅在用户确认时调用 `ConfirmEnd`，其返回值已包含重新选择的结果。
 
@@ -141,6 +141,16 @@ try {
     $env:YTIV_INTERACTIVE_TESTS = $previous
 }
 ```
+
+需要一起运行真实托盘计时测试时，在上面的独立进程中另设 `$env:YTIV_DURATION_TESTS='1'`，至少等待 90 秒。仅针对当前进程启用，退出该会话即清除。截图回放在 apps/windows 中运行，使用当前构建的窗口、临时配置与合成数据。只向自己的窗口投递 96、144 DPI 消息，系统设置保持原样。
+
+```powershell
+$env:YTIV_INTERACTIVE_TESTS = '1'
+$env:YTIV_UI_SHOTS = (New-Item -ItemType Directory -Force bin/ui-shots).FullName
+dotnet test tests/Ytiv.Interactive.Tests --no-build --filter FocusPreview
+```
+
+[改版验收记录](../openspec/changes/redesign-windows-desktop-ui/acceptance.md)列出回放范围和实机缺口。精简包生成后，可对本次构建的 `Ytiv.Desktop.exe` 传入 `--verify-ui`，仅创建临时空配置窗口，核对首帧、主题和图标布局后退出，成功返回 0。此入口不启动托盘、前台监控、注册和网络连接。仅本次改版后的程序识别该参数。
 
 构建后核对 `git status --short --untracked-files=all`。工程、测试和合成夹具应受版本控制，`bin`、`obj`、`TestResults`、IDE 用户文件和本地 `*.local.json` 不入库。凭据和授权文件保存在仓库外，禁止把个人配置放进夹具目录。
 
@@ -158,6 +168,8 @@ pwsh -NoProfile -File apps/windows/installer/build.ps1 -StageOnly
 `-StageOnly` 只生成安装器输入。完整安装器与 SHA256 仍按[安装说明](windows-installation.md)在 Windows 上使用 Inno Setup 6.7.3 构建。请在干净账号分别验证缺少桌面运行时、仅安装 x86 或其他主版本时的提示，以及安装 x64 正式版后的启动、Chrome 探测与同步、升级和卸载。
 
 ### 运行时引导维护
+
+在 Windows 上运行 `./apps/windows/installer/verify-startup.ps1 -Stage <发布目录>`，检查静默安装与卸载前置条件、无 SDK 环境变量时的隔离桌面首帧、Chrome 宿主空输入退出以及同名普通目录保护。用户目录运行时由构建或安装时创建的 `.ytiv-runtime` 联接定位。不要复制联接中的文件或将它们打入安装包。
 
 安装前的 Ytiv.RuntimeSetup.exe 使用 Windows 11 内置的 .NET Framework 4.8 系列。安装器在写入前临时提取它，并保留一份供卸载时只读检测。主程序和宿主仍依赖系统的 .NET 10。离线测试用合成响应和替代签名、进程入口，不执行真实安装。
 
@@ -180,11 +192,11 @@ pwsh -NoProfile -File apps/windows/installer/build.ps1 -StageOnly
 | --- | --- | --- |
 | Google Calendar | 启用 Calendar API，设置同意屏幕与测试用户，注册[桌面应用](https://developers.google.com/identity/protocols/oauth2/native-app)。系统浏览器走授权码、PKCE S256、随机 state 和临时 `http://127.0.0.1:<端口>/`，请求离线访问。仅申请 `https://www.googleapis.com/auth/calendar.calendarlist.readonly` 与 `https://www.googleapis.com/auth/calendar.events.readonly`。 | `YTIV_GOOGLE_CLIENT_ID`，注册配置提供客户端 secret 时另设 `YTIV_GOOGLE_CLIENT_SECRET`。本机需要可用的回环端口。 |
 | Outlook | 在 Entra 注册面向个人和工作或学校账号的移动及桌面公共客户端，配置 [MSAL.NET 系统浏览器回调](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/using-web-browsers) `http://localhost`。仅授予 Graph 委托 `Calendars.Read`，MSAL 附带身份范围及 `offline_access`。读取正文需要完整日历只读权限。 | `YTIV_MICROSOFT_CLIENT_ID`，无需客户端密钥。分别验证个人账号和组织租户同意策略。 |
-| Notion | 创建仅启用读取内容的内部连接，向它共享目标数据库。在「日程来源」输入数据库 ID 和内部连接令牌。按 [Notion 版本说明](https://developers.notion.com/reference/versioning)固定 `2026-12-01`。 | 一个数据源、一列日期、可选一列富文本备注，自动使用标题列。只查询已共享且起止均明确的定时页面。 |
+| Notion | 创建仅启用读取内容的内部连接，向它共享目标数据库。在「设置与连接」→「选择日历来源…」输入数据库 ID 和内部连接令牌。按 [Notion 版本说明](https://developers.notion.com/reference/versioning)固定 `2026-12-01`。 | 一个数据源、一列日期、可选一列富文本备注，自动使用标题列。只查询已共享且起止均明确的定时页面。 |
 
 按「连接并读取目录」，按 ID 区分同名日历，Google 和 Outlook 支持同一账号多选。Notion 读取数据源结构后按属性 ID 绑定，列改名保留，删除或类型变化后重选。仅用 [POST 查询接口](https://developers.notion.com/reference/query-a-data-source)分页读取选定列。不枚举 Notion Calendar 聚合视图，不复制视图筛选，不推算未生成的重复模板，不将状态列视作取消。纯日期、单时刻、无效区间和回收站页面均忽略。
 
-「确认使用」保存后切换，在「通用设置」开启联动。切回时先恢复凭据和目录，确认之前只验证目标，取消保留原专注。授权被明确拒绝后，重新读取目录可发起重连。更换账号请先断开该来源。「刷新当前日程」遵守限流等待，检查上次成功时间和错误提示。响应不完整时缩小数据源后重试。授权失效立即解除并提示重连，临时网络故障最多延续当前实例至原结束或最后成功后十分钟中较早者。
+「确认使用」保存后切换，在「设置与连接」开启「按日历自动专注」。切回时先恢复凭据和目录，确认之前只验证目标，取消保留原专注。授权被明确拒绝后，重新读取目录可发起重连。更换账号请先断开该来源。「立即刷新」遵守限流等待，检查上次成功时间和错误提示。响应不完整时缩小数据源后重试。授权失效立即解除并提示重连，临时网络故障最多延续当前实例至原结束或最后成功后十分钟中较早者。
 
 连接元数据与联动开关在 `settings.json` 内一起原子保存，凭据按独立连接 ID 用 [DPAPI CurrentUser](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) 保护，位于 `%LOCALAPPDATA%\Ytiv\credentials`。备份不含凭据。关闭联动保留连接，断开只删除所选本机连接，服务端授权需到提供商处管理。不得提交本机目录、日程正文或原始响应。
 

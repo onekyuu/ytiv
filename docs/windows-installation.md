@@ -4,7 +4,7 @@
 
 ## 安装前准备
 
-首次安装或升级时，安装器会检测 .NET 10 桌面运行时 x64。已有兼容版本时直接继续，不联网。缺少时可选以下操作。
+首次安装或升级时，安装器会检测 .NET 10 桌面运行时 x64。除系统安装位置外，还会检查当前用户的 `%LOCALAPPDATA%\Programs\dotnet`、`%LOCALAPPDATA%\Microsoft\dotnet`、`%LOCALAPPDATA%\dotnet` 和 `%USERPROFILE%\.dotnet`。同一位置已有兼容版本时直接继续，无需设置环境变量或重复下载。缺少时可选以下操作。
 
 - **是**　从微软下载并验证 10.0.16 的 x64 桌面安装程序，额外下载约 57.2 MiB，不计入 Ytiv 安装包。按系统提示批准微软安装程序。完成后自动复检并继续安装 Ytiv。
 - **否**　打开微软官网，手动安装后回到提示框点「确定」重新检测。
@@ -17,6 +17,8 @@
 ```powershell
 & "$env:ProgramW6432\dotnet\dotnet.exe" --list-runtimes
 ```
+
+使用用户目录内的运行时时，桌面程序和 Chrome 宿主通过安装目录中的 `.ytiv-runtime` 目录联接共享它。请保留这个联接，不要在其中删除文件。移动运行时后请重新运行安装器。卸载 Ytiv 只移除联接，保留共享运行时。
 
 卸载时客户端还需要运行以清理凭据和注册，请先卸载 Ytiv 再考虑移除 .NET。其他程序也可能依赖它，Ytiv 不会自行移除共享运行时。
 
@@ -33,9 +35,9 @@ Get-Content ./apps/windows/bin/installer/Ytiv-0.3.0-beta.1-win-x64.exe.sha256
 
 ## 安装与首次使用
 
-1. 在干净的普通测试账号运行安装器，程序安装到 `%LOCALAPPDATA%\Programs\Ytiv`。从开始菜单打开 Ytiv。可跳过引导直接建模式，稍后从通用设置重新打开。默认不开启登录启动或日历联动。
+1. 在干净的普通测试账号运行安装器，程序安装到 `%LOCALAPPDATA%\Programs\Ytiv`。从开始菜单打开 Ytiv。可跳过引导直接建模式，稍后从「设置与连接」底部重新打开。默认不开启登录启动或日历联动。
 2. 根据[桌面入门](windows-desktop.md)连接日历。Google 和 Microsoft 需另配桌面客户端，包内不含开发凭据。未安装 Chrome 仍可配置应用。
-3. 网站限制需在「Chrome」页选择「启用或修复集成」。核对当前用户两种视图的 `Software\Google\Chrome\NativeMessagingHosts\local.ytiv.windows`，默认值指向本机宿主清单。每个 Chrome 配置在 `chrome://extensions` 开启开发者模式，加载 `%LOCALAPPDATA%\Ytiv\ChromeExtension`。确认 ID 为 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`，并在弹窗检查实际同步。无痕需另行授权。
+3. 网站限制需在「设置与连接」→「安装与修复 Chrome 扩展…」选择「启用或修复集成」。核对当前用户两种视图的 `Software\Google\Chrome\NativeMessagingHosts\local.ytiv.windows`，默认值指向本机宿主清单。每个 Chrome 配置在 `chrome://extensions` 开启开发者模式，加载 `%LOCALAPPDATA%\Ytiv\ChromeExtension`。确认 ID 为 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`，并在弹窗检查实际同步。无痕需另行授权。
 4. 缺文件时用同一按钮修复。存在其他注册或被修改的文件时先核实来源并备份，解决冲突后再试。移除集成后只有手动启用才会恢复。
 
 ## 升级、回退与卸载

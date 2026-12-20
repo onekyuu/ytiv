@@ -4,7 +4,13 @@
 
 ## 安装前准备
 
-从[微软 .NET 10 下载页](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)选择 **.NET Desktop Runtime 10.0 → Windows → x64** 的最新正式补丁。已具备该运行时的电脑无需重复安装。仅装普通 .NET Runtime、ASP.NET Core Runtime、x86 版本或其他主版本都不满足要求。安装微软运行时可能需要管理员权限，Ytiv 本身仍按当前用户安装。
+首次安装或升级时，安装器会检测 .NET 10 桌面运行时 x64。已有兼容版本时直接继续，不联网。缺少时可选以下操作。
+
+- **是**　从微软下载并验证 10.0.16 的 x64 桌面安装程序，额外下载约 57.2 MiB，不计入 Ytiv 安装包。按系统提示批准微软安装程序。完成后自动复检并继续安装 Ytiv。
+- **否**　打开微软官网，手动安装后回到提示框点「确定」重新检测。
+- **取消**　停止本次引导，不替换旧版。下载或验证失败可重试或改选手动安装。需要重启时请保存工作，自行重启后重新运行安装器。
+
+静默安装缺少运行时时返回失败，不自动下载或请求提权。手动安装时，从[微软 .NET 10 下载页](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)选择 **.NET Desktop Runtime 10.0 → Windows → x64** 的最新正式补丁。已具备该运行时的电脑无需重复安装。仅装普通 .NET Runtime、ASP.NET Core Runtime、x86 版本或其他主版本都不满足要求。安装微软运行时可能需要管理员权限，Ytiv 本身仍按当前用户安装。
 
 可在 PowerShell 中检查系统默认安装位置。预期同时列出 `Microsoft.NETCore.App 10.0.x` 和 `Microsoft.WindowsDesktop.App 10.0.x`。详见[微软运行时检测说明](https://learn.microsoft.com/zh-cn/dotnet/core/install/how-to-detect-installed-versions)。
 
@@ -12,7 +18,7 @@
 & "$env:ProgramW6432\dotnet\dotnet.exe" --list-runtimes
 ```
 
-从旧的自包含版本升级也需要先安装运行时。安装器会在写入前检查，缺少时提示打开微软页面。完成依赖安装后重新运行安装器。卸载时客户端还需要运行以清理凭据和注册，请先卸载 Ytiv 再考虑移除 .NET。其他程序也可能依赖它，Ytiv 不会自行移除共享运行时。
+卸载时客户端还需要运行以清理凭据和注册，请先卸载 Ytiv 再考虑移除 .NET。其他程序也可能依赖它，Ytiv 不会自行移除共享运行时。
 
 ## 从源码打包
 

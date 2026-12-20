@@ -28,6 +28,8 @@ foreach ($name in 'Ytiv.Desktop', 'Ytiv.Host') {
         Write-Output "$name $version $((Get-AuthenticodeSignature $exe.FullName).Status)"
     }
 }
+dotnet build (Join-Path $PSScriptRoot 'RuntimeSetup') -c Release -o (Join-Path $stage 'RuntimeSetup') -p:DebugType=None
+if ($LASTEXITCODE) { throw '运行时引导程序构建失败' }
 & "$PSScriptRoot/verify-payload.ps1" -Stage $stage
 $assets = @('manifest.json','popup.html','blocked.html','blocked.css','icon-32.png','icon-64.png','icon-128.png')
 $assets += Get-ChildItem "$chrome\src\*.ts" | ForEach-Object { $_.BaseName + '.js' }

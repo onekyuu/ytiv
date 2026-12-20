@@ -230,8 +230,9 @@ struct ProfileWindow: View {
         }
         Text("本次专注结束于 \(session.event.end.formatted(date: .abbreviated, time: .shortened))")
           .foregroundStyle(.secondary).accessibilityIdentifier("interceptionEnd")
-        if !app.hideRequested {
-          Text("系统未接受隐藏请求，已尝试切回 Ytiv。").foregroundStyle(.secondary)
+        if app.needsManualSwitch {
+          Text("暂时无法切离\(app.name)，请手动返回专注任务。")
+            .foregroundStyle(.secondary).accessibilityIdentifier("interceptionWarning")
         }
         HStack {
           Button("继续专注", action: applicationGuard.dismiss)

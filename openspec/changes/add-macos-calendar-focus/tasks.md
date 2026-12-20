@@ -143,6 +143,9 @@
 - [x] 6.1 先测已在前台和再次激活的受限应用均被切离，允许的应用保持可用。再接入专注开始、模式变化和前台切换事件，在 Mac 上实测（A04）。
 - [x] 6.2 先测拦截提示可见且输入法、认证和 Ytiv 解锁入口可用。再实现提示与必要系统例外，用未保存的测试文稿核对进程与内容保留。
 - [x] 6.3 先测放行一个应用不影响其他应用，到期时即便未切换窗口也重新拦截。再将许可变化接入前台检查，并验证切换模式撤销许可（A07、A14）。
+- [x] 6.4 先测隐藏请求失败但实际已切离，以及请求成功但仍在前台，再按原受限进程的实际状态决定是否提示手动切离（A04）。
+- [x] 6.5 先测迟到的隐藏通知应撤下警告，再处理隐藏和失去激活，核对重复拦截、进程变化与已关闭提示不会被旧检查影响（A04）。
+- [x] 6.6 使用隔离的 YtivTestPad 复验首次和再次切离后仅显示正常拦截提示，进程和未保存文字保留（A04）。
 
 **Phase 6 验证记录**
 
@@ -151,6 +154,15 @@
 | 6.1（A04） | `testFocusStartAndReactivationCutAwayOnlyRestrictedApp` 中受限应用仍在前台，`testFocusStartsOverAnUnsavedDocument` 中真实测试窗口未被隐藏。 | 专注开始时和重新激活后均切离受限应用。隔离测试中白名单内的 Obsidian 保持可用。 |
 | 6.2（必要系统功能） | `testEssentialSystemActionsStayAvailableEvenWithEmptyWhitelist` 中系统服务和 Ytiv 被拦截，窗口测试最初找不到提示。`testHideRefusalShowsFallbackWithoutRepeatedFocusStealing` 复现日历刷新时重复弹出提示。 | 空白名单下保留 Ytiv、输入法、认证和系统设置入口，普通应用仍受限。系统拒绝隐藏时显示提示，日历刷新不会重复抢占前台。窗口测试核对提示、原因、结束时间、解锁入口与未保存文稿。 |
 | 6.3（A07、A14） | `testGrantOnlyAllowsOneAppAndExpiryChecksUnchangedForeground` 中放行后提示残留、未返回原应用，到期未重新拦截。`testModeChangeRechecksFrontmostAndDiscardsPreviousNotice` 切换模式后保留旧提示。 | 许可只对目标应用生效，默认 179 秒仍放行，180 秒到期。模式切换撤销许可并清除旧提示。`testDirectGrantReturnsToDraftAndExpiresWithoutSwitch` 实际按住 31 秒后返回原进程和原文稿，持续停留在该窗口，1 分钟许可到期后再次隐藏。 |
+| 6.4（A04） | `testHideRefusalWithSuccessfulSwitchDoesNotWarn` 首次在已切离时收到 true，`testAcceptedHideStillWarnsIfRestrictedAppRemainsActive` 首次在应用仍在前台时收到 false。 | 正常提示立即展示，延迟后只读复核，按实际结果决定警告。两项回归均通过。 |
+| 6.5（A04） | `testLateHideClearsWarningWithoutAnotherActivation` 首次在迟到的隐藏通知后仍为 true。 | 通知只复核已有警告。此用例及 `testHiddenOrReplacedProcessDoesNotWarn`、`testReplacedOrDismissedNoticeIgnoresPendingChecks`、`testHideRefusalShowsFallbackWithoutRepeatedFocusStealing` 通过。 |
+| 6.6（A04） | 手动复测中，从隐藏状态直接重开偶尔无提示。`testReactivationWithStaleHiddenFlagStillIntercepts` 复现前台进程已激活但隐藏标记尚未刷新时拦截为空。 | 隐藏标记只参与警告复核。该单元测试恢复通过。 |
+
+**0.4.0 后的误报回归**　使用 `xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv -destination 'platform=macOS,arch=arm64' -derivedDataPath "$TMP/build" test -only-testing:YtivTests/ApplicationGuardTests`，单项在过滤器后追加测试方法名。以临时目录作为 TMP，移除过滤器后完整运行，15 项前台拦截测试全部通过。全组 134 项通过，跳过两个需要指定真实日历的 LiveCalendarTests。没有操作实际微信窗口。
+
+在临时项目副本中仅将测试客户端的应用标识改为 `local.ytiv.guardtest`，通过 `xcodegen generate` 生成隔离工程，避免占用已安装应用的标识。在副本的 apps/macos 下运行 `xcodebuild -project Ytiv.xcodeproj -scheme YtivUI -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO -derivedDataPath "$TMP/ui-build" test -only-testing:YtivUITests/AppInterceptionTests/testFocusStartsOverAnUnsavedDocument -test-iterations 2`。首次自动化初始化曾超时。恢复后原断言只接受隐藏，遇到仅切回 Ytiv 时会超时。按规格复核「已隐藏」或「测试进程已失去激活且前台为本次测试客户端」，两次重复均通过，活动记录覆盖两种结果。首次及再次切离均无异常警告，正常提示、临时放行入口、测试进程和未保存文稿均保留。
+
+**原阶段验收记录**
 
 - 使用独立临时配置、模拟日程和本机测试应用 `YtivTestPad`，没有操作真实微信、Obsidian 或私人文稿。系统认证和输入法采用隔离测试，未触发真实认证或切换输入法。
 - `xcrun swift test --package-path packages/FocusCore` 通过 30 项，`npm --prefix extensions/chrome test` 通过 5 项。

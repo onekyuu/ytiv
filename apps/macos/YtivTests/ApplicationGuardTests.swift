@@ -92,15 +92,25 @@ final class ApplicationGuardTests: XCTestCase {
   private final class Workspace {
     var activeID: String? = "test.chat"
     var policy: NSApplication.ActivationPolicy = .regular
+    var processID: pid_t = 42
+    var isHidden = false
+    var acceptsHide = true
+    var switchesOnHide = true
+    var restoreCount = 0
     var url: URL?
     func frontmost() -> ForegroundApp? {
       guard let id = activeID else { return nil }
       return ForegroundApp(
-        id: id, name: id, policy: policy, bundleURL: url,
+        id: id, processID: processID, isHidden: isHidden, name: id, policy: policy, bundleURL: url,
         hide: { [weak self] in
-          self?.activeID = nil
-          return true
-        }, restore: { [weak self] in self?.activeID = id })
+          guard let self else { return false }
+          if switchesOnHide { activeID = nil }
+          return acceptsHide
+        },
+        restore: { [weak self] in
+          self?.restoreCount += 1
+          self?.activeID = id
+        })
     }
     func activate(_ id: String) {
       activeID = id
@@ -355,25 +365,137 @@ final class ApplicationGuardTests: XCTestCase {
     XCTAssertTrue(monitor.isAllowed(.application("test.chat")))
   }
 
+  private func blockedApp(
+    in workspace: Workspace, waitForSwitch: @escaping @MainActor () async throws -> Void = {}
+  ) async -> ApplicationGuard {
+    let item = event
+    let mode = profile
+    let time = start
+    let monitor = FocusMonitor(profiles: { [mode] }, now: { time }, read: { _ in [item] })
+    await monitor.refresh()
+    workspace.switchesOnHide = false
+    return ApplicationGuard(
+      monitor: monitor, frontmost: workspace.frontmost, waitForSwitch: waitForSwitch)
+  }
+
+  func testHideRefusalWithSuccessfulSwitchDoesNotWarn() async {
+    let workspace = Workspace()
+    workspace.acceptsHide = false
+    let guardApps = await blockedApp(in: workspace)
+    guardApps.showStatus = { workspace.activeID = nil }
+    guardApps.start()
+    defer { guardApps.stop() }
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+  }
+
+  func testAcceptedHideStillWarnsIfRestrictedAppRemainsActive() async {
+    let workspace = Workspace()
+    let guardApps = await blockedApp(in: workspace)
+    guardApps.start()
+    defer { guardApps.stop() }
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, true)
+  }
+
+  func testLateHideClearsWarningWithoutAnotherActivation() async {
+    let workspace = Workspace()
+    let guardApps = await blockedApp(in: workspace)
+    var presentations = 0
+    guardApps.showStatus = { presentations += 1 }
+    guardApps.start()
+    defer { guardApps.stop() }
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, true)
+    workspace.isHidden = true
+    NSWorkspace.shared.notificationCenter.post(
+      name: NSWorkspace.didHideApplicationNotification, object: nil)
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+    XCTAssertEqual(presentations, 1)
+  }
+
+  func testHiddenOrReplacedProcessDoesNotWarn() async {
+    for hidden in [true, false] {
+      let workspace = Workspace()
+      workspace.acceptsHide = false
+      let guardApps = await blockedApp(in: workspace) {
+        if hidden { workspace.isHidden = true } else { workspace.processID += 1 }
+      }
+      guardApps.start()
+      defer { guardApps.stop() }
+      await settle()
+      XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+    }
+  }
+
+  func testReactivationWithStaleHiddenFlagStillIntercepts() async {
+    let workspace = Workspace()
+    let guardApps = await blockedApp(in: workspace)
+    guardApps.start()
+    defer { guardApps.stop() }
+    guardApps.dismiss()
+    workspace.isHidden = true
+    workspace.activate("test.chat")
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.id, "test.chat")
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+  }
+
+  func testReplacedOrDismissedNoticeIgnoresPendingChecks() async {
+    let workspace = Workspace()
+    var checks: [CheckedContinuation<Void, Never>] = []
+    let guardApps = await blockedApp(in: workspace) {
+      await withCheckedContinuation { checks.append($0) }
+    }
+    guardApps.start()
+    defer {
+      guardApps.stop()
+      for check in checks { check.resume() }
+    }
+    await settle()
+    workspace.activate("test.video")
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.id, "test.video")
+    XCTAssertEqual(checks.count, 2)
+    guard checks.count == 2 else { return }
+    checks.removeFirst().resume()
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+    guardApps.dismiss()
+    checks.removeFirst().resume()
+    await settle()
+    XCTAssertNil(guardApps.interruption)
+  }
+
   func testHideRefusalShowsFallbackWithoutRepeatedFocusStealing() async {
     let item = event
     let mode = profile
     let time = start
     let monitor = FocusMonitor(profiles: { [mode] }, now: { time }, read: { _ in [item] })
     await monitor.refresh()
-    let app = ForegroundApp(
-      id: "test.busy", name: "Busy", policy: .regular, bundleURL: nil,
-      hide: { false }, restore: { XCTFail("No grant was issued") })
-    let guardApps = ApplicationGuard(monitor: monitor, frontmost: { app })
+    let workspace = Workspace()
+    workspace.acceptsHide = false
+    workspace.switchesOnHide = false
+    let guardApps = ApplicationGuard(
+      monitor: monitor, frontmost: workspace.frontmost, waitForSwitch: {})
     var presentations = 0
     guardApps.showStatus = { presentations += 1 }
     guardApps.start()
     defer { guardApps.stop() }
-    XCTAssertEqual(guardApps.interruption?.hideRequested, false)
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, true)
     XCTAssertEqual(presentations, 1)
     await monitor.refresh()
     await settle()
     XCTAssertEqual(
       presentations, 1, "A calendar rescan must not present the same interruption again")
+    workspace.activate("md.obsidian")
+    await settle()
+    XCTAssertEqual(guardApps.interruption?.needsManualSwitch, false)
+    XCTAssertEqual(workspace.restoreCount, 0)
   }
 }

@@ -18,6 +18,17 @@ final class AppInterceptionTests: XCTestCase {
     }
   }
 
+  private func waitForInterception(_ pad: NSRunningApplication, timeout: Duration) async throws {
+    let client = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(
+      "Ytiv.app")
+    try await waitForState("Test pad must hide or yield focus to Ytiv", timeout: timeout) {
+      let foreground = NSWorkspace.shared.frontmostApplication
+      return pad.isHidden || (!pad.isActive && foreground?.bundleURL?.path == client.path)
+    }
+    XCTAssertFalse(pad.isTerminated)
+    XCTContext.runActivity(named: pad.isHidden ? "Test pad hidden" : "Ytiv took focus") { _ in }
+  }
+
   private func launchAndBlock() async throws -> (
     XCUIApplication, XCUIApplication, NSRunningApplication
   ) {
@@ -56,10 +67,7 @@ final class AppInterceptionTests: XCTestCase {
     try await waitForState("Test pad must be frontmost before focus starts", timeout: .seconds(3)) {
       NSWorkspace.shared.frontmostApplication == running
     }
-    try await waitForState("Focus must hide the test pad", timeout: .seconds(10)) {
-      running.isHidden
-    }
-    XCTAssertFalse(running.isTerminated)
+    try await waitForInterception(running, timeout: .seconds(10))
     return (app, pad, running)
   }
 
@@ -119,14 +127,14 @@ final class AppInterceptionTests: XCTestCase {
     XCTAssertTrue((prompt.value as? String)?.contains("YtivTestPad") == true)
     XCTAssertTrue(app.staticTexts["interceptionReason"].exists)
     XCTAssertTrue(app.staticTexts["interceptionEnd"].exists)
+    XCTAssertFalse(app.staticTexts["interceptionWarning"].waitForExistence(timeout: 1))
     app.buttons["dismissInterception"].click()
     XCTAssertTrue(prompt.waitForNonExistence(timeout: 2))
     running.unhide()
     running.activate()
     XCTAssertTrue(prompt.waitForExistence(timeout: 5))
-    try await waitForState("Reactivation must hide the test pad again", timeout: .seconds(3)) {
-      running.isHidden
-    }
+    try await waitForInterception(running, timeout: .seconds(3))
+    XCTAssertFalse(app.staticTexts["interceptionWarning"].waitForExistence(timeout: 1))
     app.buttons["unlockInterceptedApp"].click()
     XCTAssertTrue(app.textFields["exceptionReason"].waitForExistence(timeout: 3))
     XCTAssertFalse(app.textFields["accessHost"].exists)

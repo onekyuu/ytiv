@@ -4,6 +4,8 @@ import FocusCore
 
 struct ForegroundApp {
   let id: String
+  let processID: pid_t
+  let isHidden: Bool
   let name: String
   let policy: NSApplication.ActivationPolicy
   let bundleURL: URL?
@@ -41,7 +43,8 @@ struct ForegroundApp {
       }
     #endif
     return Self(
-      id: id, name: app.localizedName ?? id, policy: app.activationPolicy,
+      id: id, processID: app.processIdentifier, isHidden: app.isHidden,
+      name: app.localizedName ?? id, policy: app.activationPolicy,
       bundleURL: app.bundleURL, hide: { app.hide() },
       restore: {
         guard NSApp.isActive, !app.isTerminated else { return }
@@ -59,7 +62,7 @@ final class ApplicationGuard {
     let app: ForegroundApp
     var id: String { app.id }
     var name: String { app.name }
-    let hideRequested: Bool
+    var needsManualSwitch = false
     let occurrenceID: String
     let profileID: UUID
   }
@@ -68,21 +71,41 @@ final class ApplicationGuard {
   var showStatus: (() -> Void)?
   private let monitor: FocusMonitor
   private let frontmost: () -> ForegroundApp?
+  private let waitForSwitch: @MainActor () async throws -> Void
+  @ObservationIgnored private var verification: Task<Void, Never>?
   private var activations: AnyCancellable?
   private var lastPolicy: Policy?
 
-  init(monitor: FocusMonitor, frontmost: @escaping () -> ForegroundApp?) {
+  init(
+    monitor: FocusMonitor, frontmost: @escaping () -> ForegroundApp?,
+    waitForSwitch: @escaping @MainActor () async throws -> Void = {
+      try await Task.sleep(for: .milliseconds(300))
+    }
+  ) {
     self.monitor = monitor
     self.frontmost = frontmost
+    self.waitForSwitch = waitForSwitch
   }
 
   func start() {
     guard activations == nil else { return }
-    activations = NSWorkspace.shared.notificationCenter
-      .publisher(for: NSWorkspace.didActivateApplicationNotification)
-      .sink { [weak self] _ in
-        // Read the actual foreground after activation, not a possibly stale notification payload.
-        Task { @MainActor in self?.checkForeground() }
+    let center = NSWorkspace.shared.notificationCenter
+    activations = center.publisher(for: NSWorkspace.didActivateApplicationNotification)
+      .merge(
+        with: center.publisher(for: NSWorkspace.didHideApplicationNotification),
+        center.publisher(for: NSWorkspace.didDeactivateApplicationNotification)
+      )
+      .sink { [weak self] notification in
+        let activated = notification.name == NSWorkspace.didActivateApplicationNotification
+        Task { @MainActor in
+          guard let self else { return }
+          if activated {
+            self.checkForeground()
+          } else if self.interruption?.needsManualSwitch == true {
+            // A late hide or deactivation can resolve a warning without another activation.
+            self.updateWarning()
+          }
+        }
       }
     observeRestrictions()
   }
@@ -94,6 +117,8 @@ final class ApplicationGuard {
   }
 
   func dismiss() {
+    verification?.cancel()
+    verification = nil
     interruption = nil
   }
 
@@ -124,6 +149,22 @@ final class ApplicationGuard {
     checkForeground()
   }
 
+  private func restrictedForeground() -> ForegroundApp? {
+    guard let app = frontmost(), app.canRestrict,
+      !monitor.isAllowed(.application(app.id))
+    else { return nil }
+    return app
+  }
+
+  private func updateWarning() {
+    guard let notice = interruption else { return }
+    let current = restrictedForeground()
+    // During reactivation the hidden flag can lag. Only use it to assess the outcome.
+    interruption?.needsManualSwitch =
+      current?.processID == notice.app.processID && current?.id == notice.id
+      && current?.isHidden == false
+  }
+
   private func checkForeground() {
     guard activations != nil else { return }
     guard let session = monitor.current else {
@@ -142,12 +183,22 @@ final class ApplicationGuard {
         }
       }
     }
-    guard let app = frontmost(), app.canRestrict,
-      !monitor.isAllowed(.application(app.id))
-    else { return }
+    verification?.cancel()
+    guard let app = restrictedForeground() else {
+      if interruption?.needsManualSwitch == true { interruption?.needsManualSwitch = false }
+      return
+    }
+    // hide() only reports whether the request was sent. Activation can still move focus.
+    _ = app.hide()
     interruption = Interruption(
-      app: app, hideRequested: app.hide(),
-      occurrenceID: session.event.id, profileID: session.profile.id)
+      app: app, occurrenceID: session.event.id, profileID: session.profile.id)
+    let generation = monitor.sessionGeneration
+    verification = Task { [weak self, waitForSwitch] in
+      do { try await waitForSwitch() } catch { return }
+      guard let self, !Task.isCancelled, self.monitor.sessionGeneration == generation
+      else { return }
+      self.updateWarning()
+    }
     showStatus?()
   }
 }

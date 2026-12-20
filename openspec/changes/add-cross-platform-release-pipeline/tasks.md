@@ -59,3 +59,4 @@ npm --prefix extensions/chrome test
 
 - `gh workflow run build.yml --ref main -f tag=v0.4.0-beta.1` 的[首次运行及重试](https://github.com/onekyuu/ytiv/actions/runs/50580267278)先后在 `LocalSessionSupportsTwoClients` 连接超时、`FullRelayReturnsCurrentSnapshotAndRejectsStaleUnlock` 首次同步返回 1。将两组使用真实管道的测试放入不与其他集合并行的 xUnit 集合，保留双客户端并发、全部断言和产品超时。
 - [后续运行](https://github.com/onekyuu/ytiv/actions/runs/50580701905)通过 CI，Windows 安装 Inno Setup 后因 ISCC.exe 的文件版本为 0.0.0.0 而误判。保留下载 SHA256 校验，使用 `ISCC /O- -` 从标准输入执行无输出的最小编译，按预处理器的 `DecodeVer(Ver)` 核验实际引擎 6.7.3。
+- [修复分支首次打包](https://github.com/onekyuu/ytiv/actions/runs/50581677750)确认引擎版本为 6.7.3，三个程序版本正确。安装器编译成功后，原始字符串比对在 build.ps1 中失败。Inno Setup 的 [SetupLdr 版本资源](https://github.com/jrsoftware/issrc/blob/is-6_7_3/Projects/Res/SetupLdr.version.rc)使用定长空格占位。比较时仅去除安装器 ProductVersion 和 FileVersion 的尾部空格，严格保留预发布后缀和四段数字校验。

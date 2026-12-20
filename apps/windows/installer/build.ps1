@@ -67,8 +67,12 @@ if ($StageOnly) {
 if ($LASTEXITCODE) { throw '安装器编译失败' }
 $setup = Get-Item -LiteralPath "$out\Ytiv-$version-win-x64.exe"
 if ($env:YTIV_RELEASE) {
-    if ($setup.VersionInfo.ProductVersion -ne $version -or $setup.VersionInfo.FileVersion -ne $numeric) {
-        throw '安装器版本与标签不符'
+    # Inno Setup writes the two strings into fixed-width, space-padded version resources.
+    $productVersion = $setup.VersionInfo.ProductVersion.TrimEnd(' ')
+    $fileVersion = $setup.VersionInfo.FileVersion.TrimEnd(' ')
+    Write-Output "Installer ProductVersion=[$productVersion] FileVersion=[$fileVersion]"
+    if ($productVersion -cne $version -or $fileVersion -cne $numeric) {
+        throw "安装器版本与标签不符，预期 ProductVersion=[$version] FileVersion=[$numeric]"
     }
     if ((Get-AuthenticodeSignature $setup.FullName).Status -ne 'NotSigned') {
         throw '请核对安装器签名并更新发布说明'

@@ -10,6 +10,8 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母。
 - 为 **桌面应用**和 **Chrome 网站**分别设置黑名单或白名单。Ytiv 会尝试隐藏受限的前台应用，保留进程和未保存的内容。
 - 需要短暂访问时，可以**临时放行**单个应用或网站，默认持续 3 分钟。也可以**提前结束**本次专注，后续重复日程不受影响。
 
+第四阶段开发版已加入[聚焦标签页拦截](openspec/changes/refine-chrome-focused-tab-blocking/tasks.md)和[专注结束提醒](openspec/changes/add-focus-end-notifications/tasks.md)。后台页面保留原状，切回时检查。连续日程会提示切换。已发布的旧版本不包含这些变更。
+
 ## 安装
 
 ### macOS 14 及以上版本（Apple 芯片和 Intel）

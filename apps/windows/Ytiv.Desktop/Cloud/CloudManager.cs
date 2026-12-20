@@ -31,7 +31,6 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
         RetryCleanup();
         session.Recovered += RetryCleanup;
         session.SourceChanged += Reset;
-        session.BeforeTick += Expire;
         session.PollRequested += Poll;
         session.RefreshRequested += Wake;
         return Refresh();
@@ -51,11 +50,6 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
     }
 
     private void Wake() => _ = Refresh();
-
-    private void Expire()
-    {
-        if (expires != null && Clock.Elapsed >= expires) session.ClearEvents();
-    }
 
     private void Poll()
     {
@@ -104,7 +98,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
             waits.Remove(choice.Id);
             failures = 0;
             message = unavailable ? "部分资源不可用，请重新选择" : $"已刷新 · {all.Count} 项";
-            session.Publish(all);
+            session.Publish(all, expires);
         }
         catch (Exception ex)
         {
@@ -114,13 +108,15 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
             {
                 revoked = true;
                 message = "授权不可用，请重新连接";
-                session.Publish([]);
+                session.ClearEvents();
+                session.Tick();
                 return;
             }
             if (ex is ReselectException)
             {
                 message = "请检查共享并重新选择资源或属性";
-                session.Publish([]);
+                session.ClearEvents();
+                session.Tick();
                 return;
             }
             session.RetainCurrentOnly();

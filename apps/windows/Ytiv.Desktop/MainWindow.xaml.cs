@@ -34,6 +34,9 @@ public partial class MainWindow : Window
             ? Visibility.Collapsed : Visibility.Visible;
         Workspace.IsEnabled = !session.NeedsRecovery;
         Minutes.Text = session.Settings.TemporaryAccessMinutes.ToString();
+        EndNotifications.IsChecked = session.Settings.EndNotifications;
+        NotificationSound.IsChecked = session.Settings.NotificationSound;
+        SwitchNotifications.IsChecked = session.Settings.SwitchNotifications;
         LinkEnabled.IsChecked = session.Settings.LinkEnabled;
         CalendarNames.ItemsSource = session.Settings.Calendars?.Active?.Resources.Select(r => r.Name).Distinct();
         Provider.SelectedItem = session.Settings.Calendars?.Selected;
@@ -208,6 +211,13 @@ public partial class MainWindow : Window
         TryUpdate(() => session.Save(settings with { Profiles = settings.Profiles.RemoveAt(selectedIndex) }));
     }
 
+    private void TestNotification(object sender, RoutedEventArgs e)
+    {
+        var test = new FocusNotification("Ytiv 测试通知", "专注结束时，你会在这里收到提醒。",
+            NotificationSound.IsChecked == true);
+        ReminderIssue.Text = test.Show() ?? "";
+    }
+
     private void SaveGeneral(object sender, RoutedEventArgs e)
     {
         if (!int.TryParse(Minutes.Text, out int minutes) || minutes <= 0)
@@ -218,6 +228,9 @@ public partial class MainWindow : Window
         TryUpdate(() => session.Save(session.Settings with
         {
             TemporaryAccessMinutes = minutes,
+            EndNotifications = EndNotifications.IsChecked == true,
+            NotificationSound = NotificationSound.IsChecked == true,
+            SwitchNotifications = SwitchNotifications.IsChecked == true,
             LinkEnabled = LinkEnabled.IsChecked == true
         }));
     }

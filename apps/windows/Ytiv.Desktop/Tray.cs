@@ -25,11 +25,18 @@ public sealed class Tray : IDisposable
         icon.BalloonTipClicked += (_, _) => Open();
         icon.DoubleClick += (_, _) => Open();
         session.Changed += Update;
+        session.FocusEnded += Remind;
         Update();
         icon.Visible = true;
         window.Closing += Hide;
         timer.Tick += Tick;
         timer.Start();
+    }
+
+    private void Remind(string ended, string? next)
+    {
+        var notice = FocusNotification.ForCompletion(session.Settings, ended, next);
+        if (notice != null) window.ReminderIssue.Text = notice.Show() ?? "";
     }
 
     public void Notify(string message) =>
@@ -58,6 +65,7 @@ public sealed class Tray : IDisposable
         timer.Tick -= Tick;
         window.Closing -= Hide;
         session.Changed -= Update;
+        session.FocusEnded -= Remind;
         icon.Visible = false;
         icon.Dispose();
         Menu.Dispose();

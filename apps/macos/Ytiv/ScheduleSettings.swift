@@ -8,6 +8,7 @@ struct ScheduleSettings: View {
   let bridgeReady: Bool
   let setup: ChromeSetup?
   @State private var showSetup = false
+  @Environment(FocusNotifications.self) private var notifications
   @Environment(CalendarSources.self) private var sources
   @Environment(CalendarInput.self) private var input
   @State private var showSources = false
@@ -33,6 +34,7 @@ struct ScheduleSettings: View {
   private var minutes: Int { duration == 0 ? Int(customMinutes) ?? 0 : duration }
 
   var body: some View {
+    @Bindable var reminders = notifications
     VStack(spacing: 0) {
       HStack {
         Text("设置与连接").font(.title3.bold())
@@ -121,6 +123,14 @@ struct ScheduleSettings: View {
         } footer: {
           Text("点「完成」保存时长，对所有模式的下次放行生效。")
         }
+        Section("专注提醒") {
+          Toggle("专注结束时提醒", isOn: $reminders.enabled)
+          Toggle("播放提示音", isOn: $reminders.sound)
+          Toggle("连续专注切换时提醒", isOn: $reminders.switches)
+            .disabled(!notifications.enabled)
+          Button("发送测试通知") { Task { await notifications.sendTest() } }
+          if let issue = notifications.issue { Text(issue).foregroundStyle(.orange) }
+        }
         Section("启动") {
           Toggle(
             "登录时启动 Ytiv",
@@ -143,6 +153,9 @@ struct ScheduleSettings: View {
       requestFailed = false
       monitor.synchronizeCalendarAccess()
       requesting = enabled && monitor.access == .needsAuthorization
+    }
+    .task(id: enabled && notifications.enabled) {
+      if enabled && notifications.enabled { await notifications.requestPermission() }
     }
     .task(id: requesting) {
       guard requesting else { return }

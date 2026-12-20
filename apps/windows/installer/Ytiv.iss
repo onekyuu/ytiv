@@ -23,7 +23,7 @@ Source: "{#SourceRoot}\Chrome\*"; DestDir: "{tmp}\payload\Chrome"; Flags: delete
 Source: "{#SourceRoot}\Chrome\manifest.json"; DestDir: "{tmp}"; DestName: "ytiv-ready.json"; Flags: deleteafterinstall; AfterInstall: ActivateRelease
 
 [Icons]
-Name: "{userprograms}\Ytiv"; Filename: "{app}\Ytiv.Desktop.exe"
+Name: "{userprograms}\Ytiv"; Filename: "{app}\Ytiv.Desktop.exe"; AppUserModelID: "Ytiv.Desktop"
 
 [UninstallDelete]
 Type: files; Name: "{app}\Ytiv.Desktop.exe"

@@ -80,6 +80,9 @@ final class FocusMonitor {
   // Use occurrence IDs so the next repeat of an event remains eligible.
   private var skipped: [String: Date] = [:]
   private let read: (Date) async throws -> [FocusEvent]
+  var onFocusEnd: ((String, String?) -> Void)?
+  private var notifiedOccurrences = Set<String>()
+  private static let reminderGrace: TimeInterval = 5 * 60
   private var schedule = FocusSchedule()
   private var knownEvents: [FocusEvent] = []
   private var nextBoundary = Date.distantFuture
@@ -111,9 +114,11 @@ final class FocusMonitor {
   }
 
   private func expireCloud(at time: Date) {
+    let trustedUntil = cloudPolicy.validUntil
     guard cloudPolicy.expireIfNeeded(at: time, tick: uptime()) else { return }
     knownEvents.removeAll()
-    evaluateKnown(at: time)
+    let reachedEnd = current.map { $0.event.end <= (trustedUntil ?? .distantPast) } ?? false
+    evaluateKnown(at: time, allowCompletion: reachedEnd)
   }
 
   private var subscriptions = Set<AnyCancellable>()
@@ -181,18 +186,27 @@ final class FocusMonitor {
     } else {
       knownEvents.removeAll()
     }
-    evaluateKnown(at: time)
+    evaluateKnown(at: time, allowCompletion: false)
   }
 
-  private func evaluateKnown(at time: Date) {
+  private func evaluateKnown(at time: Date, allowCompletion: Bool = true) {
     skipped = skipped.filter { $0.value > time }
     let eligible = knownEvents.filter { skipped[$0.id] == nil }
     let decision = schedule.evaluate(events: eligible, profiles: profiles(), at: time)
+    let previous = current
     current = decision.current
     if readFailed, !usesEventKit(), current == nil { knownEvents.removeAll() }
     nextBoundary = decision.nextChange ?? .distantFuture
     evaluatedAt = time
     updateCountdown(at: time)
+
+    guard allowCompletion, let previous, previous.event.id != current?.event.id,
+      time >= previous.event.end,
+      time.timeIntervalSince(previous.event.end) <= Self.reminderGrace,
+      authorization() == .granted,
+      notifiedOccurrences.insert(previous.event.id).inserted
+    else { return }
+    onFocusEnd?(previous.profile.name, current?.profile.name)
   }
 
   func refresh() async {
@@ -234,7 +248,7 @@ final class FocusMonitor {
       }
       nextRefresh = now().addingTimeInterval(CloudRefreshPolicy.firstRetry)
       knownEvents = []
-      evaluateKnown(at: now())
+      evaluateKnown(at: now(), allowCompletion: false)
       readFailed = true
     }
   }

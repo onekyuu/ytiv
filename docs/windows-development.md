@@ -82,7 +82,7 @@ openspec.cmd instructions apply --change add-windows-desktop --json
 在仓库根目录运行。首次安装依赖需要访问 npm 仓库或已有本地缓存，后面的样例检查与类型检查不访问真实日历。
 
 ```powershell
-node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
+node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','focus-reminders','domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
 Push-Location .\extensions\chrome
 try {
     npm.cmd ci --ignore-scripts --no-audit --no-fund
@@ -95,7 +95,7 @@ try {
 git status --short
 ```
 
-预期输出 7 个样例名，类型检查成功，干净检出中没有新增 Git 变更。继续执行 `npm.cmd --prefix extensions/chrome test` 检查 Node 构建、扩展 ID 与平台选择。Mac 联调需要 Bash 和 Xcode。
+预期输出 8 个样例名，类型检查成功，干净检出中没有新增 Git 变更。继续执行 `npm.cmd --prefix extensions/chrome test` 检查 Node 构建、扩展 ID 与平台选择。Mac 联调需要 Bash 和 Xcode。
 
 ## 4. 还原、构建和测试
 
@@ -118,14 +118,14 @@ try {
 | 项目（相对 apps/windows） | Debug 输出或检查项 |
 | --- | --- |
 | `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，包含唯一决策、快照、名单和会话解除 |
-| `Ytiv.Desktop` | `bin/Debug/net10.0-windows/Ytiv.Desktop.exe`，WPF 模式管理、托盘与状态窗口 |
+| `Ytiv.Desktop` | `bin/Debug/net10.0-windows10.0.19041.0/Ytiv.Desktop.exe`，WPF 模式管理、托盘与状态窗口 |
 | `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，校验扩展来源和二进制帧，连接当前用户会话的桌面管道 |
 | `tests/Ytiv.Core.Tests` | 32 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
-| `tests/Ytiv.Offline.Tests` | 81 项常规测试、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
+| `tests/Ytiv.Offline.Tests` | 87 项常规测试（含第四阶段 6 项提醒测试）、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
 | `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
 | `tests/Ytiv.Interactive.Tests` | 27 项，默认发现并跳过，显式启用后只操作专用窗口和菜单 |
 
-第 8 组基线应发现三个测试程序集，默认通过 113 项，跳过 27 个交互用例与 1 个真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
+第四阶段沿用三个测试程序集，预期默认通过 119 项，跳过 27 个交互用例与 1 个真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
 
 同一来源持续复用一个 `FocusSchedule`。用 `Evaluate` 传入完整实例、按顺序排列的模式和当前绝对时刻，重复事件的每次实例使用独立稳定键。切换来源时新建调度器。调用解除方法前先更新日程，使用同一单调时钟提供 `elapsed`，按当前目标的规范应用标识或准确主机名查询许可。长按中断或用户取消时调用 `CancelRequest`。提前结束仅在用户确认时调用 `ConfirmEnd`，其返回值已包含重新选择的结果。
 

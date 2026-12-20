@@ -9,6 +9,10 @@
 
 预期结果依据需求规格独立写出。使用虚构数据，避免提交个人日程、浏览记录或解锁理由。
 
+## 结束提醒
+
+[focus-reminders.json](focus-reminders.json) 由 Mac 的 FocusReminderTests 和 Windows 的 ReminderTests 共用。每条用例从第 0 秒开始执行学习模式，第 60 秒自然结束。`at` 为重算秒数，`next` 表示此时开始的另一实例的模式。`expected` 为空表示不提醒，否则依次列出结束模式和可选的接续模式。重复重算不再发送。
+
 ## 专注时间线
 
 [focus-timelines.json](focus-timelines.json) 提供 6 条独立时间线、21 个检查点，覆盖交叠、同级排序、相邻实例、编辑延时与名单快照、长按中断和许可到期、Unicode 等价标签。预期按 W08–W10 手写。每条时间线独立初始化，步骤按数组顺序执行。

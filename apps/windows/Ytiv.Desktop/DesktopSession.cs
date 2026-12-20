@@ -51,7 +51,6 @@ public sealed class DesktopSession
         {
             ClearEvents();
             schedule = new();
-            Decision = new(null, null);
         }
         if (changed) SourceChanged?.Invoke();
         EvaluateLocal();
@@ -62,13 +61,16 @@ public sealed class DesktopSession
     private FocusSchedule schedule = new();
     private IReadOnlyList<FocusEvent> events = [];
     public IClock Clock { get; }
+    private static readonly TimeSpan ReminderGrace = TimeSpan.FromMinutes(5);
+    private readonly HashSet<string> notifiedOccurrences = new(StringComparer.Ordinal);
+    public event Action<string, string?>? FocusEnded;
     public event Action? Changed;
     internal event Action? Recovered;
-    internal event Action? BeforeTick;
     internal event Action? PollRequested;
     internal event Action? SourceChanged;
 
     private bool retainingCurrent;
+    private TimeSpan? snapshotDeadline;
 
     internal void RetainCurrentOnly()
     {
@@ -80,11 +82,15 @@ public sealed class DesktopSession
     {
         retainingCurrent = false;
         events = [];
+        snapshotDeadline = null;
+        // Clearing an untrusted source is never a natural completion.
+        Decision = new(null, null);
     }
 
-    public void Publish(IReadOnlyList<FocusEvent> items)
+    public void Publish(IReadOnlyList<FocusEvent> items, TimeSpan? validUntil = null)
     {
         retainingCurrent = false;
+        snapshotDeadline = validUntil;
         events = Settings.LinkEnabled ? items.ToArray() : [];
         Tick();
     }
@@ -109,13 +115,27 @@ public sealed class DesktopSession
 
     private void EvaluateLocal()
     {
-        BeforeTick?.Invoke();
-        Decision = schedule.Evaluate(events, Settings.Profiles, Clock.UtcNow);
+        var previous = Decision.Current;
+        var elapsed = Clock.Elapsed;
+        var now = Clock.UtcNow;
+        if (snapshotDeadline is { } deadline && elapsed >= deadline)
+        {
+            // After sleep, only an end reached while the snapshot was trusted can be reported.
+            if (previous != null && now - previous.Event.End < elapsed - deadline)
+                previous = null;
+            ClearEvents();
+        }
+        Decision = schedule.Evaluate(events, Settings.Profiles, now);
         // 临时故障只允许连续延续当前实例。退出后即使回拨时钟也不能重新启动。
         if (retainingCurrent && Decision.Current == null) ClearEvents();
         schedule.TemporaryAccessMinutes = Settings.TemporaryAccessMinutes;
-        schedule.CompleteHold(Clock.Elapsed);
+        schedule.CompleteHold(elapsed);
+        var current = Decision.Current;
         Changed?.Invoke();
+        if (previous != null && previous.Event.Id != current?.Event.Id &&
+            now >= previous.Event.End && now - previous.Event.End <= ReminderGrace &&
+            notifiedOccurrences.Add(previous.Event.Id))
+            FocusEnded?.Invoke(previous.Profile.Name, current?.Profile.Name);
     }
 
     public event Action? RefreshRequested;

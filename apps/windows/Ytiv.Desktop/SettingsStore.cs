@@ -8,7 +8,8 @@ namespace Ytiv.Desktop;
 
 public sealed record DesktopSettings(ImmutableArray<FocusProfile> Profiles,
     int TemporaryAccessMinutes = 3, bool LinkEnabled = false, [property: JsonRequired] int Version = 1,
-    Cloud.CalendarSettings? Calendars = null, bool GuideDismissed = false);
+    Cloud.CalendarSettings? Calendars = null, bool GuideDismissed = false,
+    bool EndNotifications = true, bool NotificationSound = true, bool SwitchNotifications = true);
 
 public sealed class SettingsStore(string directory)
 {

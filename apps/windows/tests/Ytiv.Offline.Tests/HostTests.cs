@@ -4,6 +4,11 @@ using Ytiv.Desktop.Browser;
 
 namespace Ytiv.Offline.Tests;
 
+// Real pipe connections have a short deadline. Keep unrelated suites off the shared worker pool.
+[CollectionDefinition(nameof(NativePipeCollection), DisableParallelization = true)]
+public sealed class NativePipeCollection { }
+
+[Collection(nameof(NativePipeCollection))]
 public class HostTests
 {
     private const string Origin = "chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/";

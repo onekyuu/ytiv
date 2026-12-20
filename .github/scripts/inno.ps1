@@ -9,6 +9,16 @@ if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '9c73c3bae7ed48d44112a0f48e6
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6'
 $process = Start-Process $file -Wait -PassThru -ArgumentList "/CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$folder`""
 if ($process.ExitCode) { throw "Inno Setup failed: $($process.ExitCode)" }
-$version = (Get-Item "$folder\ISCC.exe").VersionInfo.FileVersion
-if ($version -notmatch '^6\.7\.3(\.|$)') { throw "Unexpected ISCC version $version" }
-Write-Output "Inno Setup $version"
+
+# ISCC.exe reports FileVersion 0.0.0.0. Check the loaded compiler engine without writing a setup file.
+@'
+#if DecodeVer(Ver) != "6.7.3"
+  #error Unexpected Inno Setup compiler version
+#endif
+[Setup]
+AppName=Ytiv compiler check
+AppVersion=1
+DefaultDirName={localappdata}\Programs\Ytiv
+PrivilegesRequired=lowest
+'@ | & "$folder\ISCC.exe" /O- -
+if ($LASTEXITCODE) { throw "Inno Setup compiler check failed: $LASTEXITCODE" }

@@ -54,3 +54,8 @@ npm --prefix extensions/chrome test
 | 3.3 | resume a partial upload 和 refuse moved tags 初次重复创建且未拒绝冲突。复验中断补传、并发串行配置、重复运行、提交变化、标签移动、已公开及同名附件冲突 |
 | 3.4 | 尚无获授权的独立测试仓库。未推送分支、创建标签或写入真实 Release，保留远程回放待验收 |
 | 3.5 | 已核对[发布说明](../../../docs/release.md)、本地打包入口、版本映射及待验收链接 |
+
+### Windows 首次托管打包回归
+
+- `gh workflow run build.yml --ref main -f tag=v0.4.0-beta.1` 的[首次运行及重试](https://github.com/onekyuu/ytiv/actions/runs/50580267278)先后在 `LocalSessionSupportsTwoClients` 连接超时、`FullRelayReturnsCurrentSnapshotAndRejectsStaleUnlock` 首次同步返回 1。将两组使用真实管道的测试放入不与其他集合并行的 xUnit 集合，保留双客户端并发、全部断言和产品超时。
+- [后续运行](https://github.com/onekyuu/ytiv/actions/runs/50580701905)通过 CI，Windows 安装 Inno Setup 后因 ISCC.exe 的文件版本为 0.0.0.0 而误判。保留下载 SHA256 校验，使用 `ISCC /O- -` 从标准输入执行无输出的最小编译，按预处理器的 `DecodeVer(Ver)` 核验实际引擎 6.7.3。

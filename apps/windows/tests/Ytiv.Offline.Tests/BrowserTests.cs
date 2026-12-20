@@ -8,6 +8,7 @@ using Ytiv.Desktop.Browser;
 
 namespace Ytiv.Offline.Tests;
 
+[Collection(nameof(NativePipeCollection))]
 public class BrowserTests
 {
     private static readonly JsonNode Example = JsonNode.Parse(File.ReadAllBytes(

@@ -5,41 +5,48 @@ using Ytiv.Desktop.Cloud;
 
 namespace Ytiv.Desktop;
 
-public partial class MainWindow
+public partial class SourceWindow : DesktopWindow
 {
-    private CloudManager? cloud;
-    private Func<Source, CancellationToken, Task<Access>>? signIn;
+    private readonly CloudManager? cloud;
+    private readonly Func<Source, bool>? canConnect;
+    private readonly Func<Source, CancellationToken, Task<Access>>? signIn;
     private CancellationTokenSource? editing;
     private Draft? draft;
     private string? titleId;
 
-    public void Attach(CloudManager manager, Func<Source, CancellationToken, Task<Access>> login)
+    internal SourceWindow(CloudManager? manager, Func<Source, CancellationToken, Task<Access>>? login,
+        Func<Source, bool>? canConnect)
     {
         cloud = manager;
+        this.canConnect = canConnect;
         signIn = login;
+        InitializeComponent();
+        Title = "Ytiv";
+        Current.Text = $"当前来源　{cloud?.Current?.Source.ToString() ?? "未选择"}。确认使用前，原来源继续生效。";
+        Provider.ItemsSource = Enum.GetValues<Source>();
+        Provider.SelectedItem = cloud?.Current?.Source;
         Provider.SelectionChanged += (_, _) => ResetEditor();
-        Closed += (_, _) => editing?.Cancel();
+        DateColumn.SelectionChanged += (_, _) => CheckMapping();
+        MemoColumn.SelectionChanged += (_, _) => CheckMapping();
+        DatabaseId.TextChanged += (_, _) => CheckConnection();
+        NotionToken.PasswordChanged += (_, _) => CheckConnection();
+        Closed += (_, _) =>
+        {
+            editing?.Cancel();
+            editing?.Dispose();
+            draft = null;
+            NotionToken.Clear();
+        };
         ResetEditor();
-        CloudSummary();
     }
 
-    private void CloudSummary()
+    private void CheckConnection()
     {
-        if (cloud == null) return;
-        CloudStatus.Text = cloud.Current is { } active
-            ? $"当前 · {active.Source}  {string.Join("、", cloud.Names)}\n" +
-                (session.Settings.LinkEnabled ? cloud.Status : "联动已关闭")
-            : "尚未选择来源";
-        RetryCleanup.Visibility = cloud.CleanupWarning.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (cloud.CleanupWarning.Length > 0 && (cloud.Current == null || !session.Settings.LinkEnabled))
-            CloudStatus.Text += "\n" + cloud.CleanupWarning;
-        ManualRefresh.IsEnabled = cloud.Current != null && session.Settings.LinkEnabled;
-    }
-
-    private void RetryCredentials(object sender, RoutedEventArgs e)
-    {
-        cloud?.RetryCleanup();
-        CloudSummary();
+        using var password = NotionToken.SecurePassword;
+        LoadCatalog.IsEnabled = cloud != null && Provider.SelectedItem is Source source &&
+            (cloud.Find(source) != null || canConnect?.Invoke(source) != false) &&
+            (source != Source.Notion || DatabaseId.Text.Trim().Length > 0 &&
+            (password.Length > 0 || cloud.Find(source) != null));
     }
 
     private void ResetEditor()
@@ -48,9 +55,12 @@ public partial class MainWindow
         editing?.Dispose();
         editing = new();
         draft = null;
+        ResourcesList.IsEnabled = NotionFields.IsEnabled = true;
         titleId = null;
         NotionToken.Clear();
+        DisconnectPrompt.Visibility = Visibility.Collapsed;
         SourceNotice.Text = "";
+        Catalog.Visibility = Visibility.Collapsed;
         ResourcesList.ItemsSource = null;
         ApplySource.IsEnabled = false;
         NotionFields.Visibility = Visibility.Collapsed;
@@ -58,11 +68,14 @@ public partial class MainWindow
         NotionConfig.Visibility = notion ? Visibility.Visible : Visibility.Collapsed;
         ResourcesList.SelectionMode = notion ? SelectionMode.Single : SelectionMode.Multiple;
         var old = Provider.SelectedItem is Source source ? cloud?.Find(source) : null;
-        DatabaseId.IsEnabled = true;
+        NotionConfig.IsEnabled = true;
         DatabaseId.Text = old?.Database ?? "";
-        LoadCatalog.IsEnabled = Provider.SelectedItem != null;
+        CheckConnection();
         DisconnectSource.IsEnabled = old != null;
-        LoadCatalog.Content = old == null ? "连接并读取目录" : "恢复连接并读取目录";
+        LoadCatalog.Content = old == null ? "连接并读取目录" : "复用授权并修改选择";
+        SourceNotice.Text = old == null ? "仅申请读取权限。" : "将核对目录并勾选已保存的资源。";
+        if (!notion && Provider.SelectedItem != null && !LoadCatalog.IsEnabled)
+            SourceNotice.Text = "未配置桌面客户端 ID。请按 Windows 开发说明配置后重启。";
     }
 
     private async Task Edit(Func<CancellationToken, Task> action)
@@ -97,8 +110,11 @@ public partial class MainWindow
             SourceNotice.Text = "请填写已共享的数据库 ID。";
             return;
         }
+        var request = editing;
         await Edit(async ct =>
         {
+            NotionConfig.IsEnabled = false;
+            LoadCatalog.IsEnabled = false;
             SourceNotice.Text = "正在验证连接并读取目录…";
             Task<Access> Login(CancellationToken token)
             {
@@ -109,7 +125,7 @@ public partial class MainWindow
             var result = await cloud.Prepare(source, database, Login, ct);
             ct.ThrowIfCancellationRequested();
             draft = result;
-            DatabaseId.IsEnabled = false;
+            Catalog.Visibility = Visibility.Visible;
             ResourcesList.ItemsSource = result.Available;
             SourceNotice.Text = result.Available.Length == 0 ? "没有可读取的资源。" :
                 result.Renamed ? "日历名称已更改，请检查模式中的名称规则。" : "确认使用后才会切换当前来源。";
@@ -119,18 +135,29 @@ public partial class MainWindow
                 else ResourcesList.SelectedItems.Add(resource);
             }
         });
+        if (IsVisible && editing == request)
+        {
+            NotionConfig.IsEnabled = draft == null;
+            CheckConnection();
+        }
+    }
+
+    private void CheckMapping()
+    {
+        ApplySource.IsEnabled = NotionFields.Visibility == Visibility.Visible && titleId != null &&
+            DateColumn.SelectedValue is string && MemoColumn.SelectedValue is string;
     }
 
     private async void ResourceChanged(object sender, SelectionChangedEventArgs e)
     {
         ApplySource.IsEnabled = false;
+        NotionFields.Visibility = Visibility.Collapsed;
         if (draft is not { } current || ResourcesList.SelectedItem is not Resource selected) return;
         if (current.Source != Source.Notion)
         {
             ApplySource.IsEnabled = true;
             return;
         }
-        NotionFields.Visibility = Visibility.Collapsed;
         await Edit(async ct =>
         {
             var columns = await cloud!.Columns(current, selected, ct);
@@ -142,7 +169,7 @@ public partial class MainWindow
             DateColumn.SelectedValue = old?.Date;
             MemoColumn.SelectedValue = old?.Memo ?? "";
             NotionFields.Visibility = Visibility.Visible;
-            ApplySource.IsEnabled = true;
+            CheckMapping();
             if (old != null && (DateColumn.SelectedItem == null || MemoColumn.SelectedItem == null))
                 SourceNotice.Text = "属性已删除或类型改变，请重新选择。";
         });
@@ -160,37 +187,32 @@ public partial class MainWindow
                     MemoColumn.SelectedValue is not string memo) throw new ReselectException();
                 mapping = new(titleId, date, memo == "" ? null : memo);
             }
+            ApplySource.IsEnabled = ResourcesList.IsEnabled = NotionFields.IsEnabled = false;
             await cloud!.Apply(current, ResourcesList.SelectedItems.Cast<Resource>().ToArray(), mapping, ct);
-            RestoreSelection();
+            if (!ct.IsCancellationRequested) Close();
         });
+        if (IsVisible && draft == current)
+            ApplySource.IsEnabled = ResourcesList.IsEnabled = NotionFields.IsEnabled = true;
     }
 
-    private void RestoreSelection()
-    {
-        Provider.SelectedItem = cloud?.Current?.Source;
-        CalendarNames.ItemsSource = cloud?.Names;
-        LinkEnabled.IsChecked = session.Settings.LinkEnabled;
-        ResetEditor();
-        CloudSummary();
-    }
-
-    private void CancelSwitch(object sender, RoutedEventArgs e) => RestoreSelection();
+    private void Keep(object sender, RoutedEventArgs e) => DisconnectPrompt.Visibility = Visibility.Collapsed;
 
     private async void Disconnect(object sender, RoutedEventArgs e)
     {
         if (Provider.SelectedItem is not Source source) return;
         ResetEditor();
+        if (sender == DisconnectSource)
+        {
+            DisconnectWarning.Text = $"断开 {source} 将移除本机授权和选择。若为当前来源，还会关闭自动专注。";
+            DisconnectPrompt.Visibility = Visibility.Visible;
+            KeepSource.Focus();
+            return;
+        }
         await Edit(_ =>
         {
             cloud!.Disconnect(source);
-            RestoreSelection();
+            Close();
             return Task.CompletedTask;
         });
-    }
-
-    private async void RefreshCloud(object sender, RoutedEventArgs e)
-    {
-        if (cloud != null) await cloud.Refresh();
-        CloudSummary();
     }
 }

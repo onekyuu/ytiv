@@ -10,6 +10,7 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
     private string? previous;
     private DateTimeOffset? epoch;
     public TimeSpan? LastSync { get; private set; }
+    public bool Probed { get; private set; }
     public bool Incognito { get; private set; }
 
     public event Action<AccessTarget>? RequestAccess;
@@ -23,7 +24,10 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
             type.ValueKind != JsonValueKind.String) return null;
         var fields = request.EnumerateObject().Count();
         if (type.GetString() == "ping" && fields == 1)
+        {
+            Probed = true;
             return JsonSerializer.SerializeToUtf8Bytes(new { type = "pong", client = "Ytiv" });
+        }
         if (!request.TryGetProperty("v", out var v) || v.ValueKind != JsonValueKind.Number ||
             !v.TryGetInt32(out var version) || version != 1) return null;
         if (type.GetString() == "unlock" && fields == 5)

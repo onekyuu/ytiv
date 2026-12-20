@@ -1,0 +1,62 @@
+<local:DesktopWindow x:Class="Ytiv.Desktop.SourceWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Ytiv.Desktop"
+    Title="日历来源" Width="600" Height="535" MinWidth="400" MinHeight="300">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Height="36"/>
+        <StackPanel DockPanel.Dock="Top" Margin="20,4,20,10">
+            <TextBlock Text="日历来源" Style="{StaticResource Heading}"/>
+            <TextBlock x:Name="Current" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="20,12,20,18">
+            <Button x:Name="CancelSource" Content="取消" Click="Dismiss" DockPanel.Dock="Left"/>
+            <ui:Button x:Name="ApplySource" Appearance="Primary" Content="确认使用" IsEnabled="False" Click="ConfirmSource" HorizontalAlignment="Right"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,0">
+            <StackPanel>
+                <Label Target="{Binding ElementName=Provider}" Content="候选来源" Margin="0,8,0,4"/>
+                <ComboBox x:Name="Provider" MinWidth="260" HorizontalAlignment="Left"/>
+                <StackPanel x:Name="NotionConfig" Visibility="Collapsed">
+                    <TextBlock Text="只读取共享数据库中所选数据源、有明确起止时间的页面。请仅授予读取内容权限。" TextWrapping="Wrap" Margin="0,6"/>
+                    <Label Target="{Binding ElementName=DatabaseId}" Margin="0,8,0,4" Content="共享数据库 ID"/>
+                    <TextBox x:Name="DatabaseId"/>
+                    <Label Target="{Binding ElementName=NotionToken}" Margin="0,8,0,4" Content="内部连接令牌（仅首次或重连时输入）"/>
+                    <PasswordBox x:Name="NotionToken" Padding="6"/>
+                </StackPanel>
+                <WrapPanel>
+                    <Button x:Name="LoadCatalog" Content="连接并读取目录" Margin="0,6,8,6" Click="LoadSource"/>
+                    <Button x:Name="DisconnectSource" Content="断开所选来源…" Click="Disconnect" Margin="0,6"/>
+                </WrapPanel>
+                <StackPanel x:Name="DisconnectPrompt" Visibility="Collapsed">
+                    <TextBlock x:Name="DisconnectWarning" TextWrapping="Wrap"/>
+                    <WrapPanel Margin="0,6">
+                        <Button x:Name="KeepSource" Content="取消断开" Click="Keep"/>
+                        <ui:Button x:Name="ConfirmDisconnect" Content="确认断开" Click="Disconnect" Appearance="Danger" Margin="8,0"/>
+                    </WrapPanel>
+                </StackPanel>
+                <TextBlock x:Name="SourceNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                <StackPanel x:Name="Catalog" Visibility="Collapsed">
+                    <Label Target="{Binding ElementName=ResourcesList}" Content="选择日历（可多选）或一个 Notion 数据源"/>
+                    <ListBox x:Name="ResourcesList" SelectionMode="Multiple" MinHeight="80" MaxHeight="155" SelectionChanged="ResourceChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Vertical">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Id}" Margin="12,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+                <StackPanel x:Name="NotionFields" Visibility="Collapsed">
+                    <Label Target="{Binding ElementName=DateColumn}" Content="日期属性"/>
+                    <ComboBox x:Name="DateColumn" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+                    <Label Target="{Binding ElementName=MemoColumn}" Content="备注属性（可选）"/>
+                    <ComboBox x:Name="MemoColumn" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</local:DesktopWindow>

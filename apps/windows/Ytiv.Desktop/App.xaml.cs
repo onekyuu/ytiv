@@ -18,6 +18,23 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // 仅用于核对单文件中的窗口、主题和图标资源，不启动任何用户集成。
+        if (e.Args is ["--verify-ui"])
+        {
+            var folder = System.IO.Directory.CreateTempSubdirectory("ytiv-verify-");
+            var preview = new MainWindow(new DesktopSession(new SettingsStore(folder.FullName)))
+                { ShowActivated = false, ShowInTaskbar = false, IsHitTestVisible = false };
+            preview.ContentRendered += (_, _) =>
+            {
+                var ready = preview.CurrentStatus is { IsVisible: true, Icon: Wpf.Ui.Controls.SymbolIcon { ActualWidth: > 0 } }
+                    && preview.Idle.IsVisible && preview.Background != null;
+                preview.Close();
+                folder.Delete();
+                Shutdown(ready ? 0 : 1);
+            };
+            preview.Show();
+            return;
+        }
         if (e.Args is ["--deploy", var target])
         {
             try
@@ -59,17 +76,12 @@ public partial class App : Application
         var accounts = new Accounts(http);
         var cloud = new CloudManager(session, new(System.IO.Path.GetDirectoryName(store.FilePath)!),
             new(http), accounts.Silent);
-        window.Attach(cloud, accounts.Login);
+        window.Attach(cloud, accounts.Login, Accounts.CanConnect);
         _ = cloud.Start();
         var browser = new Browser.BrowserSession(session, () => cloud.ValidUntil);
         browser.RequestAccess += window.OpenRelease;
-        session.Changed += () =>
-        {
-            browser.Observe(Browser.ChromeProcesses.Running());
-            window.BrowserStatus.Text = browser.Fallback ? "网站规则超过 10 秒未同步，暂时限制 Chrome。请检查扩展或修复集成。" :
-                browser.Connected ? "最近同步的配置已连接 · 无痕" + (browser.Incognito ? "已授权" : "未授权") :
-                "尚未收到近期同步。请在每个 Chrome 配置分别加载扩展。";
-        };
+        window.AttachBrowser(browser);
+        session.Changed += () => browser.Observe(Browser.ChromeProcesses.Running());
         listener = new(Ytiv.NativeMessaging.LocalPipe.Name, data => Dispatcher.InvokeAsync(() => browser.Reply(data)).Task);
         MainWindow = window;
         monitor = new SystemMonitor(Dispatcher, session);
@@ -79,7 +91,7 @@ public partial class App : Application
         window.AttachGuard(guard);
         guard.Notice += () => tray.Notify(guard.Warning.Length > 0 ? guard.Warning : "应用已切离，点击查看限制或申请放行。");
         if (!e.Args.Contains("--background") || session.NeedsRecovery)
-            window.Show();
+            window.OpenStatus();
     }
 
     protected override void OnExit(ExitEventArgs e)

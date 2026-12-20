@@ -16,6 +16,14 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
     private bool revoked;
     private bool started;
     private string message = "尚未刷新";
+    public bool HasIssue => revoked || session.RetainingCurrent || Retry > Clock.Elapsed ||
+        expires <= Clock.Elapsed || resourceIssue;
+    private bool resourceIssue;
+    public bool NeedsReconnect => revoked;
+    public bool CanRefresh => !revoked && pending == null && Retry <= Clock.Elapsed;
+    public DateTimeOffset? RetryAt => Retry > Clock.Elapsed ? Clock.UtcNow + (Retry - Clock.Elapsed) : null;
+    public DateTimeOffset? OfflineEnd => session.RetainingCurrent && expires is { } deadline &&
+        session.Decision.Current is { } current ? new[] { current.Event.End, Clock.UtcNow + (deadline - Clock.Elapsed) }.Min() : null;
     public TimeSpan? ValidUntil => expires;
     private IClock Clock => session.Clock;
     public string CleanupWarning => pendingCleanup.Count == 0 ? "" : "旧凭据待清理，请重试";
@@ -46,6 +54,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
         LastSuccess = null;
         failures = 0;
         revoked = false;
+        resourceIssue = false;
         message = "尚未刷新";
     }
 
@@ -97,6 +106,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
             expires = Clock.Elapsed.Add(TimeSpan.FromMinutes(10));
             waits.Remove(choice.Id);
             failures = 0;
+            resourceIssue = unavailable;
             message = unavailable ? "部分资源不可用，请重新选择" : $"已刷新 · {all.Count} 项";
             session.Publish(all, expires);
         }
@@ -114,6 +124,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
             }
             if (ex is ReselectException)
             {
+                resourceIssue = true;
                 message = "请检查共享并重新选择资源或属性";
                 session.ClearEvents();
                 session.Tick();

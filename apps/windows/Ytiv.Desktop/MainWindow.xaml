@@ -1,24 +1,13 @@
-<Window x:Class="Ytiv.Desktop.MainWindow"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        Title="Ytiv · 日程专注" Width="920" Height="680" MinWidth="620" MinHeight="440"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Foreground="#163448"
-        Background="#F3F7F9" WindowStartupLocation="CenterScreen">
-    <Window.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="14,6"/>
-            <Setter Property="Margin" Value="0,4,8,4"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#B5C8D0"/>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="7,5"/>
-            <Setter Property="BorderBrush" Value="#A7BEC9"/>
-        </Style>
-    </Window.Resources>
-    <DockPanel Margin="20">
-        <TextBlock DockPanel.Dock="Top" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,14">Ytiv · 日程专注</TextBlock>
-        <Border DockPanel.Dock="Top" x:Name="RecoveryPanel" Background="#FFF0DC" Padding="12" Margin="0,0,0,12">
+<local:DesktopWindow x:Class="Ytiv.Desktop.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Ytiv.Desktop"
+    Title="Your time is valuable" Width="840" Height="570" MinWidth="620" MinHeight="440"
+    Icon="/Ytiv.Desktop;component/Ytiv.ico" ShowInTaskbar="True" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Height="36"/>
+        <Border DockPanel.Dock="Top" x:Name="RecoveryPanel" Padding="12" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock TextWrapping="Wrap" Text="配置无法读取，已暂停限制。恢复时会另存原文件。"/>
                 <WrapPanel>
@@ -27,238 +16,187 @@
                 </WrapPanel>
             </StackPanel>
         </Border>
-        <TextBlock DockPanel.Dock="Bottom" x:Name="Message" Margin="0,8,0,0" Foreground="#98451A"
+        <TextBlock DockPanel.Dock="Bottom" x:Name="Message" Margin="16,0,16,4"
                    TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-        <Border DockPanel.Dock="Top" x:Name="Guide" Background="White" Padding="10" Margin="0,0,0,10">
-            <StackPanel>
-                <TextBlock TextWrapping="Wrap" Text="欢迎使用 Ytiv。先创建模式，再连接只读日历。网站限制另需安装 Chrome 扩展。"/>
-                <WrapPanel>
-                    <Button x:Name="SkipGuide" Content="跳过并编辑模式" Click="DismissGuide"/>
-                    <Button Content="连接日历" Click="DismissGuide"/>
-                    <Button x:Name="GuideChrome" Content="了解 Chrome 集成" Click="DismissGuide"/>
-                </WrapPanel>
-            </StackPanel>
-        </Border>
-        <TabControl x:Name="Workspace" Padding="14" BorderBrush="#D4E1E6">
-            <TabItem Header=" 专注状态 ">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <Border Background="#154952" Padding="22" CornerRadius="8" Margin="0,4,0,18">
-                            <StackPanel>
-                                <TextBlock x:Name="StatusText" Foreground="White" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                <TextBlock x:Name="EventSummary" Foreground="#C4EAE3" Margin="0,8,0,0" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="当前限制" FontSize="17" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="RulesSummary" Margin="0,10,0,16" TextWrapping="Wrap" LineHeight="25"/>
-                        <TextBlock x:Name="Coverage" TextWrapping="Wrap" Foreground="#98451A"/>
-                        <StackPanel x:Name="BlockActions" Visibility="Collapsed">
-                            <TextBlock x:Name="BlockInfo" TextWrapping="Wrap"/>
-                            <WrapPanel>
-                                <Button x:Name="AllowApp" Content="临时放行此应用" Click="AllowBlocked"/>
-                                <Button x:Name="ReturnApp" Content="返回原窗口" Click="ReturnBlocked"/>
+        <Grid x:Name="Workspace">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="Sidebar" Width="216" MinWidth="180" MaxWidth="300"/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <DockPanel Margin="12,12,12,16">
+                <ui:Button DockPanel.Dock="Top" x:Name="CurrentStatus" Content="当前状态" Icon="{ui:SymbolIcon Timer24}"
+                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="40" Click="StatusClick"/>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Margin="12,22,0,8" Text="专注模式"/>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Separator Margin="0,10"/>
+                    <ui:Button x:Name="CreateProfile" Content="新建模式" Icon="{ui:SymbolIcon AddCircle24}" Click="Create"
+                               ToolTip="Ctrl+N · Alt+N" BorderThickness="0" Appearance="Transparent" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Height="40"/>
+                    <ui:Button Margin="0,3,0,0" x:Name="Settings" Click="OpenSettings" Content="设置与连接" Icon="{ui:SymbolIcon Settings24}"
+                               ToolTip="Ctrl+," BorderThickness="0" Appearance="Transparent" HorizontalContentAlignment="Left" HorizontalAlignment="Stretch" Height="40"/>
+                </StackPanel>
+                <ListBox VirtualizingPanel.IsVirtualizing="False" x:Name="Profiles" SelectionChanged="SelectProfile"
+                         BorderThickness="0" Padding="0" Background="Transparent" HorizontalContentAlignment="Stretch"
+                         AutomationProperties.Name="模式顺序" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Row" Background="Transparent" CornerRadius="6" Margin="0,1">
+                                            <Grid>
+                                                <Border x:Name="Marker" Visibility="Collapsed" Background="{DynamicResource Accent}"
+                                                        CornerRadius="2" Width="3" Height="18" HorizontalAlignment="Left"/>
+                                                <ContentPresenter Margin="10,6,16,6"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectionFill}"/>
+                                                <Setter TargetName="Marker" Property="Visibility" Value="Visible"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                            <Setter Property="ToolTip" Value="{Binding Name}"/>
+                            <EventSetter Event="Loaded" Handler="PrepareMenu"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Height="28">
+                                <Thumb DockPanel.Dock="Right" Width="16" Cursor="SizeNS" Focusable="False"
+                                       ToolTip="拖动排序 · Alt+U / Alt+D" DragCompleted="FinishDrag" AutomationProperties.Name="拖动排序">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <ui:SymbolIcon Symbol="ReOrderDotsVertical24" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="16" Opacity="0.65"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                                <ui:SymbolIcon x:Name="Indicator" Symbol="Target24" FontSize="18"
+                                               Foreground="{DynamicResource Accent}" Margin="0,0,8,0" AutomationProperties.Name="已启用"/>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                    <Setter TargetName="Indicator" Property="Symbol" Value="PauseCircle24"/>
+                                    <Setter TargetName="Indicator" Property="AutomationProperties.Name" Value="已停用"/>
+                                    <Setter TargetName="Indicator" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <Border Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="10,0,0,0">
+                <DockPanel Margin="20,12,6,12">
+                    <Border DockPanel.Dock="Bottom" x:Name="DeletePrompt" Visibility="Collapsed" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto">
+                                <TextBlock x:Name="DeleteText" TextWrapping="Wrap"/>
+                            </ScrollViewer>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="CancelDelete" Content="取消" Click="CancelDeletion"/>
+                                <ui:Button x:Name="ConfirmDelete" Margin="8,0,0,0" Appearance="Danger" Content="确认删除" Click="ConfirmDeletion"/>
                             </WrapPanel>
                         </StackPanel>
-                        <StackPanel x:Name="AccessPanel">
-                            <Label Target="{Binding ElementName=TargetId}" Content="临时放行 · 输入应用标识或准确主机名" Padding="0,8"/>
-                            <WrapPanel>
-                                <ComboBox x:Name="TargetType" SelectedIndex="0" Width="84" Padding="6"
-                                          AutomationProperties.Name="放行类型" VerticalAlignment="Center">
-                                    <ComboBoxItem>应用</ComboBoxItem>
-                                    <ComboBoxItem>网站</ComboBoxItem>
-                                </ComboBox>
-                                <TextBox x:Name="TargetId" Width="240" Margin="8,4"/>
-                                <Button x:Name="RequestAccess" Content="申请放行(_A)" Click="Request"/>
-                            </WrapPanel>
-                            <TextBlock x:Name="GrantStatus" TextWrapping="Wrap" Margin="0,12" Foreground="#126963"/>
-                            <Button x:Name="EndSession" Content="提前结束本次专注(_E)" HorizontalAlignment="Left" Click="End"/>
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-            <TabItem Header=" 专注模式 ">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="210"/>
-                        <ColumnDefinition/>
-                    </Grid.ColumnDefinitions>
-                    <DockPanel Margin="0,0,14,0">
-                        <WrapPanel DockPanel.Dock="Top">
-                            <Button x:Name="CreateProfile" Content="新建(_N)" Click="Create"/>
-                            <Button x:Name="CopyProfile" Content="复制(_C)" Click="Copy"/>
-                        </WrapPanel>
-                        <WrapPanel DockPanel.Dock="Bottom">
-                            <Button x:Name="MoveUp" Content="上移(_U)" Click="Move"/>
-                            <Button x:Name="MoveDown" Content="下移(_D)" Click="Move"/>
-                        </WrapPanel>
-                        <ListBox VirtualizingPanel.IsVirtualizing="False" x:Name="Profiles" SelectionChanged="SelectProfile" AutomationProperties.Name="模式顺序" BorderBrush="#D4E1E6"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
+                    </Border>
+                    <Grid>
+                        <ScrollViewer x:Name="Detail" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                            <StackPanel Margin="0,0,16,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
+                                    <ui:Button x:Name="CopyProfile" Icon="{ui:SymbolIcon Copy24}" Content="复制" Click="Copy" ToolTip="Alt+C"/>
+                                    <ui:Button x:Name="EditProfile" Click="EditProfileClick" Margin="8,0,0,0" Icon="{ui:SymbolIcon Edit24}" Content="编辑" Appearance="Primary"/>
+                                </StackPanel>
+                                <Border Style="{StaticResource Card}">
                                     <DockPanel>
-                                        <Thumb Width="22" Cursor="SizeNS" Focusable="False" ToolTip="拖动排序"
-                                               DragCompleted="FinishDrag" AutomationProperties.Name="拖动排序">
-                                            <Thumb.Template>
-                                                <ControlTemplate TargetType="Thumb">
-                                                    <TextBlock Text="☰" Foreground="#57788C" VerticalAlignment="Center"/>
-                                                </ControlTemplate>
-                                            </Thumb.Template>
-                                        </Thumb>
-                                        <StackPanel Margin="6">
-                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                                        <TextBlock FontSize="12" Foreground="#42697D">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="已启用"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsEnabled}" Value="False">
-                                                            <Setter Property="Text" Value="已停用"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                        <ui:ToggleSwitch x:Name="ToggleProfile" DockPanel.Dock="Right" Margin="10,0,0,0" Click="Toggle" ToolTip="Alt+T"
+                                                         AutomationProperties.Name="启用模式" VerticalAlignment="Center"/>
+                                        <ui:SymbolIcon Symbol="Target24" FontSize="32" Foreground="{DynamicResource Accent}" Margin="0,0,14,0"/>
+                                        <StackPanel>
+                                            <TextBlock x:Name="ProfileTitle" Style="{StaticResource Heading}"/>
+                                            <TextBlock x:Name="EnabledLabel" Style="{StaticResource Hint}"/>
                                         </StackPanel>
                                     </DockPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </DockPanel>
-                    <DockPanel Grid.Column="1">
-                        <TextBlock x:Name="EmptyHint" Text="新建一个模式，设置触发条件和名单。" Margin="12"/>
-                        <DockPanel x:Name="Editor">
-                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                                <Button x:Name="SaveProfile" Content="保存模式(_S)" Click="Save"
-                                        Background="#126963" Foreground="White"/>
-                                <Button x:Name="ToggleProfile" Click="Toggle"/>
-                                <Button x:Name="DeleteProfile" Content="删除" Click="Delete"/>
-                                <Button x:Name="ConfirmDelete" Content="确认删除" Foreground="#A73821"
-                                        Visibility="Collapsed" Click="Delete"/>
-                            </WrapPanel>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,0,12,0">
-                                <StackPanel>
-                                    <Label Target="{Binding ElementName=ProfileName}" Content="模式名称" Padding="0,8,0,4"/>
-                                    <TextBox x:Name="ProfileName"/>
-                                    <Label Target="{Binding ElementName=Tags}" Content="完整标签（空格分隔）" Padding="0,8,0,4"/>
-                                    <TextBox x:Name="Tags"/>
-                                    <Label Target="{Binding ElementName=Calendars}" Content="日历名称（每行一个）" Padding="0,8,0,4"/>
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="添加名称" Click="AddCalendar"/>
-                                        <ComboBox x:Name="CalendarNames" AutomationProperties.Name="当前来源日历名称"/>
-                                    </DockPanel>
-                                    <TextBox x:Name="Calendars" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
-                                    <Label Target="{Binding ElementName=Applications}" Content="应用标识（每行一个）" Padding="0,8,0,4"/>
-                                    <ComboBox x:Name="AppPolicy" AutomationProperties.Name="应用策略" Padding="6" Margin="0,0,0,4">
-                                        <ComboBoxItem>不限制</ComboBoxItem>
-                                        <ComboBoxItem>黑名单 · 拦截所列目标</ComboBoxItem>
-                                        <ComboBoxItem>白名单 · 仅允许所列目标</ComboBoxItem>
-                                    </ComboBox>
-                                    <WrapPanel>
-                                        <Button Content="读取应用列表" Click="LoadApplications"/>
-                                        <Button Content="浏览 EXE" Click="BrowseApplication"/>
-                                        <Button Content="添加所选" Click="AddApplication"/>
+                                </Border>
+                                <TextBlock Style="{StaticResource Section}" Text="触发条件"/>
+                                <Border Style="{StaticResource Card}">
+                                    <TextBlock x:Name="TriggerSummary" LineHeight="24" TextWrapping="Wrap"/>
+                                </Border>
+                                <TextBlock Style="{StaticResource Section}" Text="限制规则"/>
+                                <Border Style="{StaticResource Card}">
+                                    <TextBlock x:Name="SavedRules" LineHeight="26" TextWrapping="Wrap"/>
+                                </Border>
+                                <ui:Button x:Name="DeleteProfile" Content="删除模式…" Icon="{ui:SymbolIcon Delete24}" Click="Delete"
+                                           Margin="0,14,0,6" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <ScrollViewer x:Name="StatusView" VerticalScrollBarVisibility="Auto" Padding="0,0,16,0">
+                            <Grid>
+                                <StackPanel x:Name="Idle" VerticalAlignment="Center" Margin="8,24">
+                                    <ui:SymbolIcon Symbol="Timer24" Foreground="{DynamicResource Accent}" FontSize="54" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="当前空闲" Style="{StaticResource Heading}" HorizontalAlignment="Center" Margin="0,16,0,6"/>
+                                    <TextBlock x:Name="IdleMessage" TextAlignment="Center" Style="{StaticResource Hint}" Margin="0,0,0,20"/>
+                                    <WrapPanel HorizontalAlignment="Center">
+                                        <ui:Button x:Name="IdleSettings" Content="设置日历" Appearance="Primary" Click="OpenSettings" Margin="0,0,8,0"/>
+                                        <Button x:Name="IdleCreate" Content="创建模式" Click="Create"/>
                                     </WrapPanel>
-                                    <ComboBox x:Name="AppChoices" AutomationProperties.Name="本机应用"/>
-                                    <TextBlock x:Name="AppWarning" TextWrapping="Wrap" Foreground="#98451A"/>
-                                    <TextBox x:Name="Applications" TextChanged="CheckApplications" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
-                                    <Label Target="{Binding ElementName=Domains}" Content="域名（每行一个）" Padding="0,8,0,4"/>
-                                    <ComboBox x:Name="SitePolicy" AutomationProperties.Name="网站策略" Padding="6" Margin="0,0,0,4">
-                                        <ComboBoxItem>不限制</ComboBoxItem>
-                                        <ComboBoxItem>黑名单 · 拦截所列目标</ComboBoxItem>
-                                        <ComboBoxItem>白名单 · 仅允许所列目标</ComboBoxItem>
-                                    </ComboBox>
-                                    <TextBox x:Name="Domains" AcceptsReturn="True" MinLines="2" MaxLines="4" VerticalScrollBarVisibility="Auto"/>
                                 </StackPanel>
-                            </ScrollViewer>
-                        </DockPanel>
-                    </DockPanel>
-                </Grid>
-            </TabItem>
-            <TabItem Header=" 通用设置 ">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="8">
-                        <Button x:Name="ShowGuide" Content="重新打开使用引导" HorizontalAlignment="Left" Click="ReopenGuide"/>
-                        <CheckBox x:Name="Login" Content="登录后在通知区域启动（立即应用）"
-                                  Margin="0,6,0,14" Click="SetLogin"/>
-                        <CheckBox x:Name="LinkEnabled" Content="按日程自动切换专注模式" Margin="0,6"/>
-                        <TextBlock TextWrapping="Wrap" Foreground="#496578" Margin="0,2,0,16"
-                                   Text="先在「日程来源」中连接并选择日历。没有可用日程时不会启动专注。"/>
-                        <Label Target="{Binding ElementName=Minutes}" Content="临时放行时长（分钟）" Padding="0,6"/>
-                        <TextBox x:Name="Minutes" Width="120" HorizontalAlignment="Left"/>
-                        <TextBlock Text="专注提醒" FontWeight="SemiBold" Margin="0,16,0,4"/>
-                        <CheckBox x:Name="EndNotifications" Content="专注结束时提醒" Margin="0,5"/>
-                        <CheckBox x:Name="NotificationSound" Content="播放提示音" Margin="0,5"/>
-                        <CheckBox x:Name="SwitchNotifications" Content="连续专注切换时提醒" Margin="0,5"
-                                  IsEnabled="{Binding IsChecked, ElementName=EndNotifications}"/>
-                        <Button Content="发送测试通知" Click="TestNotification" HorizontalAlignment="Left"/>
-                        <TextBlock x:Name="ReminderIssue" TextWrapping="Wrap" Foreground="#98451A"
-                                   AutomationProperties.LiveSetting="Polite"/>
-                        <Button x:Name="SavePreferences" Content="保存设置(_S)" Click="SaveGeneral"
-                                HorizontalAlignment="Left" Margin="0,12"/>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-            <TabItem Header=" 日程来源 ">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel MaxWidth="640" HorizontalAlignment="Left" Margin="6">
-                        <TextBlock Text="日程来源" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="CloudStatus" Margin="0,8" TextWrapping="Wrap"/>
-                        <Button x:Name="RetryCleanup" Content="重试清理旧凭据" Visibility="Collapsed"
-                                HorizontalAlignment="Left" Click="RetryCredentials"/>
-                        <Label Target="{Binding ElementName=Provider}" Content="选择一个来源"/>
-                        <ComboBox x:Name="Provider" MinWidth="260" HorizontalAlignment="Left"/>
-                        <StackPanel x:Name="NotionConfig" Visibility="Collapsed">
-                            <TextBlock Text="只读取共享数据库中所选数据源、有明确起止时间的页面。请仅授予读取内容权限。" TextWrapping="Wrap" Margin="0,6"/>
-                            <Label Target="{Binding ElementName=DatabaseId}" Content="共享数据库 ID"/>
-                            <TextBox x:Name="DatabaseId"/>
-                            <Label Target="{Binding ElementName=NotionToken}" Content="内部连接令牌（仅首次或重连时输入）"/>
-                            <PasswordBox x:Name="NotionToken" Padding="6"/>
-                        </StackPanel>
-                        <WrapPanel>
-                            <Button x:Name="LoadCatalog" Content="连接并读取目录" Click="LoadSource"/>
-                            <Button x:Name="DisconnectSource" Content="断开所选来源" Click="Disconnect"/>
-                            <Button x:Name="ManualRefresh" Content="刷新当前日程" Click="RefreshCloud"/>
-                        </WrapPanel>
-                        <TextBlock x:Name="SourceNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                        <Label Target="{Binding ElementName=ResourcesList}" Content="选择日历（可多选）或一个 Notion 数据源"/>
-                        <ListBox x:Name="ResourcesList" SelectionMode="Multiple" MinHeight="80" MaxHeight="155" SelectionChanged="ResourceChanged">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Id}" Margin="12,0" Foreground="#45626A"/>
+                                <StackPanel x:Name="AccessPanel">
+                                    <TextBlock x:Name="Coverage" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                                    <Border x:Name="BlockActions" Style="{StaticResource Card}" Visibility="Collapsed" Margin="0,0,0,12"
+                                            BorderBrush="{DynamicResource SystemFillColorCautionBrush}">
+                                        <StackPanel>
+                                            <TextBlock x:Name="BlockInfo" TextWrapping="Wrap" LineHeight="22" AutomationProperties.LiveSetting="Assertive"/>
+                                            <WrapPanel Margin="0,10,0,0">
+                                                <ui:Button x:Name="ContinueFocus" Content="继续专注" Appearance="Primary" Click="Continue" Margin="0,0,8,0"/>
+                                                <Button x:Name="AllowApp" Content="临时放行此应用…" Click="AllowBlocked"/>
+                                                <Button x:Name="ReturnApp" Content="返回原窗口" Click="ReturnBlocked"/>
+                                                <Button x:Name="RepairChrome" Content="检查连接" Click="OpenSettings"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                        <ui:SymbolIcon Symbol="Timer24" Foreground="{DynamicResource Accent}" FontSize="18" Margin="0,0,8,0"/>
+                                        <TextBlock Text="正在专注" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
                                     </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <StackPanel x:Name="NotionFields" Visibility="Collapsed">
-                            <Label Target="{Binding ElementName=DateColumn}" Content="日期属性"/>
-                            <ComboBox x:Name="DateColumn" DisplayMemberPath="Name" SelectedValuePath="Id"/>
-                            <Label Target="{Binding ElementName=MemoColumn}" Content="备注属性（可选）"/>
-                            <ComboBox x:Name="MemoColumn" DisplayMemberPath="Name" SelectedValuePath="Id"/>
-                        </StackPanel>
-                        <WrapPanel>
-                            <Button x:Name="ApplySource" Content="确认使用" IsEnabled="False" Click="ConfirmSource"/>
-                            <Button x:Name="CancelSource" Content="取消切换" Click="CancelSwitch"/>
-                        </WrapPanel>
-                        <TextBlock Text="确认后沿用通用设置中的联动开关。关闭联动保留授权和选择。" TextWrapping="Wrap"/>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-            <TabItem Header=" Chrome " x:Name="ChromeTab">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="6">
-                        <TextBlock Text="Chrome 集成" FontSize="20" FontWeight="SemiBold"/>
-                        <WrapPanel>
-                            <Button Content="启用或修复集成" Click="InstallChrome"/>
-                            <Button x:Name="RemoveIntegration" Content="移除集成" Click="InstallChrome"/>
-                        </WrapPanel>
-                        <TextBlock x:Name="IntegrationMessage" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                        <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap" Margin="0,12"/>
-                        <TextBlock TextWrapping="Wrap" Text="在 chrome://extensions 检查 Ytiv 是否已启用。每个配置需独立加载，无痕访问需另行授权。"/>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-        </TabControl>
+                                    <Border Style="{StaticResource Card}" Padding="20,16">
+                                        <StackPanel>
+                                            <TextBlock x:Name="EventSummary" Style="{StaticResource Heading}"/>
+                                            <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" Margin="0,4,0,12"/>
+                                            <WrapPanel>
+                                                <TextBlock x:Name="Countdown" FontWeight="SemiBold" FontSize="44" Margin="0,0,26,0"
+                                                           Foreground="{DynamicResource Accent}" Typography.NumeralAlignment="Tabular"/>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource Hint}" Text="结束时间"/>
+                                                    <TextBlock x:Name="EndTime" FontSize="18"/>
+                                                </StackPanel>
+                                            </WrapPanel>
+                                            <Button x:Name="Offline" Click="OpenSettings" HorizontalAlignment="Left"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Grid Margin="0,12,0,0">
+                                        <ui:Button x:Name="RequestAccess" Icon="{ui:SymbolIcon LockOpen24}" Content="临时放行…" Click="Request" HorizontalAlignment="Left"/>
+                                        <Button x:Name="EndSession" Content="提前结束…" HorizontalAlignment="Right" Click="End" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                    </Grid>
+                                    <TextBlock x:Name="GrantStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Accent}"/>
+                                    <TextBlock Text="限制规则" Style="{StaticResource Section}"/>
+                                    <Border Style="{StaticResource Card}">
+                                        <TextBlock x:Name="RulesSummary" LineHeight="26" TextWrapping="Wrap"/>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
     </DockPanel>
-</Window>
+</local:DesktopWindow>

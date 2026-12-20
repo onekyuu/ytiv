@@ -69,6 +69,7 @@ public sealed class DesktopSession
     internal event Action? PollRequested;
     internal event Action? SourceChanged;
 
+    internal bool RetainingCurrent => retainingCurrent;
     private bool retainingCurrent;
     private TimeSpan? snapshotDeadline;
 
@@ -95,15 +96,18 @@ public sealed class DesktopSession
         Tick();
     }
 
-    public string Status
+    public string Status => Decision.Current is { } current ? $"{current.Profile.Name} · 剩余 {Countdown}" :
+        NeedsRecovery ? "配置待恢复" : "当前空闲";
+
+    public string Countdown
     {
         get
         {
             if (Decision.Current is not { } current)
-                return NeedsRecovery ? "配置待恢复" : "当前空闲";
+                return "";
             var remaining = (Decision.NextChange ?? current.Event.End) - Clock.UtcNow;
             var seconds = Math.Max(0, (long)Math.Ceiling(remaining.TotalSeconds));
-            return $"{current.Profile.Name} · 剩余 {seconds / 60:00}:{seconds % 60:00}";
+            return $"{seconds / 60:00}:{seconds % 60:00}";
         }
     }
 

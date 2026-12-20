@@ -29,6 +29,22 @@ public sealed class ChromeIntegration(string root, string directory, IHostRegist
         catch (JsonException ex) { throw new IOException(ReceiptPath, ex); }
     }
 
+    public string RegistrationStatus
+    {
+        get
+        {
+            try
+            {
+                return File.Exists(Manifest) && Views.All(view => registry.Read(view) == Manifest)
+                    ? "本机宿主已注册" : "本机宿主尚未注册或需要修复";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return "无法核对本机注册，请检查权限。";
+            }
+        }
+    }
+
     public bool Disabled => Read().Disabled;
     private string Target(string name) => name == HostName + ".json" ? Manifest : Path.Combine(Export, name);
     private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));

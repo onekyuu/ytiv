@@ -1,172 +1,302 @@
-using Ytiv.Core;
-using System.IO;
 using System.Collections.Immutable;
+using System.IO;
+using System.Windows.Input;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using Ytiv.Core;
 
 namespace Ytiv.Desktop;
 
-public partial class MainWindow : Window
+public partial class MainWindow : DesktopWindow
 {
     private readonly DesktopSession session;
-
     private readonly LoginStartup? startup;
+    public Func<Applications.AppChoice[]> InstalledApplications { get; init; } = Applications.AppCatalog.Installed;
 
     public MainWindow(DesktopSession session, LoginStartup? startup = null)
     {
         this.session = session;
         this.startup = startup;
         InitializeComponent();
-        Provider.ItemsSource = Enum.GetValues<Cloud.Source>();
-        Login.IsEnabled = startup != null;
-        Login.IsChecked = startup?.Enabled ?? false;
+        CommandBindings.Add(new(MoveEarlier, (_, _) => Reorder(Profiles.SelectedIndex, Profiles.SelectedIndex - 1)));
         session.Changed += RefreshStatus;
         Closed += (_, _) => session.Changed -= RefreshStatus;
+        SizeChanged += (_, _) => Sidebar.Width = new GridLength(Math.Clamp(ActualWidth * 0.26, 180, 300));
         RefreshSettings();
     }
 
-    private void RefreshSettings()
+    private FocusProfile? Selected => Profiles.SelectedItem as FocusProfile;
+    private FocusProfile? deletion;
+
+    private void RefreshSettings(string? selectedId = null)
     {
         RefreshStatus();
         RecoveryPanel.Visibility = session.NeedsRecovery ? Visibility.Visible : Visibility.Collapsed;
-        Guide.Visibility = session.NeedsRecovery || session.Settings.GuideDismissed
-            ? Visibility.Collapsed : Visibility.Visible;
         Workspace.IsEnabled = !session.NeedsRecovery;
-        Minutes.Text = session.Settings.TemporaryAccessMinutes.ToString();
-        EndNotifications.IsChecked = session.Settings.EndNotifications;
-        NotificationSound.IsChecked = session.Settings.NotificationSound;
-        SwitchNotifications.IsChecked = session.Settings.SwitchNotifications;
-        LinkEnabled.IsChecked = session.Settings.LinkEnabled;
-        CalendarNames.ItemsSource = session.Settings.Calendars?.Active?.Resources.Select(r => r.Name).Distinct();
-        Provider.SelectedItem = session.Settings.Calendars?.Selected;
         Profiles.ItemsSource = session.Settings.Profiles;
-        Profiles.SelectedIndex = Math.Min(selectedIndex, Profiles.Items.Count - 1);
-        ShowEditor();
+        Profiles.SelectedItem = session.Settings.Profiles.FirstOrDefault(p => p.Id == selectedId);
+        ShowDetail();
+        if (Selected != null) Profiles.ScrollIntoView(Selected);
     }
 
-    private void ReopenGuide(object sender, RoutedEventArgs e) => Guide.Visibility = Visibility.Visible;
+    private Cloud.CloudManager? cloud;
+    internal Func<Cloud.Source, CancellationToken, Task<Cloud.Access>>? SignIn { get; private set; }
+    internal Func<Cloud.Source, bool>? CanConnect { get; private set; }
+    internal Distribution.ChromeIntegration? Integration { get; private set; }
+    public Func<FocusNotification, string?> SendNotification { get; init; } = notice => notice.Show();
+    internal string NotificationIssue { get; set; } = "";
+    private Browser.BrowserSession? browser;
 
-    private void DismissGuide(object sender, RoutedEventArgs e)
+    public void Attach(Cloud.CloudManager manager, Func<Cloud.Source, CancellationToken, Task<Cloud.Access>> login,
+        Func<Cloud.Source, bool>? canConnect = null)
     {
-        TryUpdate(() => session.Save(session.Settings with { GuideDismissed = true }));
-        if (session.Settings.GuideDismissed)
-            Workspace.SelectedIndex = sender == SkipGuide ? 1 : sender == GuideChrome ? Workspace.Items.IndexOf(ChromeTab) : 3;
+        cloud = manager;
+        SignIn = login;
+        CanConnect = canConnect;
+    }
+
+    public void AttachIntegration(Distribution.ChromeIntegration chrome) => Integration = chrome;
+    public void AttachBrowser(Browser.BrowserSession value) => browser = value;
+
+    internal string BrowserSummary
+    {
+        get
+        {
+            var registration = Integration?.RegistrationStatus ?? "未配置本机宿主";
+            var probe = browser?.Probed == true ? "已收到连接探测" : "未收到连接探测";
+            var summary = $"{registration} · {probe}\n";
+            if (browser?.Fallback == true) summary += "超过 10 秒未同步，暂时限制 Chrome。请检查扩展。\n";
+            if (browser?.LastSync is not { } last) return summary + "尚未收到规则同步。";
+            var time = session.Clock.UtcNow - (session.Clock.Elapsed - last);
+            var status = browser.Connected ? "已连接" : "已断开";
+            return summary + $"{status} · 最近同步 {time.ToLocalTime():HH:mm:ss} · 最近配置无痕" +
+                (browser.Incognito ? "已授权" : "未授权");
+        }
+    }
+
+    private void OpenSettings(object sender, RoutedEventArgs e)
+    {
+        var settings = new SettingsWindow(this, session, startup, cloud);
+        Present(settings, sender);
+        settings.Closed += (_, _) => ResumeStatus();
+    }
+
+    private void Welcome()
+    {
+        if (session.Settings.GuideDismissed || session.Decision.Current != null || session.NeedsRecovery || !IsEnabled) return;
+        var guide = new WelcomeWindow();
+        Present(guide);
+        guide.Closed += (_, _) =>
+        {
+            TryUpdate(() => session.Save(session.Settings with { GuideDismissed = true }), Selected?.Id);
+            if (guide.Action == WelcomeAction.Calendar) OpenSettings(Settings, new RoutedEventArgs());
+            if (guide.Action == WelcomeAction.Chrome) Present(new ChromeWindow(Integration), Settings);
+        };
     }
 
     private void Recover(object sender, RoutedEventArgs e) =>
         TryUpdate(() => session.Recover(sender == RestoreBackup));
 
-    private void TryUpdate(Action update)
+    private void TryUpdate(Action update, string? selectedId = null)
     {
         try
         {
             update();
             Message.Text = "";
-            RefreshSettings();
+            RefreshSettings(selectedId);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Message.Text = "操作失败。请检查配置、备份及文件夹权限，原配置未被覆盖。";
+            ToggleProfile.IsChecked = Selected?.IsEnabled;
         }
     }
 
-    private void End(object sender, RoutedEventArgs e) => ShowRelease(null);
+    private void StatusClick(object sender, RoutedEventArgs e) => Profiles.SelectedItem = null;
+    private void SelectProfile(object sender, RoutedEventArgs e) => ShowDetail();
 
-    public void OpenRelease(AccessTarget target) => ShowRelease(target);
-
-    private void ShowRelease(AccessTarget? target)
+    private void ShowDetail()
     {
-        if (session.Decision.Current == null)
-            return;
-        if (!IsVisible || WindowState == WindowState.Minimized)
-            OpenStatus();
-        foreach (var open in OwnedWindows.OfType<ReleaseWindow>().ToArray())
-            open.Close();
-        new ReleaseWindow(session, target) { Owner = this, ShowActivated = ShowActivated }.Show();
+        CancelDeletion();
+        var profile = Selected;
+        Detail.Visibility = profile == null ? Visibility.Collapsed : Visibility.Visible;
+        StatusView.Visibility = profile == null ? Visibility.Visible : Visibility.Collapsed;
+        CurrentStatus.Appearance = profile == null ? Wpf.Ui.Controls.ControlAppearance.Primary :
+            Wpf.Ui.Controls.ControlAppearance.Transparent;
+        if (profile == null) return;
+        Detail.ScrollToTop();
+        ProfileTitle.Text = profile.Name;
+        EnabledLabel.Text = profile.IsEnabled ? "已启用" : "已停用";
+        ToggleProfile.IsChecked = profile.IsEnabled;
+        var triggers = new List<string>();
+        if (!profile.Calendars.IsEmpty) triggers.Add("日历　" + string.Join("、", profile.Calendars));
+        if (!profile.Tags.IsEmpty) triggers.Add("标签　" + string.Join("  ", profile.Tags));
+        TriggerSummary.Text = triggers.Count == 0 ? "未设置触发条件" : string.Join("\n", triggers);
+        ShowRules(SavedRules, profile);
     }
 
-    private int selectedIndex;
-
-    private void Create(object sender, RoutedEventArgs e) =>
-        Append(new FocusProfile(Guid.NewGuid().ToString("N"), $"模式 {Profiles.Items.Count + 1}"));
-
-    private void Append(FocusProfile profile) => TryUpdate(() =>
+    private static void ShowRules(TextBlock view, FocusProfile profile)
     {
-        var settings = session.Settings;
-        session.Save(settings with { Profiles = settings.Profiles.Add(profile) });
-        selectedIndex = settings.Profiles.Length;
-    });
+        if (ReferenceEquals(view.Tag, profile)) return;
+        view.Tag = profile;
+        var apps = profile.AppIds.Select(AppPresentation.Name).ToArray();
+        var labels = apps.Distinct().Count() == apps.Length ? apps : profile.AppIds.ToArray();
+        view.Text = $"应用 · {Describe(profile.ApplicationMode, labels)}\n网站 · {Describe(profile.WebsiteMode, profile.Domains)}";
+        view.ToolTip = profile.AppIds.IsEmpty ? null : string.Join("\n", profile.AppIds);
+    }
+
+    private void PrepareMenu(object sender, RoutedEventArgs e)
+    {
+        var row = (ListBoxItem)sender;
+        var menu = new ContextMenu();
+        void Add(string header, RoutedEventHandler action)
+        {
+            var item = new MenuItem { Header = header, DataContext = row.DataContext };
+            item.Click += action;
+            menu.Items.Add(item);
+        }
+        if (row.DataContext is not FocusProfile profile) return;
+        Add("编辑", EditProfileClick);
+        Add("复制", Copy);
+        Add(profile.IsEnabled ? "停用" : "启用", Toggle);
+        Add("上移", (_, _) => MoveBy(profile, -1));
+        Add("下移", (_, _) => MoveBy(profile, 1));
+        menu.Items.Add(new Separator());
+        Add("删除…", Delete);
+        row.ContextMenu = menu;
+    }
+
+    private void MoveBy(FocusProfile profile, int offset)
+    {
+        var index = Profiles.Items.IndexOf(profile);
+        Reorder(index, index + offset);
+    }
+
+    private FocusProfile? Target(object sender) =>
+        sender is MenuItem item ? item.DataContext as FocusProfile : Selected;
+
+    private void SaveProfiles(ImmutableArray<FocusProfile> profiles, string? selectedId) =>
+        TryUpdate(() => session.Save(session.Settings with { Profiles = profiles }), selectedId);
+
+    private void Create(object sender, RoutedEventArgs e) => OpenEditor(null, sender);
+    private void EditProfileClick(object sender, RoutedEventArgs e) => OpenEditor(Target(sender), sender);
+
+    private void OpenEditor(FocusProfile? source, object origin)
+    {
+        var editor = new ProfileEditor(session, source, InstalledApplications);
+        Present(editor, origin);
+        editor.Closed += (_, _) =>
+        {
+            if (editor.SavedId is { } id) RefreshSettings(id);
+            ResumeStatus();
+        };
+    }
 
     private void Copy(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is FocusProfile source)
-            Append(source with { Id = Guid.NewGuid().ToString("N"), Name = source.Name + " 副本", IsEnabled = false });
+        if (Target(sender) is not { } source) return;
+        var copy = source with { Id = Guid.NewGuid().ToString("N"), Name = source.Name + " 副本", IsEnabled = false };
+        SaveProfiles(session.Settings.Profiles.Add(copy), copy.Id);
     }
-
-    private void SelectProfile(object sender, RoutedEventArgs e) => ShowEditor();
-
-    private void ShowEditor()
-    {
-        ConfirmDelete.Visibility = Visibility.Collapsed;
-        var profile = Profiles.SelectedItem as FocusProfile;
-        EmptyHint.Visibility = profile == null ? Visibility.Visible : Visibility.Collapsed;
-        Editor.Visibility = profile == null ? Visibility.Collapsed : Visibility.Visible;
-        MoveUp.IsEnabled = Profiles.SelectedIndex > 0;
-        MoveDown.IsEnabled = profile != null && Profiles.SelectedIndex < Profiles.Items.Count - 1;
-        CopyProfile.IsEnabled = profile != null;
-        if (profile == null)
-            return;
-        selectedIndex = Profiles.SelectedIndex;
-        ToggleProfile.Content = profile.IsEnabled ? "停用(_T)" : "启用(_T)";
-        ProfileName.Text = profile.Name;
-        Tags.Text = string.Join(" ", profile.Tags);
-        Calendars.Text = string.Join(Environment.NewLine, profile.Calendars);
-        Applications.Text = string.Join(Environment.NewLine, profile.AppIds);
-        Domains.Text = string.Join(Environment.NewLine, profile.Domains);
-        AppPolicy.SelectedIndex = (int)profile.ApplicationMode;
-        SitePolicy.SelectedIndex = (int)profile.WebsiteMode;
-    }
-
-    private static ImmutableArray<string> Entries(string text, char[]? separators = null) =>
-        [.. text.Split(separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
-
-    private void Save(object sender, RoutedEventArgs e)
-    {
-        if (Profiles.SelectedItem is not FocusProfile source)
-            return;
-        var updated = source with
-        {
-            Name = ProfileName.Text.Trim(),
-            Tags = Entries(Tags.Text),
-            Calendars = Entries(Calendars.Text, ['\n']),
-            AppIds = Entries(Applications.Text, ['\n']),
-            Domains = Entries(Domains.Text.ToLowerInvariant(), ['\n']),
-            ApplicationMode = (ListMode)AppPolicy.SelectedIndex,
-            WebsiteMode = (ListMode)SitePolicy.SelectedIndex
-        };
-        if (!updated.IsValid)
-        {
-            Message.Text = "请检查名称、标签、域名和重复项。标签以 # 开头，不能包含分隔标点。域名不能包含协议或路径。";
-            return;
-        }
-        ReplaceSelected(updated);
-    }
-
-    private void ReplaceSelected(FocusProfile updated) => TryUpdate(() =>
-    {
-        var settings = session.Settings;
-        session.Save(settings with { Profiles = settings.Profiles.SetItem(selectedIndex, updated) });
-    });
 
     private void Toggle(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is FocusProfile source)
-            ReplaceSelected(source with { IsEnabled = !source.IsEnabled });
+        if (Target(sender) is not { } source) return;
+        SaveProfiles(session.Settings.Profiles.Replace(source, source with { IsEnabled = !source.IsEnabled }), Selected?.Id);
     }
 
-    private void Move(object sender, RoutedEventArgs e) =>
-        Reorder(selectedIndex, selectedIndex + (sender == MoveUp ? -1 : 1));
+    private void Delete(object sender, RoutedEventArgs e)
+    {
+        if (Target(sender) is not { } profile) return;
+        deletion = profile;
+        DeleteText.Text = $"将删除「{profile.Name}」及其独立名单。";
+        DeletePrompt.Visibility = Visibility.Visible;
+        CancelDelete.Focus();
+    }
+
+    private void CancelDeletion()
+    {
+        deletion = null;
+        DeletePrompt.Visibility = Visibility.Collapsed;
+    }
+
+    private void CancelDeletion(object sender, RoutedEventArgs e) => CancelDeletion();
+
+    private void ConfirmDeletion(object sender, RoutedEventArgs e)
+    {
+        if (deletion == null) return;
+        var remaining = session.Settings.Profiles.Remove(deletion);
+        SaveProfiles(remaining, Selected?.Id == deletion.Id ? remaining.FirstOrDefault()?.Id : Selected?.Id);
+    }
+
+    public static readonly RoutedCommand MoveEarlier = new(nameof(MoveEarlier), typeof(MainWindow));
+
+    protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (!IsEnabled || !Workspace.IsEnabled || e.Handled) return;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Keyboard.Modifiers == ModifierKeys.Control && key == Key.N)
+            Create(CreateProfile, e);
+        else if (Keyboard.Modifiers == ModifierKeys.Control && key == Key.OemComma)
+            OpenSettings(Settings, e);
+        else if (Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            switch (key)
+            {
+                case Key.A when Selected == null: Request(this, e); break;
+                case Key.E when Selected == null: End(this, e); break;
+                case Key.N: Create(this, e); break;
+                case Key.C: Copy(this, e); break;
+                case Key.T: Toggle(this, e); break;
+                case Key.U: MoveEarlier.Execute(null, this); break;
+                case Key.D: Reorder(Profiles.SelectedIndex, Profiles.SelectedIndex + 1); break;
+                default: return;
+            }
+        }
+        else return;
+        e.Handled = true;
+    }
+    private void End(object sender, RoutedEventArgs e) => ShowRelease(null, true);
+    private void Request(object sender, RoutedEventArgs e) => ShowRelease(null, false);
+
+    private (AccessTarget Target, string Event, string Profile)? deferredRequest;
+
+    public void OpenRelease(AccessTarget target) => ShowRelease(target, false);
+
+    private bool Restricted(AccessTarget target)
+    {
+        if (session.Decision.Current is not { } focus || session.HasGrant(target)) return false;
+        return target.Kind == TargetKind.Website
+            ? FocusProfile.IsCanonicalDomain(target.Value) && !focus.Profile.PermitsWebsite(target.Value)
+            : !string.IsNullOrWhiteSpace(target.Value) && (!focus.Profile.Permits(target.Value) || browser?.Restricts(target.Value) == true);
+    }
+
+    private void ShowRelease(AccessTarget? target, bool end)
+    {
+        if (session.Decision.Current is not { } current || target != null && !Restricted(target)) return;
+        var open = OwnedWindows.OfType<ReleaseWindow>().FirstOrDefault();
+        if (!IsEnabled && open == null)
+        {
+            if (target != null) deferredRequest = (target, current.Event.Id, current.Profile.Id);
+            return;
+        }
+        open?.Close();
+        Reveal();
+        Present(new ReleaseWindow(session, target, end, Restricted));
+    }
+
+    private void ResumeStatus()
+    {
+        if (!IsEnabled || !IsVisible) return;
+        if (pendingBlock && guard?.Blocked != null) Reveal();
+        pendingBlock = false;
+        var request = deferredRequest;
+        deferredRequest = null;
+        if (request is { } entry && session.Decision.Current is { } current &&
+            entry.Event == current.Event.Id && entry.Profile == current.Profile.Id) OpenRelease(entry.Target);
+    }
 
     private void FinishDrag(object sender, DragCompletedEventArgs e)
     {
@@ -193,114 +323,76 @@ public partial class MainWindow : Window
         var profiles = settings.Profiles;
         if (from == to || from < 0 || to < 0 || to >= profiles.Length)
             return;
-        TryUpdate(() =>
-        {
-            session.Save(settings with { Profiles = profiles.RemoveAt(from).Insert(to, profiles[from]) });
-            selectedIndex = to;
-        });
-    }
-
-    private void Delete(object sender, RoutedEventArgs e)
-    {
-        if (sender == DeleteProfile)
-        {
-            ConfirmDelete.Visibility = Visibility.Visible;
-            return;
-        }
-        var settings = session.Settings;
-        TryUpdate(() => session.Save(settings with { Profiles = settings.Profiles.RemoveAt(selectedIndex) }));
-    }
-
-    private void TestNotification(object sender, RoutedEventArgs e)
-    {
-        var test = new FocusNotification("Ytiv 测试通知", "专注结束时，你会在这里收到提醒。",
-            NotificationSound.IsChecked == true);
-        ReminderIssue.Text = test.Show() ?? "";
-    }
-
-    private void SaveGeneral(object sender, RoutedEventArgs e)
-    {
-        if (!int.TryParse(Minutes.Text, out int minutes) || minutes <= 0)
-        {
-            Message.Text = "请输入大于零的整数分钟。";
-            return;
-        }
-        TryUpdate(() => session.Save(session.Settings with
-        {
-            TemporaryAccessMinutes = minutes,
-            EndNotifications = EndNotifications.IsChecked == true,
-            NotificationSound = NotificationSound.IsChecked == true,
-            SwitchNotifications = SwitchNotifications.IsChecked == true,
-            LinkEnabled = LinkEnabled.IsChecked == true
-        }));
+        SaveProfiles(profiles.RemoveAt(from).Insert(to, profiles[from]), Selected?.Id);
     }
 
     private void RefreshStatus()
     {
-        CloudSummary();
-        StatusText.Text = session.Status;
         var current = session.Decision.Current;
+        Idle.Visibility = current == null ? Visibility.Visible : Visibility.Collapsed;
         AccessPanel.Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
-        var allowed = session.ActiveGrants;
-        GrantStatus.Text = allowed.Count == 0 ? "" : "已临时放行  " + string.Join("、", allowed.Select(t => t.Value));
-        EventSummary.Text = current == null ? "没有正在进行的专注日程" :
-            $"{current.Event.Title}  ·  {current.Event.Start.ToLocalTime():HH:mm} – {current.Event.End.ToLocalTime():HH:mm}";
-        RulesSummary.Text = current?.Profile is { } p
-            ? $"应用 · {Describe(p.ApplicationMode, p.AppIds)}\n网站 · {Describe(p.WebsiteMode, p.Domains)}"
-            : "未施加限制";
+        if (current == null)
+        {
+            var settings = session.Settings;
+            var message = "当前没有匹配的日程。可用日历名称或 #标签 设置触发条件。";
+            if (!settings.LinkEnabled) message = "开启日历联动，让日程自动切换专注模式。";
+            else if (settings.Calendars?.Active == null) message = "请先选择日历来源并授权。";
+            else if (cloud is { LastSuccess: null } || cloud?.HasIssue == true) message = cloud.Status;
+            IdleMessage.Text = message;
+            IdleSettings.Visibility = !settings.LinkEnabled || settings.Calendars?.Active == null ||
+                cloud?.HasIssue == true ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+        var item = current.Event;
+        EventSummary.Text = item.Title;
+        StatusText.Text = $"{current.Profile.Name}　·　{item.Start.ToLocalTime():HH:mm} – {item.End.ToLocalTime():HH:mm}";
+        Countdown.Text = session.Countdown;
+        EndTime.Text = item.End.ToLocalTime().ToString("HH:mm");
+        Offline.Visibility = cloud?.OfflineEnd == null ? Visibility.Collapsed : Visibility.Visible;
+        Offline.Content = $"离线限制最迟解除 {cloud?.OfflineEnd?.ToLocalTime():HH:mm} · 检查连接";
+        GrantStatus.Text = string.Join("\n", session.ActiveGrants.OrderBy(t => t.Value).Select(target =>
+        {
+            var seconds = (session.GrantDeadline(target) - session.Clock.Elapsed)?.TotalSeconds ?? 0;
+            return $"{target.Value}　已放行 · 剩余 {Math.Max(0, Math.Ceiling(seconds))} 秒";
+        }));
+        GrantStatus.Visibility = GrantStatus.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ShowRules(RulesSummary, current.Profile);
     }
 
     private static string Describe(ListMode mode, IEnumerable<string> list) => mode switch
     {
         ListMode.Block => "黑名单  " + string.Join("、", list),
         ListMode.Allow => "白名单  " + string.Join("、", list),
-        _ => "不限制"
+        _ => "不限制  " + string.Join("、", list)
     };
 
     public void OpenStatus()
     {
-        Workspace.SelectedIndex = 0;
+        if (!IsEnabled)
+        {
+            Window active = this;
+            while (true)
+            {
+                if (!active.IsVisible) active.Show();
+                if (active.WindowState == WindowState.Minimized) active.WindowState = WindowState.Normal;
+                if (active.OwnedWindows.Count == 0) break;
+                active = active.OwnedWindows[0];
+            }
+            if (ShowActivated) active.Activate();
+            return;
+        }
+        Reveal();
+        Welcome();
+    }
+
+    private void Reveal()
+    {
+        Profiles.SelectedItem = null;
+        StatusView.ScrollToTop();
         Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         if (ShowActivated)
             Activate();
-    }
-
-    private void SetLogin(object sender, RoutedEventArgs e)
-    {
-        if (startup == null)
-            return;
-        Message.Text = startup.SetEnabled(Login.IsChecked == true)
-            ? "" : "登录启动设置失败。请检查路径、权限或系统的启动应用设置。";
-        Login.IsChecked = startup.Enabled;
-    }
-
-    private void Request(object sender, RoutedEventArgs e)
-    {
-        if (session.Decision.Current?.Profile is not { } profile)
-            return;
-        var value = TargetId.Text.Trim();
-        bool site = TargetType.SelectedIndex == 1;
-        if (site)
-            value = value.TrimEnd('.').ToLowerInvariant();
-        if (value.Length == 0 || (site && !FocusProfile.IsCanonicalDomain(value)))
-        {
-            Message.Text = "请输入应用标识或完整主机名，不含协议和路径。";
-            return;
-        }
-        if (site ? profile.PermitsWebsite(value) : profile.Permits(value))
-        {
-            Message.Text = "该目标未被当前名单限制。";
-            return;
-        }
-        Message.Text = "";
-        OpenRelease(new(site ? TargetKind.Website : TargetKind.Application, value));
-    }
-
-    private void AddCalendar(object sender, RoutedEventArgs e)
-    {
-        if (CalendarNames.SelectedItem is string name)
-            Calendars.Text = string.Join(Environment.NewLine, Entries(Calendars.Text, ['\n']).Append(name).Distinct());
     }
 }

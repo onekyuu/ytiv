@@ -12,7 +12,7 @@ public class ReleaseTests
 {
     private static readonly AccessTarget Pad = new(TargetKind.Application, "pad");
 
-    internal static Task WithSession(Action<MainWindow, DesktopSession, Clock, SettingsStore> check, bool background = false) =>
+    internal static Task WithSession(Action<MainWindow, DesktopSession, Clock, SettingsStore> check, bool background = false, int timeoutSeconds = 10) =>
         EditorTests.OnDesktop(() =>
         {
             var folder = Directory.CreateTempSubdirectory("ytiv-hold-");
@@ -37,7 +37,7 @@ public class ReleaseTests
                 window.Close();
                 folder.Delete(recursive: true);
             }
-        });
+        }, timeoutSeconds);
 
     internal static void Space(Button button, RoutedEvent type) =>
         button.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(button)!,
@@ -86,11 +86,9 @@ public class ReleaseTests
     [InteractiveFact]
     public Task StatusOpensSpecificBlockedTarget() => WithSession((main, session, clock, _) =>
     {
-        var target = Control<TextBox>(main, "TargetId");
-        target.Text = "pad";
-        Click(main, "RequestAccess");
-        var dialog = Assert.Single(main.OwnedWindows.Cast<Window>());
-        Assert.Contains("pad", Control<TextBlock>(dialog, "Heading").Text);
+        var dialog = Child(main, "RequestAccess");
+        Control<ListBox>(dialog, "TargetType").SelectedIndex = 1;
+        Control<TextBox>(dialog, "TargetId").Text = "pad";
         Control<TextBox>(dialog, "Reason").Text = "test";
         Space(Control<Button>(dialog, "Hold"), Keyboard.PreviewKeyDownEvent);
         session.SystemChanged(SystemChange.Lock);
@@ -174,15 +172,17 @@ public class ReleaseTests
         try
         {
             main.Show();
-            Control<ComboBox>(main, "TargetType").SelectedIndex = 1;
-            var target = Control<TextBox>(main, "TargetId");
+            var dialog = Child(main, "RequestAccess");
+            var target = Control<TextBox>(dialog, "TargetId");
+            Assert.Equal("example.org", target.Text);
+            Control<TextBox>(dialog, "Reason").Text = "test";
             target.Text = "https://example.org";
-            Click(main, "RequestAccess");
-            Assert.Empty(main.OwnedWindows.Cast<Window>());
+            Assert.False(Control<Button>(dialog, "Hold").IsEnabled);
+            Assert.Null(session.PendingHold);
             target.Text = "example.org";
-            Click(main, "RequestAccess");
-            var dialog = Assert.Single(main.OwnedWindows.Cast<Window>());
-            Assert.Contains("example.org", Control<TextBlock>(dialog, "Heading").Text);
+            Assert.True(Control<Button>(dialog, "Hold").IsEnabled);
+            Space(Control<Button>(dialog, "Hold"), Keyboard.PreviewKeyDownEvent);
+            Assert.Equal(new AccessTarget(TargetKind.Website, "example.org"), session.PendingHold);
         }
         finally { main.Close(); folder.Delete(true); }
     });
@@ -190,7 +190,67 @@ public class ReleaseTests
     [InteractiveFact]
     public Task MissingPathRequestsReselection() => WithSession((main, _, _, _) =>
     {
-        Control<TextBox>(main, "Applications").Text = @"exe:Z:\ytiv-absent\pad.exe";
-        Assert.Contains("重选", Control<TextBlock>(main, "AppWarning").Text);
+        Control<ListBox>(main, "Profiles").SelectedIndex = 0;
+        var editor = Child(main, "EditProfile");
+        Control<TextBox>(editor, "Applications").Text = @"exe:Z:\ytiv-absent\pad.exe";
+        Assert.Contains("重选", Control<TextBlock>(editor, "AppWarning").Text);
+    });
+    [InteractiveFact]
+    public Task ManualReleaseSelectsTargetInside() => WithSession((main, session, clock, _) =>
+    {
+        var dialog = Child(main, "RequestAccess");
+        Assert.Equal(0, Control<ListBox>(dialog, "TargetType").SelectedIndex);
+        var reason = Control<TextBox>(dialog, "Reason");
+        reason.Text = "test";
+        var hold = Control<Button>(dialog, "Hold");
+        Assert.False(hold.IsEnabled);
+        Control<ListBox>(dialog, "TargetType").SelectedIndex = 1;
+        var target = Control<TextBox>(dialog, "TargetId");
+        target.Text = "allowed";
+        Assert.False(hold.IsEnabled);
+        target.Text = "pad";
+        Assert.True(hold.IsEnabled);
+        Space(hold, Keyboard.PreviewKeyDownEvent);
+        Assert.False(target.IsEnabled);
+        session.SystemChanged(SystemChange.Suspend);
+        Assert.True(target.IsEnabled);
+        Assert.False(session.HasGrant(Pad));
+    });
+
+    [InteractiveFact]
+    public Task HoldLocksDraftAndShowsProgress() => WithSession((main, session, clock, _) =>
+    {
+        main.OpenRelease(Pad);
+        var dialog = main.OwnedWindows[0];
+        var reason = Control<TextBox>(dialog, "Reason");
+        reason.Text = "test";
+        var hold = Control<Button>(dialog, "Hold");
+        Space(hold, Keyboard.PreviewKeyDownEvent);
+        Assert.False(reason.IsEnabled);
+        clock.UtcNow = clock.UtcNow.AddSeconds(29);
+        session.Tick();
+        Assert.Equal(29, Control<ProgressBar>(dialog, "Bar").Value);
+        Space(hold, Keyboard.PreviewKeyUpEvent);
+        Assert.True(reason.IsEnabled);
+        Assert.Equal(0, Control<ProgressBar>(dialog, "Bar").Value);
+        Assert.False(session.HasGrant(Pad));
+    });
+
+    [InteractiveFact]
+    public Task EndShowsEventAndReplacesRequest() => WithSession((main, session, clock, _) =>
+    {
+        var dialog = Child(main, "EndSession");
+        Assert.False(Control<Button>(dialog, "BeginEnd").IsEnabled);
+        Assert.Contains("#study", Control<TextBlock>(dialog, "EventTitle").Text);
+        Control<TextBox>(dialog, "Reason").Text = "test";
+        Click(dialog, "BeginEnd");
+        Assert.False(Control<TextBox>(dialog, "Reason").IsVisible);
+        Assert.True(Control<ProgressBar>(dialog, "Bar").IsVisible);
+        main.OpenRelease(Pad);
+        Assert.False(session.EndRequested);
+        Assert.False(dialog.IsVisible);
+        var open = Assert.Single(main.OwnedWindows.Cast<Window>());
+        main.OpenRelease(new(TargetKind.Website, "allowed.org"));
+        Assert.Same(open, Assert.Single(main.OwnedWindows.Cast<Window>()));
     });
 }

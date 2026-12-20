@@ -11,15 +11,21 @@ public sealed class Accounts(HttpClient http)
         uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }));
     private readonly MicrosoftAuth outlook = new(Read("YTIV_MICROSOFT_CLIENT_ID"));
 
+    internal static bool CanConnect(Source source) => source switch
+    {
+        Source.Google => Read("YTIV_GOOGLE_CLIENT_ID") != "",
+        Source.Outlook => Read("YTIV_MICROSOFT_CLIENT_ID") != "",
+        _ => true
+    };
+
     public async Task<Access> Login(Source source, CancellationToken ct)
     {
+        if (!CanConnect(source)) throw new MissingClientException();
         if (source == Source.Google)
         {
-            if (Read("YTIV_GOOGLE_CLIENT_ID") == "") throw new MissingClientException();
             var cache = await google.Connect(ct);
             return await google.Silent(cache, false, ct);
         }
-        if (Read("YTIV_MICROSOFT_CLIENT_ID") == "") throw new MissingClientException();
         return await outlook.Acquire(null, false, ct);
     }
 

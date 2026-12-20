@@ -6,10 +6,12 @@ namespace Ytiv.Interactive.Tests;
 
 public sealed class InteractiveFactAttribute : FactAttribute
 {
-    public InteractiveFactAttribute()
+    public InteractiveFactAttribute(bool duration = false)
     {
         if (Environment.GetEnvironmentVariable("YTIV_INTERACTIVE_TESTS") != "1")
             Skip = "需显式启用 YTIV_INTERACTIVE_TESTS=1";
+        else if (duration && Environment.GetEnvironmentVariable("YTIV_DURATION_TESTS") != "1")
+            Skip = "需显式启用 YTIV_DURATION_TESTS=1";
     }
 }
 
@@ -18,7 +20,7 @@ public class EditorTests
     [InteractiveFact]
     public Task TestPadKeepsUnsavedTextAcrossHideAndShow() => OnDesktop(CheckEditor);
 
-    public static async Task OnDesktop(Action check)
+    public static async Task OnDesktop(Action check, int timeoutSeconds = 10)
     {
         var result = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -35,7 +37,7 @@ public class EditorTests
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        await result.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await result.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds));
     }
 
     private static void CheckEditor()

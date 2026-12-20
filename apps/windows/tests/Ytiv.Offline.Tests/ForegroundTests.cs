@@ -19,7 +19,8 @@ public class ForegroundTests
         public int Calls;
         public bool Success = true;
         public bool Minimize(nint handle) { Calls++; return Success; }
-        public bool Minimized(nint handle) => true;
+        public bool IsMinimized = true;
+        public bool Minimized(nint handle) => IsMinimized;
         public bool Restore(nint handle) => true;
         public void Notify() => Switched?.Invoke();
     }
@@ -42,6 +43,22 @@ public class ForegroundTests
             DateTimeOffset.FromUnixTimeSeconds(e.GetProperty("end").GetInt32()),
             e.TryGetProperty("calendar", out var c) ? c.GetString()! : "",
             Notes: e.TryGetProperty("notes", out var n) ? n.GetString()! : "")).ToArray();
+    }
+
+    [Fact]
+    public void LateMinimizeCannotFollowChangedProfile()
+    {
+        using var env = new OfflineEnvironment();
+        var session = Study(env);
+        var windows = new Windows { IsMinimized = false };
+        using var guard = new ForegroundGuard(session, windows);
+        var item = new FocusEvent("same", env.Clock.UtcNow, env.Clock.UtcNow.AddHours(1), "学习");
+        session.Publish([item]);
+        Assert.Equal(1, windows.Calls);
+        windows.IsMinimized = true;
+        session.Publish([item with { Title = "#jp" }]);
+        Assert.Equal("interview", session.Decision.Current?.Profile.Id);
+        Assert.Null(guard.Blocked);
     }
 
     [Fact]

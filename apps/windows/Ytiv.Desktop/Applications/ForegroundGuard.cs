@@ -55,7 +55,8 @@ public sealed class ForegroundGuard : IDisposable
 
     private WindowInfo? blocked;
     private string? blockedEvent;
-    public AccessTarget? Blocked => blocked?.Id is { } id && blockedEvent == session.Decision.Current?.Event.Id
+    private string? blockedProfile;
+    public AccessTarget? Blocked => blocked?.Id is { } id && blockedEvent == session.Decision.Current?.Event.Id && blockedProfile == session.Decision.Current?.Profile.Id
         ? new(TargetKind.Application, id) : null;
     public string Warning { get; private set; } = "";
     private void Warn()
@@ -76,12 +77,12 @@ public sealed class ForegroundGuard : IDisposable
     private void Check()
     {
         var focus = session.Decision.Current;
-        if (focus?.Event.Id != blockedEvent) blocked = null;
+        if (focus?.Event.Id != blockedEvent || focus?.Profile.Id != blockedProfile) blocked = null;
         if (focus == null) Warning = "";
         if (pending is { } request)
         {
             pending = null;
-            Confirm(request.Window, request.Event);
+            Confirm(request.Window, request.Event, request.Profile);
         }
         var previous = attempted;
         attempted = null;
@@ -97,27 +98,28 @@ public sealed class ForegroundGuard : IDisposable
         }
         if (focus.Profile.Permits(id) && browser?.Restricts(id) != true ||
             session.HasGrant(new(TargetKind.Application, id))) return;
-        if (previous == (window, focus.Event.Id))
+        if (previous == (window, focus.Event.Id, focus.Profile.Id))
         {
             attempted = previous;
             return;
         }
         if (windows.Inspect(handle) != window || windows.Foreground != handle ||
             session.Decision.Current != focus || session.HasGrant(new(TargetKind.Application, id))) return;
-        attempted = (window, focus.Event.Id);
+        attempted = (window, focus.Event.Id, focus.Profile.Id);
         if (windows.Minimize(handle))
         {
-            if (windows.Minimized(handle)) Confirm(window, focus.Event.Id);
+            if (windows.Minimized(handle)) Confirm(window, focus.Event.Id, focus.Profile.Id);
             else pending = attempted;
         }
         else Warn();
     }
 
-    private (WindowInfo Window, string Event)? pending;
+    private (WindowInfo Window, string Event, string Profile)? pending;
 
-    private void Confirm(WindowInfo window, string eventId)
+    private void Confirm(WindowInfo window, string eventId, string profileId)
     {
-        if (eventId != session.Decision.Current?.Event.Id || windows.Inspect(window.Handle) != window) return;
+        if (session.Decision.Current is not { } current || current.Event.Id != eventId ||
+            current.Profile.Id != profileId || windows.Inspect(window.Handle) != window) return;
         if (!windows.Minimized(window.Handle))
         {
             if (windows.Foreground == window.Handle) Warn();
@@ -126,10 +128,11 @@ public sealed class ForegroundGuard : IDisposable
         Warning = "";
         blocked = window;
         blockedEvent = eventId;
+        blockedProfile = profileId;
         Notice?.Invoke();
     }
 
-    private (WindowInfo Window, string Event)? attempted;
+    private (WindowInfo Window, string Event, string Profile)? attempted;
 
     public void Dispose()
     {

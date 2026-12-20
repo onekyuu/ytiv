@@ -1,0 +1,20 @@
+<local:DesktopWindow x:Class="Ytiv.Desktop.ChoiceWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Ytiv.Desktop"
+    Title="选择日历" Width="490" Height="440" MinWidth="400" MinHeight="300">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Height="36"/>
+        <DockPanel DockPanel.Dock="Top" Margin="20,4,20,14">
+            <ui:Button x:Name="Done" DockPanel.Dock="Right" Content="完成" Appearance="Primary" IsDefault="True" Click="Finish"/>
+            <TextBlock x:Name="Heading" Style="{StaticResource Heading}"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Margin="20,12,20,18" x:Name="Hint" Style="{StaticResource Hint}"/>
+        <Border Style="{StaticResource Card}" Margin="20,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Choices"/>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</local:DesktopWindow>

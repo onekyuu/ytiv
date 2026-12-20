@@ -1,0 +1,69 @@
+<local:DesktopWindow x:Class="Ytiv.Desktop.ProfileEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Ytiv.Desktop"
+    Title="新建模式" Width="570" Height="660" MinWidth="400" MinHeight="300">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Height="36"/>
+        <DockPanel DockPanel.Dock="Top" Margin="22,6,22,12">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="CancelEdit" Content="取消" Click="Dismiss"/>
+                <ui:Button x:Name="SaveProfile" Content="保存(_S)" Appearance="Primary" Margin="8,0,0,0" IsDefault="True" Click="Save"/>
+            </StackPanel>
+            <TextBlock x:Name="EditorTitle" Style="{StaticResource Heading}"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" x:Name="Issue" TextWrapping="Wrap" Margin="22,6,22,12"
+                   AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="22,0,22,4">
+            <StackPanel>
+                <TextBlock x:Name="SnapshotHint" Style="{StaticResource Hint}" Margin="0,0,0,10"
+                           Text="本次专注沿用开始时的名单，名单修改下次生效。"/>
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <ui:ToggleSwitch x:Name="Enabled" DockPanel.Dock="Right" Content="启用模式" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                        <ui:TextBox x:Name="ProfileName" AutomationProperties.Name="模式名称" PlaceholderText="模式名称，例如 日语面试"/>
+                    </DockPanel>
+                </Border>
+                <TextBlock Text="触发条件" Style="{StaticResource Section}"/>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" x:Name="PickCalendars" Icon="{ui:SymbolIcon CalendarLtr24}" Content="选择日历…" Click="ChooseCalendars"/>
+                            <TextBlock Text="所属日历" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <StackPanel x:Name="ChosenCalendars"/>
+                        <ui:TextBox x:Name="Calendars" AutomationProperties.Name="手动添加日历" PlaceholderText="手动添加日历，多个名称用逗号分隔" Margin="0,10,0,0"
+                                    AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <ui:TextBox x:Name="Tags" AutomationProperties.Name="日程标签" PlaceholderText="日程标签，例如 #jp" Margin="0,8"
+                                    AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="日历可多选。标签优先于日历，两项均可留空。"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="应用限制" Style="{StaticResource Section}"/>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <ListBox x:Name="AppPolicy" AutomationProperties.Name="应用策略" Style="{StaticResource Segments}"/>
+                        <StackPanel x:Name="ChosenApps"/>
+                        <WrapPanel Margin="0,10,0,8">
+                            <ui:Button x:Name="PickApps" Icon="{ui:SymbolIcon AddCircle24}" Content="添加应用…" Click="ChooseApps"/>
+                            <Button Content="浏览 EXE…" Click="Browse" Margin="8,0,0,0"/>
+                        </WrapPanel>
+                        <ui:TextBox x:Name="Applications" PlaceholderText="手动添加应用标识，每行一个" AutomationProperties.Name="应用标识"
+                                    AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <TextBlock x:Name="AppWarning" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="网站限制" Style="{StaticResource Section}"/>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <ListBox x:Name="SitePolicy" AutomationProperties.Name="网站策略" Style="{StaticResource Segments}"/>
+                        <ui:TextBox x:Name="Domains" AutomationProperties.Name="域名" PlaceholderText="域名，例如 example.org" Margin="0,10,0,8"
+                                    AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="域名包含子域名。受限标签页会重定向，未提交的内容可能丢失。"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</local:DesktopWindow>

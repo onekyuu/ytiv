@@ -72,7 +72,7 @@ async function setup(t, initial = state, nativeHost) {
   const userData = isolated ? join(sandbox, "browser") : profile;
   context = await chromium.launchPersistentContext(userData, {
     channel: "chromium",
-    headless: true,
+    headless: process.env.YTIV_HEADED !== "1",
     executablePath: process.env.CHROME_FOR_TESTING || chromium.executablePath(),
     args: [
       "--host-resolver-rules=MAP * ~NOTFOUND",
@@ -114,7 +114,7 @@ test("top-level visits and external links are redirected without breaking embeds
   await page.waitForURL(blocked);
 });
 
-test("a policy switch scans both windows and unloads the playing document", async (t) => {
+test("a policy switch preserves background playback until window focus", async (t) => {
   const { page, context, publish } = await setup(t, { ...clear, revision: 0 });
   await page.goto("https://chatgpt.com/");
   const video = await context.newPage();
@@ -144,14 +144,52 @@ test("a policy switch scans both windows and unloads the playing document", asyn
     () => document.querySelector("video").currentTime > 0.15,
   );
   await publish({ ...state, mode: "allow", domains: ["chatgpt.com"] });
-  await Promise.all([video.waitForURL(blocked), other.waitForURL(blocked)]);
+  await other.waitForURL(blocked);
+  assert.equal(video.url(), address);
+  const position = await player.evaluate((el) => el.currentTime);
+  await video.waitForFunction(
+    (start) => document.querySelector("video").currentTime > start + 0.1,
+    position,
+  );
+  if (process.env.YTIV_HEADED === "1") {
+    await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: "https://www.youtube.com/*" });
+      await chrome.windows.update(tab.windowId, { focused: true });
+    });
+  } else {
+    // Headless Chrome has no desktop window activation. Select the video explicitly.
+    await other.close();
+    await page.bringToFront();
+    await video.bringToFront();
+  }
+  await video.waitForURL(blocked);
   await assert.rejects(
     player.evaluate((el) => el.currentTime),
     /destroyed|disposed|context|navigation/i,
   );
   assert.equal(page.url(), "https://chatgpt.com/");
   assert.equal(await video.locator("video").count(), 0);
-  assert.equal(context.pages().length, 3);
+  assert.equal(context.pages().length, process.env.YTIV_HEADED === "1" ? 3 : 2);
+});
+
+test("background navigation waits for activation and foreground grants expire", async (t) => {
+  const { page, context, publish } = await setup(t);
+  const front = await context.newPage();
+  await front.goto("https://chatgpt.com/");
+  await page.goto(address);
+  await front.goto("https://music.youtube.com/");
+  await front.waitForURL(blocked);
+  assert.equal(page.url(), address);
+  await page.bringToFront();
+  await page.waitForURL(blocked);
+  await publish({
+    ...state,
+    revision: 2,
+    grants: { "www.youtube.com": Date.now() + 3500 },
+  });
+  await page.getByRole("button", { name: "返回原网站" }).click();
+  await page.waitForURL(address);
+  await page.waitForURL(blocked);
 });
 
 test("return stays locked across modes and restores only the clicked tab", async (t) => {
@@ -208,7 +246,13 @@ test("unlock sends only this hostname, and expiry rechecks the open tab", async 
   const sibling = await context.newPage();
   await sibling.goto("https://music.youtube.com/");
   await sibling.waitForURL(blocked);
-  await page.waitForURL(blocked, { timeout: 6500 });
+  await sibling.waitForFunction(async () => {
+    const { snapshot } = await chrome.storage.session.get("snapshot");
+    return !snapshot.grants["www.youtube.com"];
+  });
+  assert.equal(page.url(), address);
+  await page.bringToFront();
+  await page.waitForURL(blocked);
 });
 
 if (process.env.YTIV_TEST_CHROME === "1") {
@@ -337,7 +381,15 @@ test("popup describes incognito and profile limits without restricting a second 
   const { page } = await setup(t);
   await page.goto(address);
   await page.waitForURL(blocked);
+  assert.equal(
+    await page.locator("header img").evaluate((el) => el.naturalWidth),
+    128,
+  );
   await page.goto(extension + "popup.html");
+  assert.equal(
+    await page.locator("h2 img").evaluate((el) => el.naturalWidth),
+    128,
+  );
   await page.getByText(/已连接到 Ytiv/).waitFor();
   await page.getByText(/无痕窗口未授权/).waitFor();
   await page.getByText(/每个 Chrome 配置文件/).waitFor();
@@ -415,6 +467,7 @@ if (process.env.YTIV_TEST_PAIR === "1") {
     const { page, context } = await setup(t, state, host);
     const chat = await context.newPage();
     await chat.goto("https://chatgpt.com/");
+    await page.bringToFront();
     await page.goto(address);
     assert.equal(page.url(), address);
     for (let segment = 0; segment < 2; segment++) {

@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { stageNative, verifyChrome, collect } from "../scripts/artifacts.mjs";
+import { versionFor } from "../scripts/version.mjs";
+
+const version = versionFor("v1.2.3-beta.4");
+const origin = { sha: "a".repeat(40), run: "123", version };
+function folder(t) {
+  const dir = mkdtempSync(join(tmpdir(), "ytiv-assets-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test("packaged extension requires the shared identity, compiled worker, icons and version", (t) => {
+  const dir = folder(t);
+  const chrome = new URL("../../extensions/chrome/", import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL("manifest.json", chrome)));
+  manifest.version = version.numeric;
+  for (const file of [
+    "worker.js",
+    "platform.js",
+    "blocked.html",
+    "popup.html",
+    "icon-32.png",
+    "icon-64.png",
+    "icon-128.png",
+  ]) {
+    writeFileSync(join(dir, file), "asset");
+  }
+  const save = () =>
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest));
+  save();
+  verifyChrome(dir, version.numeric);
+  assert.throws(() => verifyChrome(dir, "1.2.3.5"));
+  const key = manifest.key;
+  manifest.key = "other";
+  save();
+  assert.throws(() => verifyChrome(dir, version.numeric));
+  manifest.key = key;
+  save();
+  rmSync(join(dir, "icon-64.png"));
+  assert.throws(() => verifyChrome(dir, version.numeric));
+});
+
+test("reject missing or wrong checksum before staging a native package", (t) => {
+  const dir = folder(t);
+  writeFileSync(join(dir, "Ytiv-1.2.3.dmg"), "sample");
+  const stage = () => stageNative("mac", dir, join(dir, "staged"), origin);
+  assert.throws(stage);
+  writeFileSync(join(dir, "Ytiv-1.2.3.dmg.sha256"), "invalid");
+  assert.throws(stage);
+});
+
+test("Windows requires the real installer rather than the staging directory", (t) => {
+  const dir = folder(t);
+  writeFileSync(join(dir, "Ytiv.Desktop.exe"), "stage-only");
+  assert.throws(() => stageNative("windows", dir, join(dir, "out"), origin));
+  const name = "Ytiv-1.2.3-beta.4-win-x64.exe";
+  writeFileSync(join(dir, name), "stage-only");
+  writeFileSync(
+    join(dir, name + ".sha256"),
+    createHash("sha256").update("stage-only").digest("hex") + "  " + name,
+  );
+  assert.throws(() => stageNative("windows", dir, join(dir, "out"), origin));
+});
+
+function pair(t) {
+  const dir = folder(t);
+  for (const [platform, name] of [
+    ["mac", "Ytiv-1.2.3.dmg"],
+    ["windows", "Ytiv-1.2.3-beta.4-win-x64.exe"],
+  ]) {
+    const data = Buffer.alloc(1024);
+    if (platform === "mac") data.write("koly", 512);
+    else {
+      data.write("MZ");
+      data.writeUInt32LE(128, 60);
+      data.write("PE", 128);
+    }
+    const digest = createHash("sha256").update(data).digest("hex");
+    const hash = platform === "windows" ? digest.toUpperCase() : digest;
+    writeFileSync(join(dir, name), data);
+    writeFileSync(join(dir, name + ".sha256"), hash + "  " + name + "\n");
+    stageNative(platform, dir, join(dir, "native-" + platform), origin);
+  }
+  return dir;
+}
+
+test("collect exactly four verified files from one commit and run", (t) => {
+  const dir = pair(t);
+  assert.equal(collect(dir, origin).length, 4);
+  assert.throws(() => collect(dir, { ...origin, sha: "b".repeat(40) }));
+  assert.throws(() => collect(dir, { ...origin, run: "124" }));
+  assert.throws(() =>
+    collect(dir, { ...origin, version: versionFor("v1.2.3") }),
+  );
+});
+
+test("a missing or modified package fails the whole build", (t) => {
+  const dir = pair(t);
+  const path = join(dir, "native-mac/Ytiv-1.2.3-beta.4-macOS.dmg");
+  writeFileSync(path, "edited");
+  assert.throws(() => collect(dir, origin));
+  rmSync(path);
+  assert.throws(() => collect(dir, origin));
+});

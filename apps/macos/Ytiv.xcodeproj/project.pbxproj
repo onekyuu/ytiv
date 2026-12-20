@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		016D67204F8F809D4D2A58A8 /* OutlookCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A89C012A0A72ABFD8026D086 /* OutlookCalendar.swift */; };
 		042579CAACF46B40EBBF28F9 /* CloudRefreshPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8478947D75E7026FFCC6AC41 /* CloudRefreshPolicy.swift */; };
+		042C1F8F5332FDE454C7A255 /* focus-reminders.json in Resources */ = {isa = PBXBuildFile; fileRef = 445B4614A639BF393C256C17 /* focus-reminders.json */; };
 		05385296E7DAC7CE0A99DCDB /* LaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1FB968721F9B48AF264935 /* LaunchTests.swift */; };
 		13128C5D870E20FD32E2D4CF /* FocusMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */; };
 		15B17005F43F96AF44FD1595 /* ProfileLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7231403481DA31C0E8ECFA /* ProfileLibrary.swift */; };
@@ -49,6 +50,7 @@
 		A34E8C828C2FC49A41587A8D /* AppInterceptionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F14DDB59A88091FB8D5D123 /* AppInterceptionTests.swift */; };
 		A3600CE777F7849E72B85B5B /* ProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 788128E54CCCA37A5864B4CD /* ProviderTests.swift */; };
 		A4E89760C018E884951B9859 /* CalendarProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */; };
+		A7AB84EDB09E639DFCA2859A /* FocusNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6314E27CBCF58516753C9863 /* FocusNotifications.swift */; };
 		A826552A100B07A8931A8C31 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478D0D2A1416387F9305EBC5 /* Bridge.swift */; };
 		A8809EDCB9DBCE92CA5099AC /* NotionCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F97AE70949EE3B1AEDE446 /* NotionCalendar.swift */; };
 		B211EB7C9701CF7682A43EC8 /* CalendarInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E0BEEF763E3EA683560C55 /* CalendarInput.swift */; };
@@ -67,6 +69,7 @@
 		D715C2163F05936EBF6CF502 /* ProfileWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3F0A16FA1A099FE11F9873 /* ProfileWindowTests.swift */; };
 		D9FDF54FEB676D71D5580B8B /* CalendarWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 548CF2D6645CF7681A228E0B /* CalendarWindow.swift */; };
 		DC3C4134EC523D3AC2AEE31E /* YtivTestPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90F8CEA9BE51847DD52A930 /* YtivTestPad.swift */; };
+		F370A8176C14C06E67B9BAFC /* FocusReminderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2530A1FBB7F4F8DFF50DD14 /* FocusReminderTests.swift */; };
 		FAEB919572FFA091956F4F66 /* CalendarKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC2BD55279A2BA3633395FE8 /* CalendarKeychain.swift */; };
 		FE994102A4D1C31E66A2EF2C /* FocusMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19EF6AB938F2BB8A424FEA2E /* FocusMonitorTests.swift */; };
 		FF3C764690353C1494522D3F /* LoginItemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7652B48FC9C5D448010C6D5F /* LoginItemTests.swift */; };
@@ -117,6 +120,7 @@
 		2F06BB92AA260A0AF8EF2B4B /* chrome-protocol.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "chrome-protocol.json"; sourceTree = "<group>"; };
 		3D2A1B676C35A8E67571BB83 /* HostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostTests.swift; sourceTree = "<group>"; };
 		3F1FB968721F9B48AF264935 /* LaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchTests.swift; sourceTree = "<group>"; };
+		445B4614A639BF393C256C17 /* focus-reminders.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "focus-reminders.json"; sourceTree = "<group>"; };
 		45F8918AC3A8B59A2A35FE27 /* Ytiv.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ytiv.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		46A34AB40D5E7909A2595C3D /* YtivTestPad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YtivTestPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		478D0D2A1416387F9305EBC5 /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
@@ -127,6 +131,7 @@
 		551FA6DBA20CD5AF2DCB06BF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		5B09C1B4DC25CA89DEF2DBA6 /* calendars */ = {isa = PBXFileReference; lastKnownFileType = folder; name = calendars; path = ../../fixtures/calendars; sourceTree = SOURCE_ROOT; };
 		5EEECD57C1156D39AEB4AD5F /* FocusCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FocusCore; path = ../../packages/FocusCore; sourceTree = SOURCE_ROOT; };
+		6314E27CBCF58516753C9863 /* FocusNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusNotifications.swift; sourceTree = "<group>"; };
 		65122DB8F3403CFCA7F4E12E /* CalendarAuthorization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAuthorization.swift; sourceTree = "<group>"; };
 		693FF7D5C44FE29B76B8D37D /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 		6F92E7BE5AEFC99C3166CB9D /* CalendarPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPicker.swift; sourceTree = "<group>"; };
@@ -159,6 +164,7 @@
 		C7D6B31D5D01B4C90086BC73 /* LiveCalendarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCalendarTests.swift; sourceTree = "<group>"; };
 		CBF27CAF93B3610A6168D13E /* YtivApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YtivApp.swift; sourceTree = "<group>"; };
 		CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusMonitor.swift; sourceTree = "<group>"; };
+		D2530A1FBB7F4F8DFF50DD14 /* FocusReminderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusReminderTests.swift; sourceTree = "<group>"; };
 		D5A0879F57B958DA73893489 /* SetupGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupGuide.swift; sourceTree = "<group>"; };
 		D90F8CEA9BE51847DD52A930 /* YtivTestPad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YtivTestPad.swift; sourceTree = "<group>"; };
 		DC2BD55279A2BA3633395FE8 /* CalendarKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarKeychain.swift; sourceTree = "<group>"; };
@@ -199,6 +205,7 @@
 				E526F5F5EAFEDD1E8B2016A5 /* ChromeInstallationTests.swift */,
 				1B4714D4C1972E9005A78AF7 /* CloudCalendarTests.swift */,
 				19EF6AB938F2BB8A424FEA2E /* FocusMonitorTests.swift */,
+				D2530A1FBB7F4F8DFF50DD14 /* FocusReminderTests.swift */,
 				3D2A1B676C35A8E67571BB83 /* HostTests.swift */,
 				3F1FB968721F9B48AF264935 /* LaunchTests.swift */,
 				C7D6B31D5D01B4C90086BC73 /* LiveCalendarTests.swift */,
@@ -229,6 +236,7 @@
 			isa = PBXGroup;
 			children = (
 				2F06BB92AA260A0AF8EF2B4B /* chrome-protocol.json */,
+				445B4614A639BF393C256C17 /* focus-reminders.json */,
 			);
 			name = fixtures;
 			path = ../../fixtures;
@@ -281,6 +289,7 @@
 				8478947D75E7026FFCC6AC41 /* CloudRefreshPolicy.swift */,
 				FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */,
 				CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */,
+				6314E27CBCF58516753C9863 /* FocusNotifications.swift */,
 				4C6E5E3936E1C8F362E2FC39 /* GoogleCalendar.swift */,
 				F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */,
 				551FA6DBA20CD5AF2DCB06BF /* Info.plist */,
@@ -478,6 +487,7 @@
 			files = (
 				9601F4D179681DE5777B7823 /* calendars in Resources */,
 				D0E15ABD19DC81D46D8C4BB7 /* chrome-protocol.json in Resources */,
+				042C1F8F5332FDE454C7A255 /* focus-reminders.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -557,6 +567,7 @@
 				3A0CBC2B22F2D18E764E29A1 /* ChromeInstallationTests.swift in Sources */,
 				2A15C118D6E06098AFE71B3B /* CloudCalendarTests.swift in Sources */,
 				FE994102A4D1C31E66A2EF2C /* FocusMonitorTests.swift in Sources */,
+				F370A8176C14C06E67B9BAFC /* FocusReminderTests.swift in Sources */,
 				18D450F10848F2AEDC4D37A4 /* HostTests.swift in Sources */,
 				05385296E7DAC7CE0A99DCDB /* LaunchTests.swift in Sources */,
 				C82FA844DE27114DB4C254E4 /* LiveCalendarTests.swift in Sources */,
@@ -604,6 +615,7 @@
 				042579CAACF46B40EBBF28F9 /* CloudRefreshPolicy.swift in Sources */,
 				895399CD4D66EB9065C4976A /* EndSessionSheet.swift in Sources */,
 				13128C5D870E20FD32E2D4CF /* FocusMonitor.swift in Sources */,
+				A7AB84EDB09E639DFCA2859A /* FocusNotifications.swift in Sources */,
 				BBB59C9358D031FA2815DFE8 /* GoogleCalendar.swift in Sources */,
 				842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */,
 				D1E0EAC2DB84F007054CB431 /* LoginItem.swift in Sources */,

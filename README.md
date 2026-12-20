@@ -10,6 +10,8 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母。
 - 为 **桌面应用**和 **Chrome 网站**分别设置黑名单或白名单。Ytiv 会尝试隐藏受限的前台应用，保留进程和未保存的内容。
 - 需要短暂访问时，可以**临时放行**单个应用或网站，默认持续 3 分钟。也可以**提前结束**本次专注，后续重复日程不受影响。
 
+第四阶段开发版已加入[聚焦标签页拦截](openspec/changes/refine-chrome-focused-tab-blocking/tasks.md)和[专注结束提醒](openspec/changes/add-focus-end-notifications/tasks.md)。后台页面保留原状，切回时检查。连续日程会提示切换。已发布的旧版本不包含这些变更。
+
 ## 安装
 
 ### macOS 14 及以上版本（Apple 芯片和 Intel）
@@ -20,7 +22,7 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母。
 
 ### Windows 11 x64
 
-按 [Windows 安装说明](docs/windows-installation.md)构建并运行当前用户安装包。安装包未签名，请核对来源和 SHA256 校验值。部分[真实环境验收](openspec/changes/add-windows-desktop/tasks.md)仍在进行中。
+第四阶段仅提供精简版。按 [Windows 安装说明](docs/windows-installation.md)构建并运行当前用户安装包。缺少 .NET 10 桌面运行时 x64 时，安装器会征求同意并引导安装。安装包未签名，请核对来源和 SHA256 校验值。部分[真实环境验收](openspec/changes/add-windows-desktop/tasks.md)仍在进行中。
 
 ## 快速开始
 
@@ -50,6 +52,8 @@ macOS v0.2.0 安装包未配置 Google 和 Microsoft 客户端 ID。使用这两
 更多 Mac 操作见[macOS 使用指南](docs/usage.md)，包括日历刷新、离线行为、临时放行和连接恢复。
 
 ## 构建与测试
+
+双平台内测包、版本标签和 GitHub Release 草稿的操作见[双平台构建与发布](docs/release.md)。
 
 Windows 用户请按 [Windows 开发说明](docs/windows-development.md#4-还原构建和测试)使用 .NET 10 SDK 构建并测试。
 

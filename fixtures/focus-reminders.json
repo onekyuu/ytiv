@@ -1,0 +1,9 @@
+[
+  {"id":"before","at":59,"expected":[]},
+  {"id":"end","at":60,"expected":["学习"]},
+  {"id":"same","at":60,"next":"学习","expected":["学习","学习"]},
+  {"id":"switch","at":60,"next":"练习","expected":["学习","练习"]},
+  {"id":"covered","at":40,"next":"练习","expected":[]},
+  {"id":"wake","at":360,"expected":["学习"]},
+  {"id":"late","at":361,"expected":[]}
+]

@@ -26,25 +26,6 @@ header {
   gap: 0.55rem;
 }
 
-.clock {
-  border: 3px solid;
-  border-radius: 50%;
-  height: 1.25rem;
-  position: relative;
-  width: 1.25rem;
-}
-
-.clock::before {
-  border-bottom: 2px solid;
-  border-left: 2px solid;
-  content: "";
-  height: 35%;
-  left: 45%;
-  position: absolute;
-  top: 14%;
-  width: 25%;
-}
-
 h1 {
   font-size: clamp(1.75rem, 5vw, 2.5rem);
   font-weight: 600;

@@ -2,7 +2,10 @@
 AppId=local.ytiv.windows
 AppName=Ytiv
 AppVersion={#ProductVersion}
-VersionInfoVersion=0.3.0.0
+VersionInfoVersion={#NumericVersion}
+VersionInfoTextVersion={#NumericVersion}
+VersionInfoProductVersion={#NumericVersion}
+VersionInfoProductTextVersion={#ProductVersion}
 DefaultDirName={localappdata}\Programs\Ytiv
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -13,7 +16,8 @@ MinVersion=10.0.22000
 CloseApplications=no
 RestartApplications=no
 OutputBaseFilename=Ytiv-{#ProductVersion}-win-x64
-Compression=zip/1
+Compression=lzma2/ultra64
+SolidCompression=yes
 UninstallDisplayIcon={app}\Ytiv.Desktop.exe
 
 [Files]
@@ -21,9 +25,11 @@ Source: "{#SourceRoot}\Ytiv.Desktop\Ytiv.Desktop.exe"; DestDir: "{tmp}\payload";
 Source: "{#SourceRoot}\Ytiv.Host\Ytiv.Host.exe"; DestDir: "{tmp}\payload"; Flags: deleteafterinstall
 Source: "{#SourceRoot}\Chrome\*"; DestDir: "{tmp}\payload\Chrome"; Flags: deleteafterinstall
 Source: "{#SourceRoot}\Chrome\manifest.json"; DestDir: "{tmp}"; DestName: "ytiv-ready.json"; Flags: deleteafterinstall; AfterInstall: ActivateRelease
+Source: "{#SourceRoot}\RuntimeSetup\Ytiv.RuntimeSetup.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceRoot}\RuntimeSetup\Ytiv.RuntimeSetup.exe.config"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Ytiv"; Filename: "{app}\Ytiv.Desktop.exe"
+Name: "{userprograms}\Ytiv"; Filename: "{app}\Ytiv.Desktop.exe"; AppUserModelID: "Ytiv.Desktop"
 
 [UninstallDelete]
 Type: files; Name: "{app}\Ytiv.Desktop.exe"
@@ -32,6 +38,33 @@ Type: files; Name: "{app}\Ytiv.Host.exe"
 Type: dirifempty; Name: "{app}\Chrome"
 
 [Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Helper, Args: String;
+  Code: Integer;
+begin
+  Result := '需要 .NET 10 Desktop Runtime x64，请安装或修复后重试。';
+  Helper := ExpandConstant('{tmp}\Ytiv.RuntimeSetup.exe');
+  if not FileExists(Helper + '.config') then ExtractTemporaryFile('Ytiv.RuntimeSetup.exe.config');
+  if not FileExists(Helper) then ExtractTemporaryFile('Ytiv.RuntimeSetup.exe');
+  Args := '';
+  if WizardSilent then Args := '--silent';
+  if not Exec(Helper, Args, '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code) then Exit;
+  if Code = 0 then Result := ''
+  else if Code = 3010 then
+    Result := '请先重启系统，再重新运行 Ytiv 安装器。';
+end;
+
+function InitializeUninstall: Boolean;
+var
+  Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{app}\Ytiv.RuntimeSetup.exe'), '--uninstall --silent',
+    '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+  if not Result and not UninstallSilent then
+    MsgBox('清理前请先手动修复 .NET 10 桌面运行时 x64 和 Ytiv 安装。', mbError, MB_OK);
+end;
+
 procedure ActivateRelease;
 var
   Code: Integer;

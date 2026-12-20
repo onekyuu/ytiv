@@ -11,9 +11,13 @@ if [[ ! -x "$chrome/node_modules/.bin/tsc" ]]; then
   npm --prefix "$chrome" ci --ignore-scripts --no-audit --no-fund
 fi
 npm --prefix "$chrome" test
+version_settings=()
+if [[ -n "${YTIV_RELEASE:-}" ]]; then
+  version_settings=("MARKETING_VERSION=${YTIV_BASE:?}" "CURRENT_PROJECT_VERSION=${YTIV_BUILD:?}")
+fi
 xcodebuild -quiet -project Ytiv.xcodeproj -scheme Ytiv -configuration Release \
   -destination "generic/platform=macOS" -derivedDataPath "$work/DerivedData" \
-  ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' CODE_SIGN_IDENTITY=- build
+  ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' CODE_SIGN_IDENTITY=- ${version_settings[@]+"${version_settings[@]}"} build
 
 stage="$work/image"
 app="$stage/Ytiv.app"

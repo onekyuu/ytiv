@@ -2,6 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    <link rel="icon" href="icon-32.png" />
     <title>Ytiv</title>
     <style>
       body {
@@ -13,6 +14,9 @@
         color: #193b34;
       }
       h2 {
+        align-items: center;
+        display: flex;
+        gap: 8px;
         margin: 0;
       }
       button {
@@ -30,7 +34,10 @@
     <script type="module" src="popup.js"></script>
   </head>
   <body>
-    <h2>Ytiv</h2>
+    <h2>
+      <img src="icon-128.png" alt="" width="36" height="36" />
+      Ytiv
+    </h2>
     <p role="status">正在连接本机客户端…</p>
     <p class="coverage"></p>
     <p>每个 Chrome 配置文件都需单独安装并启用扩展。</p>

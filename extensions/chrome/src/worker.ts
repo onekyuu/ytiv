@@ -20,14 +20,25 @@ function checkTab(id: number): Promise<void> {
   return work;
 }
 
+async function focusedTab() {
+  // Chrome still remembers its last window when another app has focus.
+  const [window, [tab]] = await Promise.all([
+    chrome.windows.getLastFocused(),
+    chrome.tabs.query({ active: true, lastFocusedWindow: true }),
+  ]);
+  if (window.focused && window.id === tab?.windowId) return tab;
+}
+
 async function redirectIfNeeded(id: number) {
   await ready;
-  const tab = await chrome.tabs.get(id);
+  const tab = await focusedTab();
+  if (tab?.id !== id) return;
   const address = tab.pendingUrl || tab.url;
   if (!address || !isRestricted(state, address, Date.now())) return;
   await chrome.storage.session.set({ [tabKey(id)]: address });
-  const current = await chrome.tabs.get(id);
+  const current = await focusedTab();
   if (
+    current?.id !== id ||
     (current.pendingUrl || current.url) !== address ||
     !isRestricted(state, address, Date.now())
   )
@@ -35,32 +46,33 @@ async function redirectIfNeeded(id: number) {
   await chrome.tabs.update(id, { url: blockedPage });
 }
 
-chrome.tabs.onUpdated.addListener((id, change) => {
-  if (change.url || change.status === "loading") {
+chrome.tabs.onUpdated.addListener((id, change, tab) => {
+  if (tab.active && (change.url || change.status === "loading")) {
     void checkTab(id).catch(() =>
       console.warn("Ytiv: tab unavailable during navigation"),
     );
   }
 });
 
-async function scanTabs() {
-  const tabs = await chrome.tabs.query({});
-  await Promise.all(
-    tabs.map(async (tab) => {
-      if (tab.id !== undefined)
-        await checkTab(tab.id).catch(() =>
-          console.warn("Ytiv: tab closed during scan"),
-        );
-    }),
-  );
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  void checkTab(tabId).catch(() => console.warn("Ytiv: tab unavailable"));
+});
+
+async function checkFocusedTab() {
+  const tab = await focusedTab();
+  if (tab?.id !== undefined) await checkTab(tab.id);
 }
+
+chrome.windows.onFocusChanged.addListener((id) => {
+  if (id !== chrome.windows.WINDOW_ID_NONE) refreshFocus();
+});
 
 let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
 
 const expiryAlarm = "ytiv-expiry";
 
-function refreshTabs() {
-  void scanTabs().catch(() => console.warn("Ytiv: tab scan unavailable"));
+function refreshFocus() {
+  void checkFocusedTab().catch(() => console.warn("Ytiv: focus unavailable"));
 }
 
 function onDeadline() {
@@ -100,7 +112,7 @@ function onDeadline() {
     .create(expiryAlarm, { when: next })
     .catch(() => console.warn("Ytiv: alarm unavailable"));
   deadlineTimer = setTimeout(onDeadline, Math.min(next - now, 2_147_483_647));
-  refreshTabs();
+  refreshFocus();
 }
 
 async function restore() {

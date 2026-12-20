@@ -14,6 +14,7 @@ struct YtivApp: App {
       )
       .environment(runtime.calendarSources)
       .environment(runtime.calendarInput)
+      .environment(runtime.notifications)
       .onAppear { runtime.openMain = { openWindow(id: "main") } }
     }
     .defaultSize(width: 840, height: 570)

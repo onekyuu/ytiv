@@ -82,7 +82,7 @@ openspec.cmd instructions apply --change add-windows-desktop --json
 在仓库根目录运行。首次安装依赖需要访问 npm 仓库或已有本地缓存，后面的样例检查与类型检查不访问真实日历。
 
 ```powershell
-node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
+node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','focus-reminders','domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
 Push-Location .\extensions\chrome
 try {
     npm.cmd ci --ignore-scripts --no-audit --no-fund
@@ -95,7 +95,7 @@ try {
 git status --short
 ```
 
-预期输出 7 个样例名，类型检查成功，干净检出中没有新增 Git 变更。继续执行 `npm.cmd --prefix extensions/chrome test` 检查 Node 构建、扩展 ID 与平台选择。Mac 联调需要 Bash 和 Xcode。
+预期输出 8 个样例名，类型检查成功，干净检出中没有新增 Git 变更。继续执行 `npm.cmd --prefix extensions/chrome test` 检查 Node 构建、扩展 ID 与平台选择。Mac 联调需要 Bash 和 Xcode。
 
 ## 4. 还原、构建和测试
 
@@ -118,14 +118,14 @@ try {
 | 项目（相对 apps/windows） | Debug 输出或检查项 |
 | --- | --- |
 | `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，包含唯一决策、快照、名单和会话解除 |
-| `Ytiv.Desktop` | `bin/Debug/net10.0-windows/Ytiv.Desktop.exe`，WPF 模式管理、托盘与状态窗口 |
+| `Ytiv.Desktop` | `bin/Debug/net10.0-windows10.0.19041.0/Ytiv.Desktop.exe`，WPF 模式管理、托盘与状态窗口 |
 | `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，校验扩展来源和二进制帧，连接当前用户会话的桌面管道 |
 | `tests/Ytiv.Core.Tests` | 32 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
-| `tests/Ytiv.Offline.Tests` | 81 项常规测试、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
+| `tests/Ytiv.Offline.Tests` | 87 项常规测试（含第四阶段 6 项提醒测试）、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
 | `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
 | `tests/Ytiv.Interactive.Tests` | 27 项，默认发现并跳过，显式启用后只操作专用窗口和菜单 |
 
-第 8 组基线应发现三个测试程序集，默认通过 113 项，跳过 27 个交互用例与 1 个真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
+第四阶段包含四个测试程序集（增加 22 项引导测试），预期默认通过 141 项，跳过 27 个交互用例与 1 个真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
 
 同一来源持续复用一个 `FocusSchedule`。用 `Evaluate` 传入完整实例、按顺序排列的模式和当前绝对时刻，重复事件的每次实例使用独立稳定键。切换来源时新建调度器。调用解除方法前先更新日程，使用同一单调时钟提供 `elapsed`，按当前目标的规范应用标识或准确主机名查询许可。长按中断或用户取消时调用 `CancelRequest`。提前结束仅在用户确认时调用 `ConfirmEnd`，其返回值已包含重新选择的结果。
 
@@ -143,6 +143,27 @@ try {
 ```
 
 构建后核对 `git status --short --untracked-files=all`。工程、测试和合成夹具应受版本控制，`bin`、`obj`、`TestResults`、IDE 用户文件和本地 `*.local.json` 不入库。凭据和授权文件保存在仓库外，禁止把个人配置放进夹具目录。
+
+### 精简版发布检查
+
+在安装 .NET 10 SDK、Node 24、npm 和 PowerShell 7 的 Mac 或 Windows 上，从仓库根目录执行以下命令。
+
+```powershell
+npm --prefix extensions/chrome ci
+pwsh -NoProfile -File apps/windows/installer/build.ps1 -StageOnly
+```
+
+脚本复跑扩展测试，以框架依赖的单文件方式分别发布两个 win-x64 程序，检查文件数量、架构和体积，并打印临时发布目录。桌面程序的 40 MiB 和宿主的 2 MiB 是防止意外带回运行时的构建检查值，升级依赖后需对照实测重新评估。Windows 还会检查版本并报告签名状态。
+
+`-StageOnly` 只生成安装器输入。完整安装器与 SHA256 仍按[安装说明](windows-installation.md)在 Windows 上使用 Inno Setup 6.7.3 构建。请在干净账号分别验证缺少桌面运行时、仅安装 x86 或其他主版本时的提示，以及安装 x64 正式版后的启动、Chrome 探测与同步、升级和卸载。
+
+### 运行时引导维护
+
+安装前的 Ytiv.RuntimeSetup.exe 使用 Windows 11 内置的 .NET Framework 4.8 系列。安装器在写入前临时提取它，并保留一份供卸载时只读检测。主程序和宿主仍依赖系统的 .NET 10。离线测试用合成响应和替代签名、进程入口，不执行真实安装。
+
+更新补丁时，查看[微软 10.0 发行元数据](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json)中正式版 windowsdesktop 的 win-x64 EXE。核对微软 HTTPS 地址、文件长度、SHA-512 和 Windows 上的 Authenticode 有效签名及微软组织名，更新 RuntimeGuide.cs 中的 Version、InstallerSize、Sha512 和独立测试中的地址。同步更新安装说明的下载量。禁止把下载文件加入仓库。
+
+在 apps/windows 运行 `dotnet test tests/Ytiv.RuntimeSetup.Tests`。用可还原的 Windows 账号验证首次安装、已有运行时离线、静默缺失、拒绝提权、重启后继续、手动复检、升级和卸载。未验证的分支保留在[任务记录](../openspec/changes/reduce-windows-installer-size/tasks.md)。
 
 ## 5. 平台边界和联调
 

@@ -1,0 +1,87 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.22.2
+      - run: npm --prefix .github ci --ignore-scripts
+      - run: npm --prefix .github run validate
+      - run: npm --prefix .github test
+      - name: Chrome extension
+        working-directory: extensions/chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          node_modules/.bin/tsc --noEmit
+          npm run build
+          node --test --test-reporter=tap tests/*.test.js | tee "$RUNNER_TEMP/chrome.tap"
+          node ../../.github/scripts/results.mjs node "$RUNNER_TEMP/chrome.tap" Chrome
+
+  mac:
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.22.2
+      - name: Swift and macOS tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun swift test --package-path packages/FocusCore 2>&1 | tee "$RUNNER_TEMP/core.log"
+          node .github/scripts/results.mjs swift "$RUNNER_TEMP/core.log" FocusCore
+          npm --prefix extensions/chrome ci --ignore-scripts
+          npm --prefix extensions/chrome run build
+          xcodebuild -quiet -project apps/macos/Ytiv.xcodeproj -scheme Ytiv \
+            -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath apps/macos/build \
+            -resultBundlePath "$RUNNER_TEMP/mac.xcresult" test
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/mac.xcresult" > "$RUNNER_TEMP/mac.json"
+          node .github/scripts/results.mjs mac "$RUNNER_TEMP/mac.json" macOS
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.22.2
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.405
+      - name: Windows tests
+        working-directory: apps/windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet --version
+          dotnet build Ytiv.slnx
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($suite in 'Core','RuntimeSetup','Offline','Interactive') {
+            dotnet test "tests/Ytiv.$suite.Tests" --no-build --results-directory $env:RUNNER_TEMP --logger "trx;LogFileName=$suite.trx"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $kind = if ($suite -eq 'Interactive') { 'interactive' } else { 'dotnet' }
+            node ../../.github/scripts/results.mjs $kind "$env:RUNNER_TEMP/$suite.trx" "Windows $suite"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }

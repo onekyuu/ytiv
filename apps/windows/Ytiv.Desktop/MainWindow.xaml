@@ -185,6 +185,14 @@
                                    Text="先在「日程来源」中连接并选择日历。没有可用日程时不会启动专注。"/>
                         <Label Target="{Binding ElementName=Minutes}" Content="临时放行时长（分钟）" Padding="0,6"/>
                         <TextBox x:Name="Minutes" Width="120" HorizontalAlignment="Left"/>
+                        <TextBlock Text="专注提醒" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                        <CheckBox x:Name="EndNotifications" Content="专注结束时提醒" Margin="0,5"/>
+                        <CheckBox x:Name="NotificationSound" Content="播放提示音" Margin="0,5"/>
+                        <CheckBox x:Name="SwitchNotifications" Content="连续专注切换时提醒" Margin="0,5"
+                                  IsEnabled="{Binding IsChecked, ElementName=EndNotifications}"/>
+                        <Button Content="发送测试通知" Click="TestNotification" HorizontalAlignment="Left"/>
+                        <TextBlock x:Name="ReminderIssue" TextWrapping="Wrap" Foreground="#98451A"
+                                   AutomationProperties.LiveSetting="Polite"/>
                         <Button x:Name="SavePreferences" Content="保存设置(_S)" Click="SaveGeneral"
                                 HorizontalAlignment="Left" Margin="0,12"/>
                     </StackPanel>

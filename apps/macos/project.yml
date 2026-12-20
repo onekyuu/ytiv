@@ -49,6 +49,8 @@ targets:
       - path: ../../fixtures/calendars
         type: folder
         buildPhase: resources
+      - path: ../../fixtures/focus-reminders.json
+        buildPhase: resources
       - path: ../../fixtures/chrome-protocol.json
         buildPhase: resources
     dependencies:

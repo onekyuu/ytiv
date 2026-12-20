@@ -18,9 +18,11 @@ Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受�
 
 ## 数据与权限
 
-- `nativeMessaging` 连接本机宿主。`tabs` 获取顶层网址、检查所有授权窗口并更新受限标签页。扩展不向网页注入脚本。
+- `nativeMessaging` 连接本机宿主。`tabs` 获取顶层网址、仅重定向获授权且聚焦窗口中的选中受限标签页。后台导航和媒体播放保持原状，切回时复核。扩展不向网页注入脚本。
 - `storage` 在当前浏览器会话中保存规则和按标签标识区分的原网址，关闭标签时清理对应记录。`alarms` 唤醒后台进程重新核对截止时间。浏览器完全退出、扩展停用或重新加载后，会话数据可能丢失。
 - 未授权的无痕窗口和未启用的配置文件不受覆盖。桌面端收到某个配置的同步无法证明其他配置也受保护。
+
+构建时从 Mac 的 `apps/macos/Ytiv/Ytiv.icns` 提取内嵌的 32、64 和 128 像素 PNG，供工具栏、扩展管理页、弹窗和拦截页离线使用。两端安装包都应带上这三份文件。
 
 ## 本机协议
 
@@ -41,6 +43,7 @@ Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受�
 在此目录执行 `npm ci`、`npm test`。Windows 使用 `npm.cmd`。下列浏览器联调脚本使用 Mac 的目录注册方式，不可直接用作 Windows 宿主验收。Windows 请使用一次性账号和独立浏览器配置，核对没有同名注册再启用，完成后仅移除本次创建的文件与注册。浏览器测试使用 Playwright Core 和 Chrome for Testing，可通过 `CHROME_FOR_TESTING` 指定本机可执行文件，或用 `npx playwright-core install chromium` 准备匹配版本。网站内容由测试本地提供。
 
 - `npm run test:browser` 默认使用独立浏览器配置和 Mac 测试宿主。按 [Windows 联合回放](../../docs/windows-development.md#7-联合回放)设置 `YTIV_TEST_PORT=1`，可在临时扩展副本用合成端口覆盖导航、多窗口视频、手动返回、放行、重连与离线到期。此模式不验证原生宿主注册。
+- 在 Mac 上用 `YTIV_HEADED=1 node --test --test-name-pattern="policy switch" tests/chrome.integration.js` 验证两个真实窗口之间的焦点切换。无界面测试通过关闭前一窗口并选中后台标签复核。
 - `YTIV_TEST_CALENDAR=test npm run test:calendar` 使用[两段日程联合回放](../../docs/macos-development.md#两段日程联合回放)检查专注、休息和结束时的菜单栏、前台窗口及标签页。
 - `npm run test:connection` 保持 Mac 设置窗口打开，验证真实扩展连接、最后同步时间和关闭浏览器后的超时提示。
 - `npm run test:mac` 通过 Xcode 窗口测试启动模拟日程，使用真实宿主从网页申请放行并连续按住 31 秒。保持桌面解锁，运行期间请勿操作测试窗口。

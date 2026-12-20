@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Test.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../installer/RuntimeSetup/RuntimeGuide.cs" Link="RuntimeGuide.cs" />
+  </ItemGroup>
+</Project>

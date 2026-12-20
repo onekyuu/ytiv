@@ -4,6 +4,7 @@ import SwiftUI
 
 @MainActor
 final class AppRuntime: NSObject, NSApplicationDelegate {
+  let notifications = FocusNotifications.forApplication()
   let calendarSources: CalendarSources
   let library: ProfileLibrary
   let monitor: FocusMonitor
@@ -48,6 +49,9 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     #endif
     monitor = Self.makeMonitor(
       library: library, environment: environment, input: calendarInput)
+    monitor.onFocusEnd = { [notifications] ended, next in
+      Task { await notifications.notify(ended: ended, next: next) }
+    }
     monitor.usesEventKit = { [calendarSources] in calendarSources.appleEnabled }
     calendarSources.selectionChanged = { [weak monitor, weak calendarInput] in
       calendarInput?.reset()
@@ -138,7 +142,12 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
       self?.showStatus()
     }
     applicationGuard.start()
-    startup = Task { await monitor.start() }
+    startup = Task {
+      await monitor.start()
+      if !Task.isCancelled, calendarSources.enabled, notifications.enabled {
+        await notifications.requestPermission()
+      }
+    }
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

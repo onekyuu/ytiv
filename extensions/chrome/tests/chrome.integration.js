@@ -198,6 +198,11 @@ test("return stays locked across modes and restores only the clicked tab", async
   await page.waitForURL(blocked);
   await page.getByText("www.youtube.com", { exact: true }).waitFor();
   await page.getByText("面试", { exact: true }).waitFor();
+  assert.equal(
+    (await page.locator("header").textContent()).trim(),
+    "Your Time is Valuable",
+  );
+  assert.equal(await page.title(), "此网站暂时受限 · Your Time is Valuable");
   assert.ok(await page.locator("time").getAttribute("datetime"));
   const back = page.getByRole("button", { name: "返回原网站" });
   assert.equal(await back.isVisible(), false);
@@ -210,7 +215,7 @@ test("return stays locked across modes and restores only the clicked tab", async
   assert.equal(await back.isVisible(), false);
   await publish({ ...clear, revision: 3 });
   await back.waitFor();
-  assert.equal(await page.title(), "可以返回了 · Ytiv");
+  assert.equal(await page.title(), "可以返回了 · Your Time is Valuable");
   assert.equal(page.url(), blocked);
   await back.click();
   await page.waitForURL(address);
@@ -222,7 +227,7 @@ test("unlock sends only this hostname, and expiry rechecks the open tab", async 
   await page.goto(address);
   await page.waitForURL(blocked);
   await page.getByRole("button", { name: "申请临时放行" }).click();
-  await page.getByText(/请在 Ytiv/).waitFor();
+  await page.getByText(/请在 Your Time is Valuable/).waitFor();
   const requests = process.env.YTIV_TEST_PORT === "1"
     ? await context.serviceWorkers()[0].evaluate(() => globalThis.testRequests)
     : (await readFile(join(profile, "requests"), "utf8"))
@@ -264,7 +269,7 @@ if (process.env.YTIV_TEST_CHROME === "1") {
     await page.goto(address);
     await page.waitForURL(blocked, { timeout: 14000 });
     await page.getByRole("button", { name: "申请临时放行" }).click();
-    await page.getByText(/请在 Ytiv/).waitFor();
+    await page.getByText(/请在 Your Time is Valuable/).waitFor();
     await page
       .getByRole("button", { name: "返回原网站" })
       .click({ timeout: 45000 });
@@ -450,7 +455,8 @@ test("authorized incognito windows can display the local restriction page", asyn
     if (
       targetInfos.some(
         (item) =>
-          item.url === blocked && item.title === "此网站暂时受限 · Ytiv",
+          item.url === blocked &&
+          item.title === "此网站暂时受限 · Your Time is Valuable",
       )
     )
       return;

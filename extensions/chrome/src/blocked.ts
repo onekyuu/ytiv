@@ -1,3 +1,4 @@
+const brand = document.querySelector("header")!.textContent!.trim();
 const title = document.querySelector("h1")!;
 const site = document.querySelector(".site")!;
 const mode = document.querySelector(".mode")!;
@@ -20,15 +21,15 @@ async function refresh(action = "status") {
   }
   site.textContent = reply.host;
   title.textContent = reply.restricted ? "此网站暂时受限" : "可以返回了";
-  document.title = title.textContent + " · Ytiv";
+  document.title = `${title.textContent} · ${brand}`;
   notice.textContent = reply.restricted
     ? ""
     : "页面会留在这里，直到你选择返回。";
   if (reply.restricted) {
     if (action === "unlock") {
       notice.textContent = reply.accepted
-        ? "请在 Ytiv 填写理由并连续按住 30 秒。"
-        : "请求未送达或规则已变化，请检查 Ytiv 连接后重试。";
+        ? `请在 ${brand} 中填写理由并连续按住 30 秒。`
+        : `请求未送达或规则已变化，请检查 ${brand} 的连接后重试。`;
     }
     mode.textContent = reply.name;
     const deadline = new Date(reply.endMs);

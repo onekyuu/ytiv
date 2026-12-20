@@ -22,7 +22,7 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母。
 
 ### Windows 11 x64
 
-按 [Windows 安装说明](docs/windows-installation.md)构建并运行当前用户安装包。安装包未签名，请核对来源和 SHA256 校验值。部分[真实环境验收](openspec/changes/add-windows-desktop/tasks.md)仍在进行中。
+第四阶段仅提供精简版。请先安装 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)，再按 [Windows 安装说明](docs/windows-installation.md)构建并运行当前用户安装包。安装包未签名，请核对来源和 SHA256 校验值。部分[真实环境验收](openspec/changes/add-windows-desktop/tasks.md)仍在进行中。
 
 ## 快速开始
 

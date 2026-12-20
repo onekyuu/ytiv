@@ -144,6 +144,19 @@ try {
 
 构建后核对 `git status --short --untracked-files=all`。工程、测试和合成夹具应受版本控制，`bin`、`obj`、`TestResults`、IDE 用户文件和本地 `*.local.json` 不入库。凭据和授权文件保存在仓库外，禁止把个人配置放进夹具目录。
 
+### 精简版发布检查
+
+在安装 .NET 10 SDK、Node 24、npm 和 PowerShell 7 的 Mac 或 Windows 上，从仓库根目录执行以下命令。
+
+```powershell
+npm --prefix extensions/chrome ci
+pwsh -NoProfile -File apps/windows/installer/build.ps1 -StageOnly
+```
+
+脚本复跑扩展测试，以框架依赖的单文件方式分别发布两个 win-x64 程序，检查文件数量、架构和体积，并打印临时发布目录。桌面程序的 40 MiB 和宿主的 2 MiB 是防止意外带回运行时的构建检查值，升级依赖后需对照实测重新评估。Windows 还会检查版本并报告签名状态。
+
+`-StageOnly` 只生成安装器输入。完整安装器与 SHA256 仍按[安装说明](windows-installation.md)在 Windows 上使用 Inno Setup 6.7.3 构建。请在干净账号分别验证缺少桌面运行时、仅安装 x86 或其他主版本时的提示，以及安装 x64 正式版后的启动、Chrome 探测与同步、升级和卸载。
+
 ## 5. 平台边界和联调
 
 - **日历**　同一设备只使用一个来源。切换保留原授权和选择，切回有效账号不重复授权。Windows 支持 Google Calendar、Outlook 和 Notion 数据库定时页面。按[接口契约](../openspec/changes/add-cloud-calendar-sources/provider-contracts.md)和[来源切换规格](../openspec/changes/add-cloud-calendar-sources/specs/calendar-connections/spec.md)实现，使用 Windows 桌面回调和当前用户凭据保护。不要复制 Mac 的钥匙串或配置目录。

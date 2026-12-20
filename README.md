@@ -1,28 +1,50 @@
-# Ytiv
+# ![Your Time Is Valuable](design/readme-title.svg)
 
 Ytiv 是一款根据日历自动切换专注模式的桌面应用，支持 macOS 和 Windows。你可以为写作、学习或会议分别设置允许使用的应用和网站。日程开始时规则自动生效，结束时自动解除。
 
-Ytiv 取自 **Your Time Is Valuable** 的首字母。
+> [!IMPORTANT]
+> 本项目的所有代码和测试均由 AI 生成，无法保证软件没有 Bug 或其他质量问题。
+
+> [!NOTE]
+> **隐私声明**
+>
+> Ytiv 是一款本地专注工具。日程匹配、应用拦截和网站拦截都在本机完成，无需联网。Ytiv 不会将你的个人资料、日程内容、浏览记录或解锁理由上传给开发者。
+>
+> 如果你选择连接 Google 日历、Outlook 或 Notion，Ytiv 会联网访问相应服务以完成授权和读取日程。Windows 安装器也会在你同意后联网下载所需的 .NET 运行时。
 
 ## 功能
 
 - 按**日历名称**或日程标题、备注中的**标签**匹配模式。标签优先，同一时间只启用一个模式。
-- 为 **桌面应用**和 **Chrome 网站**分别设置黑名单或白名单。Ytiv 会尝试隐藏受限的前台应用，保留进程和未保存的内容。
+- 为**桌面应用**和 **Chrome 网站**分别设置黑名单或白名单。Ytiv 会尝试隐藏受限的前台应用，保留进程和未保存的内容。
 - 需要短暂访问时，可以**临时放行**单个应用或网站，默认持续 3 分钟。也可以**提前结束**本次专注，后续重复日程不受影响。
-
-第四阶段开发版已加入[聚焦标签页拦截](openspec/changes/refine-chrome-focused-tab-blocking/tasks.md)和[专注结束提醒](openspec/changes/add-focus-end-notifications/tasks.md)。后台页面保留原状，切回时检查。连续日程会提示切换。已发布的旧版本不包含这些变更。
+- Chrome 只拦截当前聚焦的标签页。后台页面和音视频保持原状，切回时再检查。
+- 专注自然结束或切换到下一项日程时，Ytiv 会发送系统通知。你可以在设置中关闭提醒或提示音。
 
 ## 安装
 
 ### macOS 14 及以上版本（Apple 芯片和 Intel）
 
-从 [GitHub Releases](https://github.com/onekyuu/ytiv/releases/latest) 下载 DMG，将 Ytiv 拖入「应用程序」，推出磁盘映像后打开 Ytiv。
+1. 从 [GitHub Releases](https://github.com/onekyuu/ytiv/releases/latest) 下载以 `-macOS.dmg` 结尾的安装包和对应的 `.sha256` 文件。
+2. 将两个文件放在同一目录，在该目录打开「终端」核对 SHA256。以 0.4.0 版为例，运行 `shasum -a 256 -c Ytiv-0.4.0-macOS.dmg.sha256`，确认结果为 `OK`。
+3. 打开 DMG，将 Ytiv 拖入「应用程序」。推出磁盘映像，再从「应用程序」中双击 Ytiv。
 
-当前安装包使用本地签名，未经 Apple 公证。若 macOS 阻止首次启动，请先核对下载来源和校验值，再参考 [Apple 的应用安全说明](https://support.apple.com/zh-cn/102445)。
+#### 首次打开时被 macOS 拦截怎么办？
+
+Ytiv 使用本地签名，未经 Apple 公证。如果系统提示无法验证开发者或无法检查 Ytiv 是否包含恶意软件，请先确认下载来源可信、校验通过，再按以下步骤单独允许 Ytiv 打开。
+
+1. 关闭警告窗口，保留「应用程序」中的 Ytiv。
+2. 点击屏幕左上角的苹果菜单，选择 **系统设置 → 隐私与安全性**。
+3. 向下滚动到 **安全性**，找到有关 Ytiv 的拦截提示，点击 **仍要打开**。如果先看到 **打开**，点击后再选 **仍要打开**。
+4. 按系统提示输入 Mac 登录密码并确认。如果再次出现警告，核对应用名称为 Ytiv 后点击 **打开**。
+
+按钮只在尝试打开后的一小时内显示。如果没看到，请回到「应用程序」再次双击 Ytiv，然后返回「隐私与安全性」查看。详见 [Apple 的操作指南](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。
+
+> [!WARNING]
+> 如果校验失败，或系统明确提示 Ytiv 已损坏、会损坏电脑或包含恶意软件，请停止安装。无需关闭 macOS 的安全保护。参见 [Apple 的安全提示说明](https://support.apple.com/zh-cn/102445)。
 
 ### Windows 11 x64
 
-第四阶段仅提供精简版。按 [Windows 安装说明](docs/windows-installation.md)构建并运行当前用户安装包。缺少 .NET 10 桌面运行时 x64 时，安装器会征求同意并引导安装。安装包未签名，请核对来源和 SHA256 校验值。部分[真实环境验收](openspec/changes/add-windows-desktop/tasks.md)仍在进行中。
+从 [GitHub Releases](https://github.com/onekyuu/ytiv/releases/latest) 下载以 `-win-x64.exe` 结尾的精简安装包和对应的 `.sha256` 文件。安装包未签名，请按 [Windows 安装说明](docs/windows-installation.md)核对来源和校验值后再运行。缺少 .NET 10 桌面运行时 x64 时，安装器会征求同意并引导安装。部分[真实环境验收](openspec/changes/add-windows-desktop/tasks.md)仍在进行中。
 
 ## 快速开始
 
@@ -45,7 +67,7 @@ Ytiv 取自 **Your Time Is Valuable** 的首字母。
 | Outlook | 配置 Microsoft 桌面客户端 ID，在浏览器中授权 |
 | Notion | 将数据库共享给只读内部连接，选择数据源和日期列。仅读取有明确起止时间的页面，不包含 Notion Calendar 的完整聚合视图 |
 
-macOS v0.2.0 安装包未配置 Google 和 Microsoft 客户端 ID。使用这两个来源时，macOS 需[配置客户端 ID 并从源码构建](apps/macos/README.md#云端日历开发配置)，Windows 需在启动前[设置环境变量](docs/windows-development.md#6-接入云端日程)。
+macOS v0.4.0 安装包未配置 Google 和 Microsoft 客户端 ID。使用这两个来源时，macOS 需[配置客户端 ID 并从源码构建](apps/macos/README.md#云端日历开发配置)，Windows 需在启动前[设置环境变量](docs/windows-development.md#6-接入云端日程)。
 
 每台设备同时只使用一个来源。切换时保留其他来源的授权和选择，切回时可直接复用有效授权。日程标题和备注在本机匹配，不会发送给 Chrome。macOS 使用钥匙串保存云端令牌，Windows 使用当前用户的 DPAPI 保护凭据。
 

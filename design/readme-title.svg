@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="392" height="48" viewBox="0 0 392 48" role="img" aria-labelledby="title">
+  <title id="title">Your Time Is Valuable</title>
+  <style>
+    text { font: 500 34px Arial, Helvetica, sans-serif; fill: #202a32; }
+    tspan { font-weight: 800; fill: #107d69; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      tspan { fill: #50d6b3; }
+    }
+  </style>
+  <text x="3" y="36"><tspan>Y</tspan>our <tspan>T</tspan>ime <tspan>I</tspan>s <tspan>V</tspan>aluable</text>
+</svg>

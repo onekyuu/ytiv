@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -107,4 +116,35 @@ test("a missing or modified package fails the whole build", (t) => {
   assert.throws(() => collect(dir, origin));
   rmSync(path);
   assert.throws(() => collect(dir, origin));
+});
+
+test("combine CLI isolates the four downloads from the existing packages tree", (t) => {
+  const cwd = folder(t);
+  const temp = folder(t);
+  const output = join(temp, "step-output");
+  mkdirSync(join(cwd, "packages", "FocusCore"), { recursive: true });
+  const script = fileURLToPath(
+    new URL("../scripts/artifacts.mjs", import.meta.url),
+  );
+  execFileSync(process.execPath, [script, "combine", pair(t)], {
+    cwd,
+    env: {
+      ...process.env,
+      RUNNER_TEMP: temp,
+      GITHUB_OUTPUT: output,
+      GITHUB_SHA: origin.sha,
+      GITHUB_RUN_ID: origin.run,
+      YTIV_TAG: "v" + version.release,
+    },
+  });
+  const path = readFileSync(output, "utf8")
+    .trim()
+    .match(/^path=(.+)$/)[1];
+  assert.deepEqual(readdirSync(path).sort(), [
+    "Ytiv-1.2.3-beta.4-macOS.dmg",
+    "Ytiv-1.2.3-beta.4-macOS.dmg.sha256",
+    "Ytiv-1.2.3-beta.4-win-x64.exe",
+    "Ytiv-1.2.3-beta.4-win-x64.exe.sha256",
+  ]);
+  assert.deepEqual(readdirSync(join(cwd, "packages")), ["FocusCore"]);
 });

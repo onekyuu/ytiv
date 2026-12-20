@@ -84,10 +84,11 @@ jobs:
         with:
           pattern: native-*
           path: incoming
-      - run: node .github/scripts/artifacts.mjs combine incoming
+      - id: combine
+        run: node .github/scripts/artifacts.mjs combine incoming
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Ytiv-${{ inputs.tag }}-${{ github.sha }}
-          path: packages/
+          path: ${{ steps.combine.outputs.path }}
           if-no-files-found: error
           overwrite: true

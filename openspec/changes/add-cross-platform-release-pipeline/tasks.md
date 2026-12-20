@@ -4,7 +4,7 @@
 
 第四阶段发布任务。依赖现有两端打包脚本和 Windows 精简版规格。每项新行为先通过公开入口验证失败，再实现并回归。记录测试名、执行命令、首次失败原因和通过结果。工具配置和联合验收按各自检查项验证。
 
-- [ ] 1.1 核对本地与执行器工具链，记录 Xcode、XcodeGen、Node、OpenSpec、.NET SDK 和 Inno Setup 版本，验证锁文件、干净检出与依赖还原。
+- [x] 1.1 核对本地与执行器工具链，记录 Xcode、XcodeGen、Node、OpenSpec、.NET SDK 和 Inno Setup 版本，验证锁文件、干净检出与依赖还原。
 - [x] 1.2 用合成分支、PR、手动和标签事件先测触发范围及最小权限，再配置 ci.yml 及可复用检查。未受信任 PR 不得获得发布写权限或凭据（R01）。
 - [x] 1.3 先用失败、零发现和显式跳过的测试报告验证检查结果，再接入 Swift、Xcode、.NET 离线测试、Chrome 类型与测试、OpenSpec 严格校验，区分未执行范围（R01、R04）。
 - [x] 1.4 先测正式、预发布、格式错误及数字版本冲突的标签，再实现版本映射和打包参数，核对 Mac、Windows、扩展实际版本，保证工作树不被改写（R03、R04）。
@@ -12,7 +12,7 @@
 ## 2. 双平台打包
 
 - [x] 2.1 先测缺少任一架构、宿主、扩展图标或校验文件时拒收，再由 macOS 执行器调用 package.sh，复验 DMG、签名状态和 SHA256（R02–R04）。
-- [ ] 2.2 先测混入运行时、仅生成 StageOnly、宿主或扩展缺失时拒收，再由 Windows 执行器调用 build.ps1，核对 x64 精简安装器、扩展、签名状态和 SHA256（R02–R04）。
+- [x] 2.2 先测混入运行时、仅生成 StageOnly、宿主或扩展缺失时拒收，再由 Windows 执行器调用 build.ps1，核对 x64 精简安装器、扩展、签名状态和 SHA256（R02–R04）。
 - [x] 2.3 用同提交、跨提交、缺件和被改写的合成产物先测汇总，再实现 build.yml 手动及复用入口。复核最终文件名、内容和校验文件，手动构建不创建 Release（R02、R04）。
 
 ## 3. 发布草稿和验收
@@ -42,7 +42,7 @@ npm --prefix extensions/chrome test
 
 | 任务 | 用例、首次失败和复验 |
 | --- | --- |
-| 1.1 | 临时干净目录按锁文件还原 Node 依赖，.NET 解决方案交叉编译通过。待三种托管执行器实测 |
+| 1.1 | 临时干净目录按锁文件还原 Node 依赖，.NET 解决方案交叉编译通过。三种托管执行器复验见下方记录 |
 | 1.2 | workflows.test.mjs 的 branch pushes、manual and called builds 和 only the protected tag 初次缺少事件和权限声明。补齐三条工作流后验证 PR、手动和受保护标签的权限与依赖 |
 | 1.3 | results.test.mjs 初次未拒绝空报告、失败或全跳过。用真实 TRX 发现一项跳过但汇总 notExecuted 为零，改为核对用例结果后正确报告通过 6 项、跳过 1 项。真实 Swift 34 项、Xcode 128 项通过及 2 项跳过、引导程序 22 项均已正确解析 |
 | 1.4 | version.test.mjs 初次未拒绝异常标签，扩展版本仍为 0.2.0。模拟 v0.4.0-beta.7，核对 Mac 0.4.0 构建 7、扩展 0.4.0.7。初次引导程序仍为旧版，统一参数后核实三个 Windows EXE 均为 0.4.0-beta.7 和 0.4.0.7 |
@@ -52,7 +52,7 @@ npm --prefix extensions/chrome test
 | 3.1 | reject untrusted events 首次对非标签事件产生写入。验证未受保护、非推送、错误标签或仅单端附件均无写入 |
 | 3.2 | create only a draft 首次没有草稿标记。模拟正式和测试版本均仅创建带对应标记、四个附件及安装说明的草稿 |
 | 3.3 | resume a partial upload 和 refuse moved tags 初次重复创建且未拒绝冲突。复验中断补传、并发串行配置、重复运行、提交变化、标签移动、已公开及同名附件冲突 |
-| 3.4 | 尚无获授权的独立测试仓库。未推送分支、创建标签或写入真实 Release，保留远程回放待验收 |
+| 3.4 | 已在项目仓库运行 PR 和手动构建。尚未在授权测试仓库回放标签发布及上传失败重试，未创建真实发布 |
 | 3.5 | 已核对[发布说明](../../../docs/release.md)、本地打包入口、版本映射及待验收链接 |
 
 ### Windows 首次托管打包回归
@@ -60,3 +60,5 @@ npm --prefix extensions/chrome test
 - `gh workflow run build.yml --ref main -f tag=v0.4.0-beta.1` 的[首次运行及重试](https://github.com/onekyuu/ytiv/actions/runs/50580267278)先后在 `LocalSessionSupportsTwoClients` 连接超时、`FullRelayReturnsCurrentSnapshotAndRejectsStaleUnlock` 首次同步返回 1。将两组使用真实管道的测试放入不与其他集合并行的 xUnit 集合，保留双客户端并发、全部断言和产品超时。
 - [后续运行](https://github.com/onekyuu/ytiv/actions/runs/50580701905)通过 CI，Windows 安装 Inno Setup 后因 ISCC.exe 的文件版本为 0.0.0.0 而误判。保留下载 SHA256 校验，使用 `ISCC /O- -` 从标准输入执行无输出的最小编译，按预处理器的 `DecodeVer(Ver)` 核验实际引擎 6.7.3。
 - [修复分支首次打包](https://github.com/onekyuu/ytiv/actions/runs/50581677750)确认引擎版本为 6.7.3，三个程序版本正确。安装器编译成功后，原始字符串比对在 build.ps1 中失败。Inno Setup 的 [SetupLdr 版本资源](https://github.com/jrsoftware/issrc/blob/is-6_7_3/Projects/Res/SetupLdr.version.rc)使用定长空格占位。比较时仅去除安装器 ProductVersion 和 FileVersion 的尾部空格，严格保留预发布后缀和四段数字校验。
+- [第二轮验证](https://github.com/onekyuu/ytiv/actions/runs/50582102808)中三种托管执行器的 CI 和两端打包通过。Windows 引擎 6.7.3、产品版本 0.4.0-beta.1、数字版本 0.4.0.1，安装器未签名，大小 6,687,308 字节。两轮均通过 Windows 管道测试，未修改产品超时或跳过用例。安装与提权仍需实机验收。
+- 汇总首次因已有 packages/FocusCore 而报 EEXIST。运行 `npm --prefix .github test`，`combine CLI isolates the four downloads from the existing packages tree` 复现相同问题，`upload consumes the directory returned by the combine step` 缺少步骤输出。改为在 RUNNER_TEMP 中创建独立目录并通过 GITHUB_OUTPUT 传给上传步骤，20 项通过，汇总目录仅含两端安装包及校验文件。

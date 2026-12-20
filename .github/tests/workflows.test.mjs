@@ -47,3 +47,15 @@ test("only the protected tag draft job receives write permission", () => {
   assert.match(release.jobs.draft.if, /github.ref_protected/);
   assert.equal(release.concurrency["cancel-in-progress"], false);
 });
+
+test("upload consumes the directory returned by the combine step", () => {
+  const { steps } = workflow("build").jobs.combine;
+  const combine = steps.find((step) =>
+    step.run?.includes("artifacts.mjs combine"),
+  );
+  assert.ok(combine.id);
+  assert.equal(
+    steps.at(-1).with.path,
+    "${{ steps." + combine.id + ".outputs.path }}",
+  );
+});

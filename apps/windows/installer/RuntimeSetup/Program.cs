@@ -1,7 +1,9 @@
 using System;
 using System.ComponentModel;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -25,7 +27,8 @@ internal sealed class Program : IRuntimeEnvironment
             while (true)
             {
                 var result = guide.Ensure(silent, uninstall);
-                if (result == Outcome.Ready) return 0;
+                if (result == Outcome.Ready)
+                    return system.Activate(args);
                 if (silent || uninstall || result == Outcome.Cancelled) return 1;
                 if (result == Outcome.Restart)
                 {
@@ -45,16 +48,88 @@ internal sealed class Program : IRuntimeEnvironment
         }
     }
 
-    public string[] InstalledX64()
+    private string? runtimeRoot;
+    private bool needsLink;
+
+    private int Activate(string[] args)
+    {
+        var app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs", "Ytiv");
+        var here = AppDomain.CurrentDomain.BaseDirectory;
+        if (args.SequenceEqual(["--bind", "--silent"]))
+            return RuntimeBinding.Apply(Environment.CurrentDirectory, needsLink ? runtimeRoot : null, () => 0);
+        if (args.SequenceEqual(["--deploy", "--silent"]) &&
+            string.Equals(Environment.CurrentDirectory, app, StringComparison.OrdinalIgnoreCase))
+            return RuntimeBinding.Apply(app, needsLink ? runtimeRoot : null,
+                () => RunDesktop(Path.Combine(here, "payload"), "--deploy \"" + app + "\""));
+        if (args.Length == 3 && args[0] == "--cleanup" && args[1] is "keep" or "delete" && args[2] == "--silent")
+            return RuntimeBinding.Apply(here, null, () => RunDesktop(here, "--cleanup " + args[1]));
+        return args.All(arg => arg is "--silent" or "--uninstall") ? 0 : 1;
+    }
+
+    private int RunDesktop(string folder, string arguments)
+    {
+        var start = new ProcessStartInfo(Path.Combine(folder, "Ytiv.Desktop.exe"), arguments)
+            { UseShellExecute = false, WorkingDirectory = folder, CreateNoWindow = true };
+        // The temporary installer payload has no app-relative link.
+        start.EnvironmentVariables["DOTNET_ROOT_X64"] = runtimeRoot!;
+        using var process = Process.Start(start) ?? throw new Win32Exception();
+        process.WaitForExit();
+        return process.ExitCode;
+    }
+
+    private static IEnumerable<(string Root, bool NeedsLink)> Roots()
     {
         using var hive = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
         using var key = hive.OpenSubKey(@"SOFTWARE\dotnet\Setup\InstalledVersions\x64");
-        var root = key?.GetValue("InstallLocation") as string ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet");
-        var host = Path.Combine(root, "dotnet.exe");
-        if (!File.Exists(host)) return [];
-        var lines = Capture(host, "--list-runtimes");
-        return lines.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        var registered = key?.GetValue("InstallLocation") as string;
+        var standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet");
+        if (string.IsNullOrWhiteSpace(registered))
+            yield return (standard, false);
+        else
+        {
+            yield return (registered!, false);
+            // A stale registered root can mask an otherwise usable Program Files installation.
+            if (!string.Equals(registered, standard, StringComparison.OrdinalIgnoreCase))
+                yield return (standard, true);
+        }
+
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        yield return (Path.Combine(local, "Programs", "dotnet"), true);
+        yield return (Path.Combine(local, "Microsoft", "dotnet"), true);
+        yield return (Path.Combine(local, "dotnet"), true);
+        yield return (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet"), true);
+    }
+
+    public string[] InstalledX64()
+    {
+        runtimeRoot = null;
+        foreach (var (root, bind) in Roots())
+        {
+            try
+            {
+                var host = Path.Combine(root, "dotnet.exe");
+                if (!File.Exists(host) || !IsX64(host)) continue;
+                var lines = Capture(host, "--list-runtimes")
+                    .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+                if (!RuntimeGuide.Compatible(lines)) continue;
+                runtimeRoot = root;
+                needsLink = bind;
+                return lines;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception
+                or TimeoutException or ArgumentException or NotSupportedException) { }
+        }
+        return [];
+    }
+
+    private static bool IsX64(string file)
+    {
+        using var reader = new BinaryReader(File.OpenRead(file));
+        if (reader.ReadUInt16() != 0x5a4d) return false;
+        reader.BaseStream.Position = 0x3c;
+        reader.BaseStream.Position = reader.ReadUInt32();
+        return reader.ReadUInt32() == 0x4550 && reader.ReadUInt16() == 0x8664;
     }
 
     public Choice Ask()

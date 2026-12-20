@@ -18,6 +18,14 @@
 - [x] 1A.6 先测卸载时依赖缺失不下载、不清除用户数据，已有依赖时正常清理且保留 .NET，再分离卸载处理（S08）。
 - [x] 1A.7 更新安装、升级、卸载和构建说明，核对手动入口、静默行为、官方版本及摘要更新步骤。区分 Ytiv 安装包体积与首次额外下载量。
 
+## 1B. 用户目录运行时
+
+- [x] 1B.1 先在用户目录已装 x64 双框架时复现静默检查拒绝与直接启动失败，再验证同根检测、桌面首帧、宿主启动和目录联接回退。完整安装生命周期仍在 2.1、2.2 单独验收。
+
+在 apps/windows 运行 `./installer/verify-startup.ps1 -Stage <发布目录>`，首次安装与卸载检查均返回 1，桌面与宿主都返回 -2147450749。加入用户目录检测后，前两项通过，两个 EXE 仍找不到运行时，同名普通目录保护用例也未通过。为单文件入口增加应用相对搜索路径和本机联接后，执行 `./installer/build.ps1` 并复跑上述命令，四个入口和同名目录保护均通过。子进程中移除 DOTNET_ROOT 系列变量并清除开发工具路径。桌面仅验证隔离首帧，宿主用合法扩展来源和空输入，未进行真实浏览器同步。
+
+`dotnet test tests/Ytiv.RuntimeSetup.Tests --no-restore` 中 DoesNotCombineFrameworksFromDifferentRoots 首次误判为 Ready，同根校验后通过。FailedUpgradeRestoresPreviousLinkAndCleanupLeavesSharedFiles 用合成目录核对失败恢复、更新和清理。最终 Windows 24/24 通过。本机 .NET 10.0.16 x64，未在日常账号安装、升级或卸载。
+
 ## 2. 联合验收
 
 - [ ] 2.1 在 Windows 11 x64 用 Inno Setup 编译并核对实际大小、版本与 SHA256，分别验证缺依赖、正常安装、旧版升级、宿主同步和卸载。

@@ -26,6 +26,13 @@ public class RuntimeGuideTests : IRuntimeEnvironment
     }
 
     [Fact]
+    public void DoesNotCombineFrameworksFromDifferentRoots()
+    {
+        installed = [Core, Desktop.Replace(@"C:\dotnet", @"D:\dotnet")];
+        Assert.Equal(Outcome.Missing, new RuntimeGuide(this).Ensure(true));
+    }
+
+    [Fact]
     public void ExistingRuntimeSkipsPrompt()
     {
         installed = [Core, Desktop];

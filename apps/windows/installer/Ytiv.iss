@@ -69,8 +69,8 @@ procedure ActivateRelease;
 var
   Code: Integer;
 begin
-  if not Exec(ExpandConstant('{tmp}\payload\Ytiv.Desktop.exe'),
-    ExpandConstant('--deploy "{app}"'), '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+  if not Exec(ExpandConstant('{tmp}\Ytiv.RuntimeSetup.exe'),
+    '--deploy --silent', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
     RaiseException('更新未完成。请关闭 Ytiv 和宿主，检查安装目录权限后重试。');
 end;
 
@@ -84,7 +84,7 @@ begin
   if not UninstallSilent then
     if MsgBox('保留个人专注模式和设置供重装使用？连接和凭据将移除。', mbConfirmation, MB_YESNO) = IDNO then
       Choice := 'delete';
-  if not Exec(ExpandConstant('{app}\Ytiv.Desktop.exe'), '--cleanup ' + Choice, '', SW_HIDE,
+  if not Exec(ExpandConstant('{app}\Ytiv.RuntimeSetup.exe'), '--cleanup ' + Choice + ' --silent', '', SW_HIDE,
     ewWaitUntilTerminated, Code) or (Code <> 0) then
     RaiseException('清理未完成。请退出 Ytiv，检查配置、凭据及 Chrome 注册后重试。');
   if not UninstallSilent then

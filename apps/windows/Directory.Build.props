@@ -3,5 +3,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.3.0-beta.1</Version>
     <Nullable>enable</Nullable>
+    <AppHostDotNetSearch Condition="'$(PublishSingleFile)' == 'true'">AppRelative;EnvironmentVariable;Global</AppHostDotNetSearch>
+    <AppHostRelativeDotNet Condition="'$(PublishSingleFile)' == 'true'">.ytiv-runtime</AppHostRelativeDotNet>
   </PropertyGroup>
 </Project>

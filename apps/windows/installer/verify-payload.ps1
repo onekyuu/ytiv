@@ -5,7 +5,9 @@ $ErrorActionPreference = 'Stop'
 $limits = @{ 'Ytiv.Desktop' = 40MB; 'Ytiv.Host' = 2MB }
 $oversized = @()
 foreach ($name in $limits.Keys) {
-    $files = @(Get-ChildItem -LiteralPath (Join-Path $Stage $name) -Force)
+    $files = @(Get-ChildItem -LiteralPath (Join-Path $Stage $name) -Force | Where-Object {
+        !($_.Name -eq '.ytiv-runtime' -and $_.LinkType -eq 'Junction')
+    })
     if ($files.Count -ne 1 -or $files[0].Name -ne "$name.exe") {
         throw "Expected only $name.exe in the publish directory"
     }

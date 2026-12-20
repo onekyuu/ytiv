@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../installer/RuntimeSetup/RuntimeBinding.cs" Link="RuntimeBinding.cs" />
     <Compile Include="../../installer/RuntimeSetup/RuntimeGuide.cs" Link="RuntimeGuide.cs" />
   </ItemGroup>
 </Project>

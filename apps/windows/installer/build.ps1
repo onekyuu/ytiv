@@ -54,6 +54,11 @@ if ($onWindows) {
             $exe.VersionInfo.FileVersion -ne $numeric) { throw "版本不符 $program" }
         $status = (Get-AuthenticodeSignature $exe.FullName).Status
         Write-Output "$program $version $status"
+        if ($program -notlike 'RuntimeSetup/*') {
+            $binding = Start-Process -FilePath "$stage\RuntimeSetup\Ytiv.RuntimeSetup.exe" -ArgumentList '--bind --silent' `
+                -WorkingDirectory $exe.DirectoryName -WindowStyle Hidden -Wait -PassThru
+            if ($binding.ExitCode) { throw "无法为 $program 配置本机运行时" }
+        }
         if ($env:YTIV_RELEASE -and $status -ne 'NotSigned') {
             throw "请核对签名并更新发布说明 $program $status"
         }

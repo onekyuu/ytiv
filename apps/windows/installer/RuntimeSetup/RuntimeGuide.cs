@@ -30,13 +30,18 @@ public sealed class RuntimeGuide(IRuntimeEnvironment system, HttpMessageHandler?
     private const string Url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/" +
         Version + "/windowsdesktop-runtime-" + Version + "-win-x64.exe";
 
-    private bool Ready()
+    internal static bool Compatible(string[] lines)
     {
-        var lines = system.InstalledX64();
-        bool Has(string name) => lines.Any(line =>
-            Regex.IsMatch(line, "^Microsoft\\." + name + @"\.App 10\.0\.[0-9]+ \["));
-        return Has("NETCore") && Has("WindowsDesktop");
+        // --list-runtimes reports a separate shared\<framework> directory for each entry.
+        var entries = lines.Select(line => Regex.Match(line,
+            @"^Microsoft\.(NETCore|WindowsDesktop)\.App 10\.0\.[0-9]+ \[(.+)\]$"))
+            .Where(match => match.Success);
+        return entries.GroupBy(match => Regex.Replace(match.Groups[2].Value,
+                @"[\\/]Microsoft\.(NETCore|WindowsDesktop)\.App$", ""), StringComparer.OrdinalIgnoreCase)
+            .Any(group => group.Select(match => match.Groups[1].Value).Distinct().Count() == 2);
     }
+
+    private bool Ready() => Compatible(system.InstalledX64());
 
     public Outcome Ensure(bool silent, bool uninstall = false)
     {

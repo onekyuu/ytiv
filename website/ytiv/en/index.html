@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ytiv · Calendar-based focus for Mac and Windows</title>
+    <meta
+      name="description"
+      content="Ytiv limits distracting apps and websites when an event starts and lifts the limits when it ends."
+    />
+    <link rel="canonical" href="https://keyu.wang/ytiv/en/" />
+    <link rel="icon" href="/ytiv/assets/ytiv.png" />
+    <link rel="stylesheet" href="/ytiv/assets/site.css" />
+    <link rel="stylesheet" href="/ytiv/assets/home.css" />
+  </head>
+  <body class="landing">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap masthead">
+      <a href="/ytiv/en/" class="brand"
+        ><img
+          width="48"
+          height="48"
+          src="/ytiv/assets/ytiv.png"
+          alt=""
+        />Ytiv</a
+      >
+      <nav aria-label="Main navigation">
+        <a href="/ytiv/en/#features">Features</a>
+        <a href="/ytiv/en/privacy/">Privacy Policy</a>
+        <a href="/ytiv/en/terms/">Terms of Service</a>
+        <a class="repo" href="https://github.com/onekyuu/ytiv"
+          >GitHub
+          <svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#open"></use></svg
+        ></a>
+      </nav>
+      <button
+        class="language"
+        popovertarget="languages"
+        aria-label="Choose language · English"
+      >
+        <svg aria-hidden="true" class="icon">
+          <use href="/ytiv/assets/icons.svg#language"></use></svg
+        >English<svg aria-hidden="true" class="icon">
+          <use href="/ytiv/assets/icons.svg#down"></use>
+        </svg>
+      </button>
+      <div id="languages" popover class="languages">
+        <a href="/ytiv/" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+        <a href="/ytiv/en/" lang="en" hreflang="en" aria-current="page"
+          >English</a
+        >
+        <a href="/ytiv/ja/" lang="ja" hreflang="ja">日本語</a>
+      </div>
+    </header>
+    <main id="main">
+      <div class="scenery">
+        <div class="wrap">
+          <div class="intro">
+            <p class="motto" lang="en">Your Time Is Valuable</p>
+            <h1>Focus that fits<br />your calendar.</h1>
+            <p class="lead">
+              Ytiv limits distracting apps and websites when an event starts and
+              lifts the limits when it ends.
+            </p>
+            <div class="downloads">
+              <button class="cta" popovertarget="mac">
+                <svg aria-hidden="true" class="icon">
+                  <use href="/ytiv/assets/icons.svg#apple"></use></svg
+                >Get for macOS</button
+              ><button class="cta secondary" popovertarget="win">
+                <svg aria-hidden="true" class="icon">
+                  <use href="/ytiv/assets/icons.svg#windows"></use></svg
+                >Get for Windows
+              </button>
+            </div>
+            <section
+              id="mac"
+              class="install"
+              popover
+              aria-labelledby="mac-title"
+            >
+              <button
+                class="dismiss"
+                popovertarget="mac"
+                popovertargetaction="hide"
+                aria-label="Close"
+              >
+                <svg aria-hidden="true" class="icon">
+                  <use href="/ytiv/assets/icons.svg#close"></use>
+                </svg>
+              </button>
+              <h2 id="mac-title">macOS 14 or later</h2>
+              <p>
+                For Apple silicon and Intel Macs. On GitHub, choose the file
+                ending in <strong>-macOS.dmg</strong> and its matching .sha256
+                file.
+              </p>
+              <p>
+                Apple has not notarized this build. Check the source and SHA256
+                checksum before installing.
+              </p>
+              <a
+                class="cta"
+                href="https://github.com/onekyuu/ytiv/releases/latest"
+                >Download on GitHub<svg aria-hidden="true" class="icon">
+                  <use href="/ytiv/assets/icons.svg#open"></use></svg></a
+              ><a
+                href="https://github.com/onekyuu/ytiv/blob/main/README.en.md#installation"
+                >Installation guide</a
+              >
+            </section>
+            <section
+              id="win"
+              class="install"
+              popover
+              aria-labelledby="win-title"
+            >
+              <button
+                class="dismiss"
+                popovertarget="win"
+                popovertargetaction="hide"
+                aria-label="Close"
+              >
+                <svg aria-hidden="true" class="icon">
+                  <use href="/ytiv/assets/icons.svg#close"></use>
+                </svg>
+              </button>
+              <h2 id="win-title">Windows 11 x64</h2>
+              <p>
+                On GitHub, choose the file ending in
+                <strong>-win-x64.exe</strong> and its matching .sha256 file. If
+                needed, the installer asks before downloading the .NET 10
+                Desktop Runtime.
+              </p>
+              <p>
+                This installer is unsigned. Check the source and SHA256 checksum
+                before installing.
+              </p>
+              <a
+                class="cta"
+                href="https://github.com/onekyuu/ytiv/releases/latest"
+                >Download on GitHub<svg aria-hidden="true" class="icon">
+                  <use href="/ytiv/assets/icons.svg#open"></use></svg></a
+              ><a
+                href="https://github.com/onekyuu/ytiv/blob/main/README.en.md#installation"
+                >Installation guide</a
+              >
+            </section>
+          </div>
+        </div>
+      </div>
+      <section id="features" class="wrap features" aria-label="Features">
+        <div>
+          <svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#calendar"></use>
+          </svg>
+          <h2>Follow your calendar</h2>
+          <p>
+            Choose a Google Calendar or tag an event to trigger a focus mode. On
+            Mac, you can also use Apple Calendar.
+          </p>
+        </div>
+        <div>
+          <svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#apps"></use>
+          </svg>
+          <h2>Limit distractions</h2>
+          <p>
+            Choose which apps to allow for work, study or meetings. Add the
+            Chrome extension to limit sites in your active tab.
+          </p>
+        </div>
+        <div>
+          <svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#timer"></use>
+          </svg>
+          <h2>Make an exception</h2>
+          <p>
+            Allow one app or site for three minutes by default, or end this
+            session early without changing the next one.
+          </p>
+        </div>
+      </section>
+      <section class="demo">
+        <div class="wrap example">
+          <div>
+            <p class="motto">Writing time</p>
+            <h2>An hour to write</h2>
+            <ol>
+              <li>
+                <h3>Set up a writing mode</h3>
+                <p>
+                  Create a Writing mode, add the tag <code>#write</code> and
+                  choose which apps and sites to limit.
+                </p>
+              </li>
+              <li>
+                <h3>Block an hour on your calendar</h3>
+                <p>
+                  Select your calendar and enable automatic focus. Schedule
+                  “Draft a report #write” from 09:00 to 10:00.
+                </p>
+              </li>
+              <li>
+                <h3>Let Ytiv handle the timing</h3>
+                <p>
+                  At 09:00, Ytiv limits the apps and sites you chose. At 10:00,
+                  it lifts the limits automatically.
+                </p>
+              </li>
+            </ol>
+          </div>
+          <div class="calendar" aria-hidden="true">
+            <strong
+              ><svg class="icon">
+                <use href="/ytiv/assets/icons.svg#calendar"></use></svg
+              >Today’s calendar</strong
+            >
+            <div class="schedule">
+              <span>09:00</span><span>09:30</span><span>10:00</span>
+              <div class="event">
+                <strong>Draft a report <code>#write</code></strong
+                >09:00 – 10:00
+              </div>
+            </div>
+            <p>
+              <img
+                src="/ytiv/assets/ytiv.png"
+                width="36"
+                height="36"
+                alt=""
+              />Writing mode is on
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="wrap privacy">
+        <svg aria-hidden="true" class="icon">
+          <use href="/ytiv/assets/icons.svg#shield"></use>
+        </svg>
+        <h2>Calendar matching stays on your device</h2>
+        <p>
+          Ytiv uses read-only access to list your Google calendars and read
+          events from those you select. It never sends event titles or notes to
+          the developer or the Chrome extension.
+        </p>
+        <a href="/ytiv/en/privacy/"
+          >Read the privacy policy<svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#arrow"></use></svg
+        ></a>
+      </section>
+    </main>
+    <footer class="wrap">
+      <span>© 2026 Ytiv</span><a href="/ytiv/en/privacy/">Privacy Policy</a>
+      <a href="/ytiv/en/terms/">Terms of Service</a
+      ><a href="https://github.com/onekyuu/ytiv">GitHub</a>
+    </footer>
+  </body>
+</html>

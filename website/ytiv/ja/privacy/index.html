@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ytiv · プライバシーポリシー</title>
+    <meta
+      name="description"
+      content="このポリシーでは、Ytiv のデスクトップアプリ、Chrome 拡張機能、および本サイトでのデータの取り扱いを説明します。サイトの閲覧とアプリのダウンロードに Google へのログインは必要ありません。"
+    />
+    <link rel="canonical" href="https://keyu.wang/ytiv/ja/privacy/" />
+    <link rel="icon" href="/ytiv/assets/ytiv.png" />
+    <link rel="stylesheet" href="/ytiv/assets/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">本文へ移動</a>
+    <header class="wrap masthead">
+      <a href="/ytiv/ja/" class="brand"
+        ><img
+          width="48"
+          height="48"
+          src="/ytiv/assets/ytiv.png"
+          alt=""
+        />Ytiv</a
+      >
+      <nav aria-label="メインメニュー">
+        <a href="/ytiv/ja/#features">機能</a>
+        <a href="/ytiv/ja/privacy/" aria-current="page">プライバシーポリシー</a>
+        <a href="/ytiv/ja/terms/">利用規約</a>
+        <a class="repo" href="https://github.com/onekyuu/ytiv"
+          >GitHub
+          <svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#open"></use></svg
+        ></a>
+      </nav>
+      <button
+        class="language"
+        popovertarget="languages"
+        aria-label="言語を選択 · 日本語"
+      >
+        <svg aria-hidden="true" class="icon">
+          <use href="/ytiv/assets/icons.svg#language"></use></svg
+        >日本語<svg aria-hidden="true" class="icon">
+          <use href="/ytiv/assets/icons.svg#down"></use>
+        </svg>
+      </button>
+      <div id="languages" popover class="languages">
+        <a href="/ytiv/privacy/" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+        <a href="/ytiv/en/privacy/" lang="en" hreflang="en">English</a>
+        <a href="/ytiv/ja/privacy/" lang="ja" hreflang="ja" aria-current="page"
+          >日本語</a
+        >
+      </div>
+    </header>
+    <main id="main">
+      <article class="document">
+        <a class="back" href="/ytiv/ja/"
+          ><svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#arrow"></use></svg
+          >ホームへ戻る</a
+        >
+        <h1>プライバシーポリシー</h1>
+        <p class="date">最終更新日 2026 年 12 月 21 日</p>
+        <p>
+          Ytiv は個人の開発者が運営しています。このポリシーでは、Ytiv
+          のデスクトップアプリ、Chrome
+          拡張機能、および本サイトでのデータの取り扱いを説明します。サイトの閲覧とアプリのダウンロードに
+          Google へのログインは必要ありません。
+        </p>
+        <h2>Google カレンダーの読み取り権限</h2>
+        <p>
+          デスクトップアプリで Google カレンダーへの接続を選ぶと、ブラウザで
+          Google の同意画面が開きます。Ytiv は Google と直接通信し、次の 2
+          つの読み取り専用権限を求めます。カレンダーや予定の作成、変更、削除は行いません。
+        </p>
+        <p>
+          <strong>カレンダーの一覧の表示</strong
+          >（<code>calendar.calendarlist.readonly</code>）。連携するカレンダーを選べるように、利用可能なカレンダーの名前と
+          ID を読み取ります。ID にはメールアドレスが含まれることがあります。
+        </p>
+        <p>
+          <strong>予定の表示</strong
+          >（<code>calendar.events.readonly</code>）。この権限は、アクセスできるすべてのカレンダーの予定が対象です。Ytiv
+          が予定を取得するのはアプリで選択したカレンダーだけで、通常は現在から 7
+          日先までの予定を読み取ります。
+        </p>
+        <p>
+          Google
+          からの応答には、場所や参加者などの情報も含まれる場合があります。Ytiv
+          はタイトル、メモ、カレンダー名を使って集中モードを選びます。開始・終了時刻、タイムゾーン、状態、予定の
+          ID、繰り返しの情報を使って制限を開始・解除し、現在の予定を端末上に表示します。
+        </p>
+        <h2>端末内での保存と保存期間</h2>
+        <p>
+          別のアプリを使用中でも予定を更新できるように、Ytiv
+          はオフラインアクセスを求めます。認証情報は macOS
+          のキーチェーンに保存するか、Windows の現ユーザーの DPAPI
+          で保護し、Google
+          との直接通信で認証を更新するために使います。自動切り替えをオフにしたり、連携先を切り替えたりしても接続情報は残ります。
+        </p>
+        <p>
+          取得した予定はアプリの実行中にメモリ内で保持し、更新や入れ替え、アプリ終了時に該当するデータを消去します。選択したカレンダーの
+          ID
+          と名前、モード、アプリ・サイトのリスト、各種設定は、変更または削除するまで端末に残ります。Windows
+          の設定バックアップに以前の選択内容が残る場合があります。
+        </p>
+        <p>
+          Mac で Apple
+          カレンダーを使う場合、システム上はフルアクセスの許可が必要ですが、Ytiv
+          は予定の読み取りのみを行います。前面のアプリの識別情報は端末内で照合します。一時的な許可や早期終了の理由はその操作にのみ使い、設定やログには記録しません。
+        </p>
+        <h2>Chrome 拡張機能</h2>
+        <p>
+          拡張機能は表示中のタブの URL
+          を端末内で確認します。元のページに戻れるように、制限ルールとブロックされたページの
+          URL をブラウザのセッション内に一時保存します。タブを閉じるとその URL
+          は消去されます。端末内のアプリとやり取りするのはルール、モード名、期限、許可申請用のホスト名などです。完全な
+          URL や予定のタイトル、メモは送りません。
+        </p>
+        <h2>データの共有と利用制限</h2>
+        <p>
+          Ytiv は予定の内容、Google
+          の認証情報、閲覧履歴、制限解除の理由を開発者や本サイトに送信しません。Google
+          との通信には HTTPS を使います。Google
+          のユーザーデータは有効にしたカレンダー連携機能にのみ使用します。販売、広告への利用、汎用
+          AI モデルの学習、他社が独自に利用するための提供は行いません。
+        </p>
+        <p>
+          Ytiv は、Google API
+          から受け取った情報の利用と転送について、利用制限（Limited
+          Use）の要件を含む
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            >Google API サービスのユーザーデータ ポリシー</a
+          >を遵守します。
+        </p>
+        <h2>データの管理と削除</h2>
+        <p>
+          Ytiv の設定で Google
+          カレンダーとの接続を解除すると、その端末の認証情報とカレンダーの選択内容が削除されます。Windows
+          で削除の再試行を求められたら、案内に従ってください。Google
+          側の許可を取り消すには、<a
+            href="https://myaccount.google.com/connections"
+            >Google アカウントの接続管理</a
+          >から Ytiv
+          を選び、アクセス権を削除します。どちらの操作でも元の予定は削除されません。
+        </p>
+        <p>
+          不要なモードはアプリ内で削除し、Apple
+          カレンダーの権限はシステム設定で管理します。拡張機能は Chrome
+          の各プロファイルから削除できます。すべての設定とバックアップを消去するには、接続を解除し、Ytiv
+          を完全に終了します。ルールが不要であることを確認してから、Mac の
+          <code>~/Library/Application Support/Ytiv/</code> または Windows の
+          <code>%LOCALAPPDATA%\Ytiv\</code>
+          内の個人設定とバックアップを削除してください。端末ごとに操作が必要です。
+        </p>
+        <h2>ウェブサイトと外部サービス</h2>
+        <p>
+          本サイトでは追跡用 Cookie
+          や第三者の解析スクリプトを使用しません。配信、障害の調査、安全確保のため、サーバーが
+          IP
+          アドレス、リクエストのパス、時刻、ブラウザ情報を記録することがあります。保存期間はサーバーのログローテーション設定によって異なります。本サイトは
+          Google の認証コールバックを受け取りません。
+        </p>
+        <p>
+          GitHub からのダウンロード、Google での認証、Windows
+          のセットアップ時に同意して行う Microsoft
+          ランタイムのダウンロードには、各社のプライバシーポリシーが適用されます。
+        </p>
+        <h2>変更とお問い合わせ</h2>
+        <p>
+          変更があれば更新日とともに本ページに掲載します。Google
+          のユーザーデータを新たな目的で使う場合は、事前に説明し、改めて同意を求めます。プライバシーやデータ削除については<a
+            href="mailto:works@keyu.email"
+            >works@keyu.email</a
+          >
+          までご連絡ください。トークン、予定の内容、閲覧履歴は送らないでください。
+        </p>
+      </article>
+    </main>
+    <footer class="wrap">
+      <span>© 2026 Ytiv</span
+      ><a href="/ytiv/ja/privacy/" aria-current="page">プライバシーポリシー</a>
+      <a href="/ytiv/ja/terms/">利用規約</a
+      ><a href="https://github.com/onekyuu/ytiv">GitHub</a>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ytiv · 隐私政策</title>
+    <meta
+      name="description"
+      content="本政策说明 Ytiv 桌面应用、配套的 Chrome 扩展和本网站如何处理数据。你可以直接浏览网站和下载安装包，无需登录 Google。"
+    />
+    <link rel="canonical" href="https://keyu.wang/ytiv/privacy/" />
+    <link rel="icon" href="/ytiv/assets/ytiv.png" />
+    <link rel="stylesheet" href="/ytiv/assets/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">跳至正文</a>
+    <header class="wrap masthead">
+      <a href="/ytiv/" class="brand"
+        ><img
+          width="48"
+          height="48"
+          src="/ytiv/assets/ytiv.png"
+          alt=""
+        />Ytiv</a
+      >
+      <nav aria-label="主导航">
+        <a href="/ytiv/#features">功能</a>
+        <a href="/ytiv/privacy/" aria-current="page">隐私政策</a>
+        <a href="/ytiv/terms/">服务条款</a>
+        <a class="repo" href="https://github.com/onekyuu/ytiv"
+          >GitHub
+          <svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#open"></use></svg
+        ></a>
+      </nav>
+      <button
+        class="language"
+        popovertarget="languages"
+        aria-label="切换语言 · 简体中文"
+      >
+        <svg aria-hidden="true" class="icon">
+          <use href="/ytiv/assets/icons.svg#language"></use></svg
+        >简体中文<svg aria-hidden="true" class="icon">
+          <use href="/ytiv/assets/icons.svg#down"></use>
+        </svg>
+      </button>
+      <div id="languages" popover class="languages">
+        <a
+          href="/ytiv/privacy/"
+          lang="zh-CN"
+          hreflang="zh-CN"
+          aria-current="page"
+          >简体中文</a
+        >
+        <a href="/ytiv/en/privacy/" lang="en" hreflang="en">English</a>
+        <a href="/ytiv/ja/privacy/" lang="ja" hreflang="ja">日本語</a>
+      </div>
+    </header>
+    <main id="main">
+      <article class="document">
+        <a class="back" href="/ytiv/"
+          ><svg aria-hidden="true" class="icon">
+            <use href="/ytiv/assets/icons.svg#arrow"></use></svg
+          >返回首页</a
+        >
+        <h1>隐私政策</h1>
+        <p class="date">最后更新于 2026 年 12 月 21 日</p>
+        <p>
+          Ytiv 由个人开发者维护。本政策说明 Ytiv 桌面应用、配套的 Chrome
+          扩展和本网站如何处理数据。你可以直接浏览网站和下载安装包，无需登录
+          Google。
+        </p>
+        <h2>Google 日历的只读权限</h2>
+        <p>
+          在桌面应用中选择连接 Google 日历后，系统浏览器会打开 Google
+          授权页。Ytiv 直接与 Google
+          通信，申请以下两项只读权限。它不会创建、修改或删除你的日历和日程。
+        </p>
+        <p>
+          <strong>查看日历列表</strong
+          >（<code>calendar.calendarlist.readonly</code>）。Ytiv
+          读取可用日历的标识和名称，让你选择要联动的日历。日历标识可能包含邮箱地址。
+        </p>
+        <p>
+          <strong>查看日程</strong
+          >（<code>calendar.events.readonly</code>）。该权限允许查看你有权访问的各日历中的日程。你在
+          Ytiv
+          中选择日历后，应用只向所选日历请求日程，通常读取当前至未来七天内的日程。
+        </p>
+        <p>
+          Google 返回的日程可能包含其他详情，例如地点和参与者。Ytiv
+          使用标题、备注和日历名来匹配模式，使用起止时间、时区、状态、日程标识和重复实例信息决定何时启用或解除限制，并在本机显示当前日程。
+        </p>
+        <h2>本机数据和保存期限</h2>
+        <p>
+          为在你使用其他应用时也能刷新日程，Ytiv 请求离线访问。授权凭据保存在
+          macOS 钥匙串中，或由 Windows 当前用户的 DPAPI 保护，供客户端直接向
+          Google 续期。关闭自动专注或切换来源会保留连接。
+        </p>
+        <p>
+          读取到的日程在运行期间保留在内存中，刷新、替换或退出时清除相应数据。所选日历的标识、名称、模式、应用与网站名单及偏好设置保存在本机，直到你更改或删除。Windows
+          的本地配置备份可能保留之前的选择。
+        </p>
+        <p>
+          在 Mac 上选择 Apple 日历时，系统会要求日历完全访问权限，Ytiv
+          仅读取日程。前台应用的标识用于本机匹配。临时放行和提前结束的理由仅用于当次操作，不写入配置或日志。
+        </p>
+        <h2>Chrome 扩展</h2>
+        <p>
+          扩展在设备上检查当前聚焦标签页的网址。受限时，它会在浏览器会话内暂存规则和原网址，便于你返回原页面。关闭标签后会清理对应网址。扩展与本机客户端交换规则、模式名称、截止时间和放行所需的主机名等信息，不传送完整网址、日程标题或备注。
+        </p>
+        <h2>数据传输与有限使用</h2>
+        <p>
+          Ytiv 不会把你的日程内容、Google
+          授权凭据、浏览记录或放行理由上传给开发者或本网站。客户端通过 HTTPS
+          访问 Google 接口。Google
+          用户数据仅用于你启用的日历联动功能，不出售，不用于广告或训练通用人工智能模型，也不提供给其他公司作独立使用。
+        </p>
+        <p>
+          Ytiv 对从 Google API 获取的信息的使用和转移遵守
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            >Google API 服务用户数据政策</a
+          >，包括有限使用（Limited Use）要求。
+        </p>
+        <h2>管理、撤权和删除</h2>
+        <p>
+          在 Ytiv 的「设置与连接」中断开 Google
+          日历，删除该设备上保存的连接凭据和日历选择。若 Windows
+          提示清理失败，请按提示重试。要在 Google 端撤权，请前往
+          <a href="https://myaccount.google.com/connections"
+            >Google 账号的第三方连接</a
+          >，找到 Ytiv 并移除访问权限。两项操作都不会删除你的原始日程。
+        </p>
+        <p>
+          在应用内删除不再需要的模式，在系统设置中管理 Apple 日历权限，并从各个
+          Chrome
+          配置中移除扩展。如需清除所有本地配置和备份，请先断开连接并完全退出
+          Ytiv。确认不再需要保存的规则后，删除 Mac 的
+          <code>~/Library/Application Support/Ytiv/</code> 或 Windows 的
+          <code>%LOCALAPPDATA%\Ytiv\</code>
+          中的个人配置和备份。请在每台设备上分别操作。
+        </p>
+        <h2>网站与外部服务</h2>
+        <p>
+          这些页面不设置跟踪
+          Cookie，也不加载第三方分析脚本。托管服务器可能为提供网页、排查故障和保障安全而记录
+          IP
+          地址、请求路径、时间和浏览器信息。保存期限取决于服务器的日志轮转设置。网站不接收
+          Google 授权回调。
+        </p>
+        <p>
+          访问 GitHub 下载页、Google 授权页或同意 Windows
+          安装器下载微软运行时时，相应服务商会依照各自的隐私政策处理请求。
+        </p>
+        <h2>政策更新和联系</h2>
+        <p>
+          变更会在本页公布并更新日期。如要将 Google 用户数据用于新的目的，Ytiv
+          会事先说明并重新征得同意。如有隐私或数据删除问题，请发邮件至
+          <a href="mailto:works@keyu.email">works@keyu.email</a
+          >。请勿发送令牌、日程正文或浏览记录。
+        </p>
+      </article>
+    </main>
+    <footer class="wrap">
+      <span>© 2026 Ytiv</span
+      ><a href="/ytiv/privacy/" aria-current="page">隐私政策</a>
+      <a href="/ytiv/terms/">服务条款</a
+      ><a href="https://github.com/onekyuu/ytiv">GitHub</a>
+    </footer>
+  </body>
+</html>

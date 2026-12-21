@@ -1,0 +1,273 @@
+:root {
+  color-scheme: light dark;
+  --ink: #143d35;
+  --text: #465e57;
+  --green: #126455;
+  --paper: #fffef9;
+  --soft: #eef4ee;
+  --edge: #d9e2da;
+  --accent: #eb703d;
+  --width: 72rem;
+  --gutter: max(6vw, 1.25rem);
+  font:
+    100%/1.7 system-ui,
+    "PingFang SC",
+    "Hiragino Sans",
+    "Microsoft YaHei",
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f0f6ee;
+    --text: #c1d5cb;
+    --green: #81d8be;
+    --paper: #102722;
+    --soft: #17342e;
+    --edge: #35544b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--paper);
+  color: var(--text);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3,
+p,
+ol {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--ink);
+  line-height: 1.32;
+  text-wrap: balance;
+}
+
+a {
+  color: var(--green);
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.icon {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  vertical-align: -0.2em;
+}
+
+.wrap {
+  max-width: var(--width);
+  margin-inline: auto;
+  width: calc(100% - 2 * var(--gutter));
+}
+
+.skip {
+  position: absolute;
+  z-index: 3;
+  top: -10rem;
+  left: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--paper);
+}
+.skip:focus {
+  top: 1rem;
+}
+
+.masthead,
+.masthead nav,
+.brand,
+footer {
+  display: flex;
+  align-items: center;
+}
+
+.masthead {
+  min-height: 5.75rem;
+  gap: clamp(1rem, 3vw, 3rem);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+
+.masthead nav {
+  gap: clamp(1rem, 2.7vw, 2.6rem);
+}
+.masthead a,
+footer a {
+  color: inherit;
+  text-decoration: none;
+}
+.masthead nav a:hover,
+footer a:hover {
+  text-decoration: underline;
+}
+
+.brand {
+  font-size: 1.65rem;
+  letter-spacing: -0.04em;
+  font-weight: 730;
+  margin-right: auto;
+  gap: 0.4rem;
+  margin-left: -5px;
+}
+.repo .icon {
+  width: 0.9em;
+  height: 0.9em;
+  vertical-align: -0.04em;
+}
+
+footer {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--edge);
+  gap: 0.75rem 2rem;
+  font-size: 0.875rem;
+  padding-block: 2rem;
+}
+footer > :first-child {
+  margin-right: auto;
+}
+
+@media (max-width: 48rem) {
+  .masthead {
+    min-height: 4.75rem;
+  }
+  .masthead nav {
+    display: none;
+  }
+  .brand {
+    font-size: 1.45rem;
+  }
+  .brand img {
+    width: 42px;
+    height: 42px;
+  }
+  footer {
+    gap: 0.75rem 1.25rem;
+  }
+}
+
+@media (max-width: 34rem) {
+  footer > :first-child {
+    width: 100%;
+  }
+}
+
+.language {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+.language .icon:last-child {
+  width: 1em;
+}
+.languages {
+  inset: 4.5rem max(var(--gutter), (100% - var(--width)) / 2) auto auto;
+  margin: 0;
+  background-color: var(--paper);
+  padding: 0.35rem;
+  min-width: 10rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--edge);
+  box-shadow: 0 0.7rem 2rem #10272221;
+}
+.languages a {
+  display: block;
+  padding: 0.6rem 0.9rem;
+  color: var(--ink);
+  border-radius: 0.6rem;
+}
+.languages a:hover,
+.languages [aria-current] {
+  background-color: var(--soft);
+}
+.languages [aria-current]::after {
+  content: "✓";
+  float: right;
+}
+.masthead nav [aria-current] {
+  text-decoration: underline;
+}
+
+.document {
+  max-width: 45rem;
+  margin-inline: auto;
+  width: calc(100% - 2 * var(--gutter));
+  font-size: 1.0625rem;
+  line-height: 1.9;
+  padding-block: clamp(2rem, 5vw, 5rem) 5rem;
+}
+.document h1 {
+  margin: 1.5rem 0 0.8rem;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  letter-spacing: -0.035em;
+}
+.document h1:lang(ja) {
+  font-size: clamp(1.5rem, 7.5vw, 3rem);
+}
+.document h2 {
+  margin: 2.35rem 0 0.75rem;
+  font-size: 1.4rem;
+}
+.document p + p {
+  margin-top: 1rem;
+}
+.document code {
+  color: var(--green);
+  font-size: 0.92em;
+}
+.back,
+.date {
+  font-size: 0.9375rem;
+}
+.back {
+  font-weight: 600;
+  text-decoration: none;
+}
+.back .icon {
+  transform: rotate(180deg);
+  margin-right: 0.5rem;
+}
+.date {
+  padding-bottom: 1.5rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--edge);
+}

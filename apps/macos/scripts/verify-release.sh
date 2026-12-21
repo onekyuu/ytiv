@@ -6,9 +6,12 @@ info="$app/Contents/Info.plist"
 read_plist() { plutil -extract "$1" raw "$info"; }
 fail() { echo "Release check failed: $*" >&2; exit 1; }
 [[ $(read_plist CFBundleIdentifier) == local.ytiv.mac ]] || fail "bundle ID"
-if [[ -n "${YTIV_RELEASE:-}" || -n "${YTIV_GOOGLE_CLIENT_ID:-}" ]]; then
+if [[ -n "${YTIV_RELEASE:-}${YTIV_GOOGLE_CLIENT_ID:-}${YTIV_GOOGLE_CLIENT_SECRET:-}" ]]; then
+  node "$(dirname "$0")/../../../.github/scripts/artifacts.mjs" google mac
   [[ $(read_plist YtivGoogleClientID) == "${YTIV_GOOGLE_CLIENT_ID:-}" ]] ||
     fail "macOS YTIV_GOOGLE_CLIENT_ID does not match the application"
+  [[ $(read_plist YtivGoogleClientSecret) == "${YTIV_GOOGLE_CLIENT_SECRET:-}" ]] ||
+    fail "macOS YTIV_GOOGLE_CLIENT_SECRET does not match the application"
 fi
 [[ $(read_plist CFBundleShortVersionString) =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "version"
 [[ $(read_plist CFBundleVersion) =~ ^[1-9][0-9]*$ ]] || fail "build number"
@@ -28,7 +31,7 @@ host="$app/Contents/Helpers/YtivHost"
 verify_universal "$host"
 codesign --verify --strict "$host"
 codesign --verify --strict --deep "$app"
-if "$host" chrome-extension://untrusted/ </dev/null; then fail "invalid origin accepted"; fi
+if env -u YTIV_GOOGLE_CLIENT_SECRET "$host" chrome-extension://untrusted/ </dev/null; then fail "invalid origin accepted"; fi
 
 extension="$app/Contents/Resources/ChromeExtension"
 for file in manifest.json popup.html popup.js worker.js blocked.html blocked.css icon-32.png icon-64.png icon-128.png blocked.js handshake.js native.js sites.js protocol.js; do

@@ -67,7 +67,7 @@ To restrict websites, [install the Chrome extension](extensions/chrome/README.md
 | Apple Calendar (macOS only) | Grant Full Calendar Access in macOS. Ytiv only reads events. |
 | Google Calendar | Open Google Calendar in Settings & Connections, authorize access in your browser, and select the calendars to read. |
 
-Starting with the first stable release after v0.5.1, each platform's installer includes its own Google desktop client ID. You don't need a developer account. Version 0.5.1 and earlier didn't include an ID. If you're building from source, see the [Mac configuration guide](apps/macos/README.md#云端日历开发配置) or [Windows configuration guide](docs/windows-development.md#6-接入云端日程).
+Starting with v0.6.1, official installers include the Google desktop client configuration for each platform. You don't need a developer account or a JSON file. If v0.6.0 returned HTTP 400 after sign-in, upgrade and authorize Google Calendar again. If you're building from source, see the [Mac configuration guide](apps/macos/README.md#云端日历开发配置) or [Windows configuration guide](docs/windows-development.md#6-接入云端日程).
 
 On Mac, you can switch between Apple Calendar and Google Calendar. Windows uses Google Calendar. If you were using a calendar source that has since been removed, automatic focus pauses after the upgrade. Select a supported calendar and turn automatic focus back on.
 

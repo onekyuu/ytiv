@@ -20,7 +20,22 @@
 - [ ] 3.2 在无开发环境变量的 Windows 用户下复验 Google 日历的授权、刷新和撤权，记录账号授权限制（O01、O05）。
 - [x] 3.3 更新两端开发、安装及发布说明，区分维护者注册、开发覆盖和用户登录。核对脱敏记录，不以打包成功代替真实授权验收。
 
-## 配置记录
+## 4. 修复 v0.6.0 回调后 HTTP 400
+
+- [x] 4.1 使用合成授权码和刷新令牌分别核对两端的客户端参数。先复现缺少桌面密钥，再让登录和续期共用平台配置，复验 PKCE 和授权网址不含密钥（O06）。
+- [x] 4.2 先测 Windows 本地覆盖缺一项时不借用内置密钥，Mac 配置不全时禁用 Google 入口，再复验配置完整和取消授权（O01–O03）。
+- [x] 4.3 模拟 Google 拒绝配置，先测脱敏分类，再将客户端配置错误与用户撤权、日历读取及临时网络失败区分（O06）。
+- [x] 4.4 先测工作流缺少 Secret 映射、打包缺值和包内配置不符，再按平台接入 Actions Secrets。用合成值核对 DMG、Windows 单文件 EXE、宿主、扩展及日志（O04）。
+
+## v0.6.1 验证记录
+
+- 使用两个已注册的桌面 ID 和无效的合成输入，向 Google 令牌端点分别提交授权码交换及刷新表单。四次均返回 HTTP 400、`invalid_request`、`client_secret is missing.`。浏览器回调成功仅表示已收到回调。
+- Mac 用 `xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv -destination 'platform=macOS,arch=arm64' test` 运行。首次 `testGoogleConsentAndCodeExchange` 的两个请求都缺少密钥，`testGoogleClientErrorsAreActionableAndRedacted` 只收到通用状态码。修复后 123 项通过，2 项真实日历测试跳过。隔离的 YtivUI 运行 `testBundledGoogleClientEnablesConsentWithoutChangingSource` 与 `testCloudSetupDoesNotChangeSourceOnCancel`，设置和省略合成密钥时各 2 项通过。
+- Windows 临时 net10.0 项目链接正式授权源码及 `GoogleClientTests`。首次 `LoginAndRefreshUseOnlyTheMatchingClient` 缺少内置密钥且接受不完整覆盖，`BadClientDoesNotRetryAsNetworkError` 返回了网络重试错误。`dotnet test portable -p:Pair=true` 和无内置配置的 `dotnet test portable` 各通过 6 项。解决方案交叉编译零错误、零警告，规则及运行时测试分别通过 32、24 项。
+- `npm --prefix .github test` 最初未映射 Secret，预检和 EXE 校验仅覆盖 ID，修复后 23 项通过。actionlint 1.7.9 通过。执行 `bash apps/macos/scripts/package.sh` 和 `pwsh -File apps/windows/installer/build.ps1 -StageOnly`，两端均拒绝缺失密钥及校验值不一致的产物。合成密钥只在对应桌面包中找到，扩展、宿主、运行时引导和测试打包日志中均未发现。
+- 维护者已添加两个 Actions Secrets，按名称核对存在。尚未用真实用户账号验证同意、首次读取、续期与撤权。
+
+## v0.6.0 配置记录
 
 - 1.1　维护者确认已启用 Calendar API 并配置同意屏幕、只读范围和测试用户。已在 `onekyuu/ytiv` 设置并回读 `YTIV_GOOGLE_MACOS_CLIENT_ID` 与 `YTIV_GOOGLE_WINDOWS_CLIENT_ID`，与提供的两个 ID 分别一致。
 - 2.1　`bash apps/macos/scripts/package.sh` 使用合成 ID 验证。原 Xcode 环境可继承该值，但将预期值换成另一平台的 ID 时 `verify-dmg.sh` 仍通过。显式传入构建设置并核验后，正确值通过，错误值拒绝。本机 Xcode 27.3 的 `lipo -verify_arch` 调用失败，改为读取 `-archs` 并逐项检查两种架构。

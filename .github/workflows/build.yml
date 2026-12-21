@@ -7,6 +7,11 @@ on:
         required: true
         type: string
   workflow_call:
+    secrets:
+      YTIV_GOOGLE_MACOS_CLIENT_SECRET:
+        required: true
+      YTIV_GOOGLE_WINDOWS_CLIENT_SECRET:
+        required: true
     inputs:
       tag:
         required: true
@@ -39,6 +44,7 @@ jobs:
       - run: bash apps/macos/scripts/package.sh
         env:
           YTIV_GOOGLE_CLIENT_ID: ${{ vars.YTIV_GOOGLE_MACOS_CLIENT_ID }}
+          YTIV_GOOGLE_CLIENT_SECRET: ${{ secrets.YTIV_GOOGLE_MACOS_CLIENT_SECRET }}
       - run: node .github/scripts/artifacts.mjs mac apps/macos/build/distribution
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -66,6 +72,7 @@ jobs:
       - run: ./apps/windows/installer/build.ps1
         env:
           YTIV_GOOGLE_CLIENT_ID: ${{ vars.YTIV_GOOGLE_WINDOWS_CLIENT_ID }}
+          YTIV_GOOGLE_CLIENT_SECRET: ${{ secrets.YTIV_GOOGLE_WINDOWS_CLIENT_SECRET }}
       - run: node .github/scripts/artifacts.mjs windows apps/windows/bin/installer
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

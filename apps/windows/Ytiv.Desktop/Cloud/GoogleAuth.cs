@@ -56,9 +56,15 @@ public sealed class GoogleAuth(HttpClient http, string clientId, string secret, 
         form["client_id"] = clientId;
         if (secret.Length != 0) form["client_secret"] = secret;
         using var response = await http.PostAsync("https://oauth2.googleapis.com/token", new FormUrlEncodedContent(form), ct);
-        if (response.StatusCode == HttpStatusCode.BadRequest &&
-            JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(ct)).Text("error") == "invalid_grant")
-            throw new ReconnectException();
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
+        {
+            var failure = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(ct));
+            var error = failure.Text("error");
+            if (error == "invalid_client" || (error == "invalid_request" &&
+                failure.Text("error_description")?.Contains("client_secret") == true))
+                throw new MissingClientException();
+            if (error == "invalid_grant") throw new ReconnectException();
+        }
         if (!response.IsSuccessStatusCode) throw new RetryException(response.Headers.RetryAfter?.Delta);
         var value = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync(ct));
         var refresh = value.Text("refresh_token") ?? previous;

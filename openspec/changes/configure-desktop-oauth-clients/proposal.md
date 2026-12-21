@@ -2,12 +2,12 @@
 
 ## Why
 
-v0.5.0 后的下一阶段先补齐桌面端日历配置。macOS 构建未传入客户端 ID，Windows 依赖用户环境变量。用户安装正式版后应能直接选择 Google Calendar，再用自己的账号授权。
+v0.6.0 仅预置客户端 ID。Google 对当前两个桌面客户端的授权码交换和刷新请求均要求配套的客户端密钥。用户安装正式版后应能直接选择 Google Calendar，用自己的账号授权，无需导入开发者 JSON。
 
 ## What Changes
 
 - 维护者分别为 macOS 和 Windows 注册 Google 桌面客户端。
-- 将公开 ID 传入两端构建并核验最终产物。保留本地开发配置和缺少 ID 时按来源禁用的行为。
+- 按平台从仓库变量读取 ID、从 Actions Secrets 读取桌面客户端密钥，成对注入并检查产物。配置不全时禁用新连接。
 - 逐平台验证 Google 日历的授权、刷新和撤权。
 
 ## Capabilities

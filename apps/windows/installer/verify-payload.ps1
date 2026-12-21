@@ -26,7 +26,7 @@ foreach ($name in $limits.Keys) {
 if ($oversized.Count) {
     throw "Check for a bundled runtime or unexpected dependencies: $($oversized -join ', ')"
 }
-if ($env:YTIV_RELEASE -or $env:YTIV_GOOGLE_CLIENT_ID) {
+if ($env:YTIV_RELEASE -or $env:YTIV_GOOGLE_CLIENT_ID -or $env:YTIV_GOOGLE_CLIENT_SECRET) {
     node (Join-Path $PSScriptRoot '../../../.github/scripts/artifacts.mjs') google windows (Join-Path $Stage 'Ytiv.Desktop/Ytiv.Desktop.exe')
-    if ($LASTEXITCODE) { throw 'Windows YTIV_GOOGLE_CLIENT_ID verification failed' }
+    if ($LASTEXITCODE) { throw 'Windows Google desktop client verification failed' }
 }

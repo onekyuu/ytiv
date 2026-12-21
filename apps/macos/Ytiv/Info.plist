@@ -6,5 +6,7 @@
   <string>Ytiv.icns</string>
   <key>YtivGoogleClientID</key>
   <string>$(YTIV_GOOGLE_CLIENT_ID)</string>
+  <key>YtivGoogleClientSecret</key>
+  <string>$(YTIV_GOOGLE_CLIENT_SECRET)</string>
 </dict>
 </plist>

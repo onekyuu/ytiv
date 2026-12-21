@@ -113,11 +113,11 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
         catch (Exception ex)
         {
             if (ct.IsCancellationRequested) return;
-            if (ex is ReconnectException or FileNotFoundException or DirectoryNotFoundException or
+            if (ex is MissingClientException or ReconnectException or FileNotFoundException or DirectoryNotFoundException or
                 System.Security.Cryptography.CryptographicException)
             {
                 revoked = true;
-                message = "授权不可用，请重新连接";
+                message = ex is MissingClientException ? ex.Message : "授权不可用，请重新连接";
                 session.ClearEvents();
                 session.Tick();
                 return;

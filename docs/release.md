@@ -10,14 +10,22 @@
 
 ## Google 日历客户端配置
 
-维护者在 Google Cloud 启用 Calendar API，配置同意屏幕、两项日历只读权限及测试用户，按平台分别注册桌面客户端。将两个公开 ID 填入 GitHub Actions 仓库变量。不要填写网址、客户端密钥、账号凭据或下载的 JSON 文件。
+维护者在 Google Cloud 启用 Calendar API，配置同意屏幕、两项日历只读权限及测试用户。普通用户只需在系统浏览器中授权，无需申请开发者账号或导入 JSON。
 
-| 仓库变量 | 原生打包步骤 | 产物核验 |
+| 平台 | Actions Variables（已有的客户端 ID） | Actions Secrets（配套的客户端密钥） |
 | --- | --- | --- |
-| `YTIV_GOOGLE_MACOS_CLIENT_ID` | macOS | 核对应用包与挂载 DMG 中的 `YtivGoogleClientID` |
-| `YTIV_GOOGLE_WINDOWS_CLIENT_ID` | Windows | 核对单文件桌面 EXE 中的 `YtivGoogleClientID` 程序集元数据 |
+| macOS | `YTIV_GOOGLE_MACOS_CLIENT_ID` | `YTIV_GOOGLE_MACOS_CLIENT_SECRET` |
+| Windows | `YTIV_GOOGLE_WINDOWS_CLIENT_ID` | `YTIV_GOOGLE_WINDOWS_CLIENT_SECRET` |
 
-手动构建与标签构建均只在各自打包步骤传入 `YTIV_GOOGLE_CLIENT_ID`。本地打包使用同名环境变量。正式版本缺少 ID、提供的格式错误或产物不匹配时终止。开发和 Beta 构建可缺省。客户端 ID 本身没有平台标记，轮换时需在 Google Cloud 对照两个客户端的名称核对变量值。
+1. 打开 [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients)，选中 Ytiv 项目，分别打开 macOS 和 Windows 的 **Desktop app**。核对各自的 `client_id` 与表中对应的仓库变量一致。
+2. 在本机查看创建时下载的 JSON，只复制 `installed.client_secret` 的值，去掉引号。若没有保存，在对应客户端的详情中点 **Add secret** 并立即保存新值。参阅 [Google 的密钥轮换说明](https://support.google.com/cloud/answer/15549257?hl=en)。
+3. 前往仓库的 [Settings → Secrets and variables → Actions → Secrets](https://github.com/onekyuu/ytiv/settings/secrets/actions)，选择 **New repository secret**。按表填写名称和对应平台的值，点击 **Add secret**。轮换时更新同名 Secret。不要上传 JSON 或把密钥放进 Variables。
+4. 在可信提交上重新打包。先用独立测试账号验证新包的登录和刷新，确认不再依赖旧密钥后再停用旧值。更新仓库设置不会修改已经分发的应用。
+
+手动和标签构建将各平台的配置通过 `YTIV_GOOGLE_CLIENT_ID` 和 `YTIV_GOOGLE_CLIENT_SECRET` 传入对应的原生打包步骤。正式版本缺项、格式错误或产物与输入不符时终止。开发和 Beta 构建可同时省略两项。构建校验无法判断两个格式正确的值是否在 Google 端配对。
+
+> [!IMPORTANT]
+> [Google 桌面应用属于公共客户端](https://developers.google.com/identity/protocols/oauth2/native-app)。客户端 ID 和配套密钥会进入 Mac 应用的 Info.plist 或 Windows 桌面程序的程序集元数据，拿到安装包的人可以提取。仅使用专用桌面客户端。不要使用 Web 服务端密钥、服务账号私钥或个人令牌。不要分享原始构建日志、临时目录或构建缓存。PKCE 及用户授权仍然必需。
 
 用独立测试账号分别检查两端首次授权、取消、多选日历、重启续期和撤销授权，确认日程内容未改变。仅记录脱敏结果。
 

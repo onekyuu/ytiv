@@ -52,7 +52,7 @@ public partial class SourceWindow : DesktopWindow
         LoadCatalog.Content = old == null ? "连接并读取目录" : "复用授权并修改选择";
         SourceNotice.Text = old == null ? "仅申请读取权限。" : "将核对目录并勾选已保存的日历。";
         if (!LoadCatalog.IsEnabled)
-            SourceNotice.Text = "未配置桌面客户端 ID。请按 Windows 开发说明配置后重启。";
+            SourceNotice.Text = "Google 客户端授权配置不完整，请检查本机覆盖设置或安装已配置的版本。";
     }
 
     private async Task Edit(Func<CancellationToken, Task> action)
@@ -65,7 +65,7 @@ public partial class SourceWindow : DesktopWindow
             if (ct.IsCancellationRequested) return;
             SourceNotice.Text = error switch
             {
-                MissingClientException => "请先按 Windows 开发说明配置桌面客户端 ID。",
+                MissingClientException => error.Message,
                 OperationCanceledException => "操作取消或超时，原选择保留。",
                 ReconnectException => "请重新连接 Google 日历。",
                 ReselectException => "请检查访问权限和所选日历。",

@@ -31,10 +31,8 @@ test("manual and called builds require CI and both native packages without write
   for (const job of ["mac", "windows"])
     assert.equal(build.jobs[job].needs, "ci");
   assert.deepEqual(build.jobs.combine.needs, ["mac", "windows"]);
-  assert.doesNotMatch(
-    JSON.stringify(build),
-    /contents: write|StageOnly|secrets\./,
-  );
+  assert.doesNotMatch(JSON.stringify(build), /contents: write|StageOnly/);
+  assert.doesNotMatch(JSON.stringify([build.env, build.jobs.ci, build.jobs.combine]), /secrets\./);
 });
 
 test("only the protected tag draft job receives write permission", () => {
@@ -49,15 +47,24 @@ test("only the protected tag draft job receives write permission", () => {
 });
 
 test("both build triggers bind only the platform Google client to the native package step", () => {
-  const { jobs } = workflow("build");
+  const { jobs, on } = workflow("build");
+  const release = workflow("release");
+  const credentials = {};
   for (const [job, packageScript, variable] of [
     ["mac", "apps/macos/scripts/package.sh", "YTIV_GOOGLE_MACOS_CLIENT_ID"],
     ["windows", "apps/windows/installer/build.ps1", "YTIV_GOOGLE_WINDOWS_CLIENT_ID"],
   ]) {
     const step = jobs[job].steps.find((s) => s.run?.includes(packageScript));
     assert.equal(step.env?.YTIV_GOOGLE_CLIENT_ID, "${{ vars." + variable + " }}");
+    const key = variable.replace(/_ID$/, "_SECRET");
+    credentials[key] = "${{ secrets." + key + " }}";
+    assert.equal(step.env.YTIV_GOOGLE_CLIENT_SECRET, credentials[key]);
+    assert.deepEqual(on.workflow_call.secrets[key], { required: true });
+    assert.deepEqual(JSON.stringify(jobs[job]).match(/secrets\.\w+/g), ["secrets." + key]);
     assert.doesNotMatch(step.run, /\$\{\{|CLIENT_SECRET/);
   }
+  assert.deepEqual(release.jobs.build.secrets, credentials);
+  assert.doesNotMatch(JSON.stringify(release.jobs.draft), /GOOGLE|CLIENT_SECRET/);
   assert.doesNotMatch(JSON.stringify(workflow("ci")), /vars\.YTIV_GOOGLE|CLIENT_SECRET/);
 });
 

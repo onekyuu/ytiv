@@ -12,15 +12,15 @@ final class CloudCalendarFeed {
 
   private let sources: CalendarSources
   private let http: any CalendarTransport
-  private let clientID: String?
+  private let client: CalendarOAuth.Client?
 
   init(
     sources: CalendarSources, http: any CalendarTransport = CalendarHTTP(),
-    clientID: String? = CalendarOAuth.configuredClientID
+    client: CalendarOAuth.Client? = CalendarOAuth.configuredClient
   ) {
     self.sources = sources
     self.http = http
-    self.clientID = clientID
+    self.client = client
   }
 
   private let session = CalendarAuthorization()
@@ -28,8 +28,8 @@ final class CloudCalendarFeed {
   private(set) var resourceWarning: String?
 
   private func oauth() throws -> CalendarOAuth {
-    guard let value = clientID else { throw AuthorizationFailure.unavailable }
-    return CalendarOAuth(clientID: value, http: http)
+    guard let client else { throw AuthorizationFailure.unavailable }
+    return CalendarOAuth(client: client, http: http)
   }
 
   func authorize(browser: AuthorizationBrowser) async throws

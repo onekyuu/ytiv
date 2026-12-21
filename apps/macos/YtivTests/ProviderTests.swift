@@ -74,6 +74,8 @@ private final class ConsentBrowser: AuthorizationBrowser {
 }
 
 final class ProviderTests: XCTestCase {
+  private let testClient = CalendarOAuth.Client(id: "public-test", secret: "synthetic-desktop-secret")
+
   @MainActor
   func testRestartAndSwitchBackRefreshesOnlySelectedAccount() async throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -91,7 +93,7 @@ final class ProviderTests: XCTestCase {
     let directory = #"{"items":[{"id":"g","summary":"学习"}]}"#
     let http = CalendarScript(
       #"{"access_token":"renewed","expires_in":3600}"#, directory, directory, try sample("google"))
-    let cloud = CloudCalendarFeed(sources: restarted, http: http, clientID: "client")
+    let cloud = CloudCalendarFeed(sources: restarted, http: http, client: testClient)
     let initial = try await cloud.events(at: window.start)
     XCTAssertTrue(initial.isEmpty)
     XCTAssertEqual(try store.read(google.id)?.accessToken, "expired")
@@ -119,7 +121,7 @@ final class ProviderTests: XCTestCase {
     let saved = try XCTUnwrap(sources.connection(for: .google))
     defer { try? store.delete(saved.id) }
     let http = CalendarScript(status: 429, headers: ["Retry-After": "180"])
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let cloud = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     sources.setEnabled(true)
     do {
       _ = try await cloud.events(at: window.start)
@@ -161,7 +163,7 @@ final class ProviderTests: XCTestCase {
     sources.setEnabled(true)
     let http = CalendarScript(
       #"{"items":[{"id":"existing","summary":"学习"}]}"#, try sample("google"))
-    let feed = CloudCalendarFeed(sources: sources, http: http, clientID: "client")
+    let feed = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     let events = try await feed.events(at: window.start)
     XCTAssertEqual(events.map(\.title), ["口语"])
     let calls = await http.requests
@@ -181,7 +183,7 @@ final class ProviderTests: XCTestCase {
     sources.setEnabled(false)
     try sources.select(.apple)
     let http = CalendarScript(#"{"items":[{"id":"a","summary":"个人"},{"id":"b","summary":"工作"}]}"#)
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let cloud = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     let existing = try await cloud.edit(.google)
     XCTAssertEqual(sources.selectedSource, .apple)
     try await cloud.confirm(existing, resourceIDs: ["b"])
@@ -207,7 +209,7 @@ final class ProviderTests: XCTestCase {
       #"{"items":[{"id":"a","summary":"学习"},{"id":"b","summary":"学习"},{"id":"hidden","summary":"隐藏"}]}"#
     let changed = original.replacingOccurrences(of: "学习", with: "课程")
     let http = CalendarScript(original, changed)
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let cloud = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     let input = CalendarInput(sources: sources, cloud: cloud)
     let profileFile = dir.appendingPathComponent("settings.json")
     let settings = Data("unchanged".utf8)
@@ -237,7 +239,7 @@ final class ProviderTests: XCTestCase {
     let http = CalendarScript(sequence: [
       (200, #"{"items":[{"id":"work","summary":"学习"}]}"#), (200, event), (503, secret),
     ])
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let cloud = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     let input = CalendarInput(sources: sources, cloud: cloud)
     var profile = FocusProfile(name: "面试")
     profile.tags = ["#jp"]
@@ -281,7 +283,7 @@ final class ProviderTests: XCTestCase {
       (401, "{}"), (200, grant), (200, #"{"items":[{"id":"one","summary":"学习"}]}"#), (401, "{}"),
       (200, grant), (401, "{}"),
     ])
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "client")
+    let cloud = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     let names = try await cloud.resourceNames(for: .google)
     XCTAssertEqual(names, ["学习"])
     XCTAssertEqual(try store.read(saved.id)?.refreshToken, "refresh")
@@ -318,7 +320,7 @@ final class ProviderTests: XCTestCase {
     defer { try? store.delete(saved.id) }
     sources.setEnabled(true)
     let http = CalendarScript(#"{"items":[{"id":"table","summary":"作业"}]}"#)
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let cloud = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     let pending = try await cloud.edit(.google)
     do {
       try await cloud.confirm(pending, resourceIDs: ["other"])
@@ -361,15 +363,31 @@ final class ProviderTests: XCTestCase {
     }
   }
 
+  func testGoogleClientErrorsAreActionableAndRedacted() async throws {
+    for (status, body) in [
+      (400, #"{"error":"invalid_request","error_description":"client_secret is missing."}"#),
+      (401, #"{"error":"invalid_client","error_description":"private-marker"}"#),
+    ] {
+      let oauth = CalendarOAuth(client: testClient, http: CalendarScript(status: status, body: body))
+      do {
+        _ = try await oauth.refresh("synthetic")
+        XCTFail("Rejected client must not receive a token")
+      } catch {
+        XCTAssertTrue(error.localizedDescription.contains("Google 客户端"))
+        XCTAssertFalse(error.localizedDescription.contains("private-marker"))
+      }
+    }
+  }
+
   func testOAuthRefreshRejectsInvalidGrantAndKeepsTransientFailureDistinct() async throws {
     let rejected = CalendarOAuth(
-      clientID: "id",
+      client: testClient,
       http: CalendarScript(status: 400, body: #"{"error":"invalid_grant"}"#))
     do {
       _ = try await rejected.refresh("R")
       XCTFail()
     } catch { XCTAssertEqual(error as? CalendarCredentialError, .reconnectRequired) }
-    let retry = CalendarOAuth(clientID: "id", http: CalendarScript(status: 503))
+    let retry = CalendarOAuth(client: testClient, http: CalendarScript(status: 503))
     do {
       _ = try await retry.refresh("R")
       XCTFail()
@@ -389,7 +407,7 @@ final class ProviderTests: XCTestCase {
     sources.setEnabled(true)
     let directory = #"{"items":[{"id":"work","summary":"学习"},{"id":"ignore","summary":"其他"}]}"#
     let http = CalendarScript(directory, directory, try sample("google"))
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let cloud = CloudCalendarFeed(sources: sources, http: http, client: testClient)
     let input = CalendarInput(sources: sources, cloud: cloud)
     let names = try await input.names()
     XCTAssertEqual(names, ["学习"])
@@ -427,7 +445,7 @@ final class ProviderTests: XCTestCase {
     func reopen(_ expected: CalendarSource) -> (CalendarSources, CloudCalendarFeed) {
       let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
       XCTAssertEqual(sources.selectedSource, expected)
-      return (sources, CloudCalendarFeed(sources: sources, http: http, clientID: "test"))
+      return (sources, CloudCalendarFeed(sources: sources, http: http, client: testClient))
     }
 
     var (sources, feed) = reopen(.apple)
@@ -590,12 +608,13 @@ final class ProviderTests: XCTestCase {
       #"{"access_token":"A","refresh_token":"R","expires_in":3600}"#,
       #"{"access_token":"B","expires_in":3500}"#)
     let browser = ConsentBrowser()
-    let oauth = CalendarOAuth(clientID: "public-test", http: http)
+    let oauth = CalendarOAuth(client: testClient, http: http)
     let token = try await oauth.authorize(using: CalendarAuthorization(), browser: browser)
     let url = try XCTUnwrap(browser.opened)
     XCTAssertEqual(url.host, "accounts.google.com")
     let params = fields(url)
     XCTAssertEqual(params["client_id"], "public-test")
+    XCTAssertNil(params["client_secret"])
     XCTAssertEqual(
       params["scope"],
       "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly"
@@ -629,7 +648,7 @@ final class ProviderTests: XCTestCase {
     let values = fields(
       try XCTUnwrap(
         URL(string: "https://example.invalid/?" + body.replacingOccurrences(of: "+", with: "%20"))))
-    XCTAssertNil(values["client_secret"])
+    XCTAssertTrue(values["client_secret"] == "synthetic-desktop-secret")
     return values
   }
 }

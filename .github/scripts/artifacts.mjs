@@ -17,23 +17,27 @@ function file(path) {
   return readFileSync(path);
 }
 
-export function verifyGoogleClient(platform, release, id = "", desktopExe) {
+export function verifyGoogleClient(platform, release, id = "", secret = "", desktopExe) {
   const required = release && !versionFor("v" + release).prerelease;
-  if (!id && !required) return;
+  if (!id && !secret && !required) return;
   if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id))
     throw new Error(platform + ": missing or invalid YTIV_GOOGLE_CLIENT_ID");
+  if (!/^[A-Za-z0-9_-]+$/.test(secret))
+    throw new Error(platform + ": missing or invalid YTIV_GOOGLE_CLIENT_SECRET");
   if (!desktopExe) return;
 
   // The uncompressed .NET bundle stores AssemblyMetadata strings with a byte-count prefix.
-  const size = id.length;
-  const length = size < 128 ? [size] : [0x80 | (size >> 8), size & 255];
-  const metadata = Buffer.concat([
-    Buffer.from("YtivGoogleClientID"),
-    Buffer.from(length),
-    Buffer.from(id),
-  ]);
-  if (!file(desktopExe).includes(metadata))
-    throw new Error("windows: YTIV_GOOGLE_CLIENT_ID does not match Ytiv.Desktop");
+  const exe = file(desktopExe);
+  for (const [key, value, variable] of [
+    ["YtivGoogleClientID", id, "YTIV_GOOGLE_CLIENT_ID"],
+    ["YtivGoogleClientSecret", secret, "YTIV_GOOGLE_CLIENT_SECRET"],
+  ]) {
+    const size = value.length;
+    const length = size < 128 ? [size] : [0x80 | (size >> 8), size & 255];
+    const metadata = Buffer.concat([Buffer.from(key), Buffer.from(length), Buffer.from(value)]);
+    if (!exe.includes(metadata))
+      throw new Error("windows: " + variable + " does not match Ytiv.Desktop");
+  }
 }
 
 export function verifyChrome(directory, numeric) {
@@ -154,6 +158,7 @@ if (import.meta.main) {
       directory,
       process.env.YTIV_RELEASE,
       process.env.YTIV_GOOGLE_CLIENT_ID,
+      process.env.YTIV_GOOGLE_CLIENT_SECRET,
       process.argv[4],
     );
   } else if (command === "extension") {

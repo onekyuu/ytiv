@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $artifacts = Join-Path $root '../../.github/scripts/artifacts.mjs'
 node $artifacts google windows
-if ($LASTEXITCODE) { throw '请检查 Windows 的 YTIV_GOOGLE_CLIENT_ID' }
+if ($LASTEXITCODE) { throw '请检查 Windows 的 Google 桌面客户端配置' }
 $chrome = (Resolve-Path "$root\..\..\extensions\chrome").Path
 $onWindows = $env:OS -eq 'Windows_NT'
 if (!$StageOnly) {
@@ -27,20 +27,28 @@ $versionArgs = @("-p:Version=$version", "-p:FileVersion=$numeric")
 $out = Join-Path $root 'bin/installer'
 $stage = Join-Path $out "payload-$([guid]::NewGuid().ToString('N'))"
 $npm = if ($onWindows) { 'npm.cmd' } else { 'npm' }
-& $npm --prefix $chrome test
-if ($LASTEXITCODE) { throw '扩展测试失败' }
-foreach ($name in 'Ytiv.Desktop', 'Ytiv.Host') {
-    $clientArgs = @()
-    if ($name -eq 'Ytiv.Desktop' -and $env:YTIV_GOOGLE_CLIENT_ID) {
-        $clientArgs = @("-p:YtivGoogleClientId=$env:YTIV_GOOGLE_CLIENT_ID")
+$desktopSecret = $env:YTIV_GOOGLE_CLIENT_SECRET
+try {
+    $env:YTIV_GOOGLE_CLIENT_SECRET = $null
+    & $npm --prefix $chrome test
+    if ($LASTEXITCODE) { throw '扩展测试失败' }
+    foreach ($name in 'Ytiv.Desktop', 'Ytiv.Host') {
+        $clientArgs = @()
+        if ($name -eq 'Ytiv.Desktop' -and $env:YTIV_GOOGLE_CLIENT_ID) {
+            $clientArgs = @("-p:YtivGoogleClientId=$env:YTIV_GOOGLE_CLIENT_ID")
+            $env:YTIV_GOOGLE_CLIENT_SECRET = $desktopSecret
+        }
+        dotnet publish (Join-Path $root $name) -r win-x64 -c Release --self-contained false `
+            -o (Join-Path $stage $name) -p:EnableWindowsTargeting=true -p:SatelliteResourceLanguages=zh-Hans `
+            @versionArgs @clientArgs -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
+        if ($LASTEXITCODE) { throw "发布失败 $name" }
+        $env:YTIV_GOOGLE_CLIENT_SECRET = $null
     }
-    dotnet publish (Join-Path $root $name) -r win-x64 -c Release --self-contained false `
-        -o (Join-Path $stage $name) -p:EnableWindowsTargeting=true -p:SatelliteResourceLanguages=zh-Hans `
-        @versionArgs @clientArgs -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
-    if ($LASTEXITCODE) { throw "发布失败 $name" }
+    dotnet build (Join-Path $PSScriptRoot 'RuntimeSetup') -c Release -o (Join-Path $stage 'RuntimeSetup') @versionArgs -p:DebugType=None
+    if ($LASTEXITCODE) { throw '运行时引导程序构建失败' }
+} finally {
+    $env:YTIV_GOOGLE_CLIENT_SECRET = $desktopSecret
 }
-dotnet build (Join-Path $PSScriptRoot 'RuntimeSetup') -c Release -o (Join-Path $stage 'RuntimeSetup') @versionArgs -p:DebugType=None
-if ($LASTEXITCODE) { throw '运行时引导程序构建失败' }
 & "$PSScriptRoot/verify-payload.ps1" -Stage $stage
 $assets = @('manifest.json','popup.html','blocked.html','blocked.css','icon-32.png','icon-64.png','icon-128.png')
 $assets += Get-ChildItem "$chrome\src\*.ts" | ForEach-Object { $_.BaseName + '.js' }

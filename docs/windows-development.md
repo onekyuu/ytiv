@@ -186,13 +186,13 @@ pwsh -NoProfile -File apps/windows/installer/build.ps1 -StageOnly
 
 ## 6. 接入云端日程
 
-正式打包时，脚本仅为桌面程序传入 MSBuild 属性 `YtivGoogleClientId`。安装后无需环境变量。开发时可为启动桌面的进程设置下列变量，非空的本地 ID 优先，缺失或空白时读取内置 ID 并忽略本地密钥。变更后从托盘完全退出再启动。没有可用 ID 时禁用新连接。
+正式打包时，脚本为桌面程序传入 MSBuild 属性 `YtivGoogleClientId`，从构建环境读取 `YTIV_GOOGLE_CLIENT_SECRET`。详见[维护者配置步骤](release.md#google-日历客户端配置)。安装后无需环境变量。开发时若提供非空本地 ID，必须同时提供其配套密钥。未指定本地 ID 时仅用内置配置，忽略孤立的本地密钥。变更后从托盘完全退出再启动。配置不完整时禁用新连接。
 
 仅在独立测试账号上联调，使用本机私有配置，不在仓库、测试输出、终端历史或截图中记录凭据。离线测试不需要真实账号。
 
 | 来源 | 注册、权限与回调 | Windows 配置 |
 | --- | --- | --- |
-| Google Calendar | 启用 Calendar API，设置同意屏幕与测试用户，注册[桌面应用](https://developers.google.com/identity/protocols/oauth2/native-app)。系统浏览器走授权码、PKCE S256、随机 state 和临时 `http://127.0.0.1:<端口>/`，请求离线访问。仅申请 `https://www.googleapis.com/auth/calendar.calendarlist.readonly` 与 `https://www.googleapis.com/auth/calendar.events.readonly`。 | `YTIV_GOOGLE_CLIENT_ID`，注册配置提供客户端 secret 时另设 `YTIV_GOOGLE_CLIENT_SECRET`。本机需要可用的回环端口。 |
+| Google Calendar | 启用 Calendar API，设置同意屏幕与测试用户，注册[桌面应用](https://developers.google.com/identity/protocols/oauth2/native-app)。系统浏览器走授权码、PKCE S256、随机 state 和临时 `http://127.0.0.1:<端口>/`，请求离线访问。仅申请 `https://www.googleapis.com/auth/calendar.calendarlist.readonly` 与 `https://www.googleapis.com/auth/calendar.events.readonly`。 | `YTIV_GOOGLE_CLIENT_ID` 和 `YTIV_GOOGLE_CLIENT_SECRET` 成对配置。本机需要可用的回环端口。 |
 
 点击「连接并读取目录」，按 ID 区分同名日历，勾选一个或多个日历。点击「确认使用」保存后，在「设置与连接」开启「按日历自动专注」。重新选择时优先复用已有授权。取消保留原专注。授权被明确拒绝后，重新读取目录可发起重连。更换账号请先断开该来源。「立即刷新」遵守限流等待，检查上次成功时间和错误提示。响应不完整时请稍后重试。授权失效立即解除并提示重连，临时网络故障最多延续当前实例至原结束或最后成功后十分钟中较早者。
 

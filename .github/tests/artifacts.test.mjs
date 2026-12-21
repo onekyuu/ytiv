@@ -32,7 +32,7 @@ function folder(t) {
 test("Google preflight rejects missing and unsafe release inputs without echoing them", () => {
   for (const platform of ["mac", "windows"]) {
     const verify = (id, release = "1.2.3") =>
-      verifyGoogleClient(platform, release, id);
+      verifyGoogleClient(platform, release, id, id ? "synthetic-secret" : "");
     assert.throws(() => verify(""), /YTIV_GOOGLE_CLIENT_ID/);
     for (const value of [
       " ",
@@ -45,6 +45,12 @@ test("Google preflight rejects missing and unsafe release inputs without echoing
         message: platform + ": missing or invalid YTIV_GOOGLE_CLIENT_ID",
       });
     verify("123-test.apps.googleusercontent.com");
+    for (const bad of ["", "   ", "line\nbreak", '{"installed":{}}', "100-demo.apps.googleusercontent.com"]) {
+      assert.throws(
+        () => verifyGoogleClient(platform, "1.2.3", "123-test.apps.googleusercontent.com", bad),
+        { message: platform + ": missing or invalid YTIV_GOOGLE_CLIENT_SECRET" },
+      );
+    }
     verify("", "1.2.3-beta.1");
     verify("", "");
   }
@@ -53,18 +59,23 @@ test("Google preflight rejects missing and unsafe release inputs without echoing
 test("Windows checks the embedded Google ID, not a stray matching string", (t) => {
   const exe = join(folder(t), "Ytiv.Desktop.exe");
   const id = "123-windows.apps.googleusercontent.com";
-  const verify = () => verifyGoogleClient("windows", "1.2.3", id, exe);
+  const secret = "synthetic-test-secret";
+  const verify = () => verifyGoogleClient("windows", "1.2.3", id, secret, exe);
   writeFileSync(exe, id);
   assert.throws(verify, /YTIV_GOOGLE_CLIENT_ID/);
-  for (const value of ["123-macos.apps.googleusercontent.com", id]) {
-    writeFileSync(exe, Buffer.concat([
-      Buffer.from("YtivGoogleClientID"),
-      Buffer.from([value.length]),
-      Buffer.from(value),
-    ]));
-    if (value === id) verify();
-    else assert.throws(verify, /YTIV_GOOGLE_CLIENT_ID/);
-  }
+  const field = (key, value) => Buffer.concat([
+    Buffer.from(key), Buffer.from([value.length]), Buffer.from(value),
+  ]);
+  const pack = (clientId, clientSecret) => writeFileSync(exe, Buffer.concat([
+    field("YtivGoogleClientID", clientId),
+    field("YtivGoogleClientSecret", clientSecret),
+  ]));
+  pack("123-macos.apps.googleusercontent.com", secret);
+  assert.throws(verify, /YTIV_GOOGLE_CLIENT_ID/);
+  pack(id, "wrong");
+  assert.throws(verify, /YTIV_GOOGLE_CLIENT_SECRET/);
+  pack(id, secret);
+  verify();
 });
 
 test("packaged extension requires the shared identity, compiled worker, icons and version", (t) => {

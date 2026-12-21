@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="YtivGoogleClientID" Value="$(YtivGoogleClientId)" Condition="'$(YtivGoogleClientId)' != ''" />
+    <AssemblyMetadata Include="YtivGoogleClientSecret" Value="$(YTIV_GOOGLE_CLIENT_SECRET)" Condition="'$(YtivGoogleClientId)' != '' and '$(YTIV_GOOGLE_CLIENT_SECRET)' != ''" />
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
     <PackageReference Include="WPF-UI" Version="[4.3.0]" />

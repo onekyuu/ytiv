@@ -67,7 +67,7 @@ Ytiv 使用本地签名，未经 Apple 公证。如果系统提示无法验证�
 | Apple 日历（仅 macOS） | 授予 macOS 日历完全访问权限。Ytiv 仅读取日程 |
 | Google Calendar | 在「设置与连接」中打开 Google 日历，在浏览器授权后勾选日历 |
 
-从本次改动后的正式构建起，两个平台分别预置 Google 桌面客户端 ID，用户无需注册开发者账号。v0.5.1 及更早版本未预置 ID。自行构建请参阅 [Mac 配置](apps/macos/README.md#云端日历开发配置)或 [Windows 配置](docs/windows-development.md#6-接入云端日程)。
+v0.6.1 起，正式安装包包含对应平台的 Google 桌面客户端配置，用户无需注册开发者账号或导入 JSON。若在 v0.6.0 授权后遇到 HTTP 400，请先升级，再重新授权。自行构建请参阅 [Mac 配置](apps/macos/README.md#云端日历开发配置)或 [Windows 配置](docs/windows-development.md#6-接入云端日程)。
 
 Mac 可在 Apple 日历与 Google 日历之间切换，Windows 使用 Google 日历。升级前若选中了已移除的来源，自动专注会暂停。请重新选择日历并开启联动。日程标题和备注在本机匹配，不会发送给 Chrome。macOS 使用钥匙串保存云端令牌，Windows 使用当前用户的 DPAPI 保护凭据。
 

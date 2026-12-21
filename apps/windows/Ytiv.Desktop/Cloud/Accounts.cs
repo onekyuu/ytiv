@@ -12,11 +12,11 @@ public sealed class Accounts
     public Accounts(HttpClient http, Action<Uri>? open = null)
     {
         var local = Read("YTIV_GOOGLE_CLIENT_ID");
-        var id = local.Length > 0 ? local : typeof(Accounts).Assembly
-            .GetCustomAttributes<AssemblyMetadataAttribute>()
-            .SingleOrDefault(a => a.Key == "YtivGoogleClientID")?.Value;
-        if (string.IsNullOrWhiteSpace(id)) return;
-        var secret = local.Length > 0 ? Read("YTIV_GOOGLE_CLIENT_SECRET") : "";
+        var metadata = typeof(Accounts).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>();
+        string? Embedded(string key) => metadata.SingleOrDefault(a => a.Key == key)?.Value;
+        var id = local.Length > 0 ? local : Embedded("YtivGoogleClientID");
+        var secret = local.Length > 0 ? Read("YTIV_GOOGLE_CLIENT_SECRET") : Embedded("YtivGoogleClientSecret");
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secret)) return;
         google = new GoogleAuth(http, id, secret, open ??
             (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })));
     }
@@ -37,4 +37,4 @@ public sealed class Accounts
     };
 }
 
-public sealed class MissingClientException : Exception;
+public sealed class MissingClientException() : Exception("Google 客户端配置不完整或无效，请检查本机覆盖设置或联系维护者。");

@@ -13,6 +13,9 @@ jobs:
   build:
     if: github.ref_protected && !github.event.deleted && !github.event.forced
     uses: ./.github/workflows/build.yml
+    secrets:
+      YTIV_GOOGLE_MACOS_CLIENT_SECRET: ${{ secrets.YTIV_GOOGLE_MACOS_CLIENT_SECRET }}
+      YTIV_GOOGLE_WINDOWS_CLIENT_SECRET: ${{ secrets.YTIV_GOOGLE_WINDOWS_CLIENT_SECRET }}
     with:
       tag: ${{ github.ref_name }}
 

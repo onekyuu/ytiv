@@ -23,13 +23,15 @@ final class ProfileWindowTests: XCTestCase {
     let url = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Ytiv.app")
     let bundle = try XCTUnwrap(Bundle(url: url))
     let id = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "YtivGoogleClientID") as? String)
+    let secret = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "YtivGoogleClientSecret") as? String)
+    let configured = !id.isEmpty && !secret.isEmpty
     let app = try launchIsolatedApp(useBundledClient: true)
     app.buttons["scheduleSettings"].click()
     app.buttons["chooseCalendarSource"].click()
     let google = app.buttons["source-google"]
     XCTAssertTrue(google.waitForExistence(timeout: 3))
-    XCTAssertEqual(google.isEnabled, !id.isEmpty)
-    if !id.isEmpty {
+    XCTAssertEqual(google.isEnabled, configured)
+    if configured {
       google.click()
       XCTAssertTrue(app.buttons["在浏览器中授权 Google Calendar"].waitForExistence(timeout: 3))
     }

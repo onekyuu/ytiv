@@ -9,9 +9,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 if [[ ! -x "$chrome/node_modules/.bin/tsc" ]]; then
-  npm --prefix "$chrome" ci --ignore-scripts --no-audit --no-fund
+  env -u YTIV_GOOGLE_CLIENT_SECRET npm --prefix "$chrome" ci --ignore-scripts --no-audit --no-fund
 fi
-npm --prefix "$chrome" test
+env -u YTIV_GOOGLE_CLIENT_SECRET npm --prefix "$chrome" test
 version_settings=()
 if [[ -n "${YTIV_RELEASE:-}" ]]; then
   version_settings=("MARKETING_VERSION=${YTIV_BASE:?}" "CURRENT_PROJECT_VERSION=${YTIV_BUILD:?}")

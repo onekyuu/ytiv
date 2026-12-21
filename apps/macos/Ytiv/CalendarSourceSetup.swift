@@ -22,7 +22,7 @@ struct CalendarSourceSetup: View {
   private func available(_ choice: CalendarSource) -> Bool {
     if input.sources.connection(for: choice) != nil { return true }
     switch choice {
-    case .google: return CalendarOAuth.configuredClientID != nil
+    case .google: return CalendarOAuth.configuredClient != nil
     case .apple: return true
     }
   }
@@ -48,7 +48,7 @@ struct CalendarSourceSetup: View {
         }
       }.disabled(work != nil)
       if !available(.google) {
-        Text("此版本未配置 Google 客户端 ID，仍可使用 Apple 日历。").font(.caption).foregroundStyle(.secondary)
+        Text("此版本的 Google 授权配置不完整，仍可使用 Apple 日历。").font(.caption).foregroundStyle(.secondary)
       }
       Divider()
       ScrollView {
@@ -139,8 +139,8 @@ struct CalendarSourceSetup: View {
         }
         Divider()
       }
-      if CalendarOAuth.configuredClientID == nil {
-        Text("此版本未配置 \(source.name) 客户端 ID。请按 Mac 开发说明配置并重新构建。")
+      if CalendarOAuth.configuredClient == nil {
+        Text("此版本的 Google 授权配置不完整，请安装已配置的版本。")
       } else {
         Button("在浏览器中授权 \(source.name)") {
           run { candidate = try await input.cloud.authorize(browser: LoopbackBrowser()) }

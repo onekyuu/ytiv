@@ -66,7 +66,12 @@ final class CalendarAuthorizationTests: XCTestCase {
   func testDesktopClientConfiguration() throws {
     let value = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "YtivGoogleClientID") as? String)
     XCTAssertFalse(value.hasPrefix("$("))
-    XCTAssertEqual(CalendarOAuth.configuredClientID, value.isEmpty ? nil : value)
+    let secret = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "YtivGoogleClientSecret") as? String)
+    XCTAssertFalse(secret.hasPrefix("$("))
+    XCTAssertEqual(CalendarOAuth.configuredClient?.id, value.isEmpty || secret.isEmpty ? nil : value)
+    if let client = CalendarOAuth.configuredClient {
+      XCTAssertTrue(client.secret == secret)
+    }
   }
 
   func testLoopbackCallbackClosesListenerBeforeExchange() async throws {

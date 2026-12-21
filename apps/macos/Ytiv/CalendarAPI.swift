@@ -1,7 +1,7 @@
 import Foundation
 
 enum CalendarAPIError: LocalizedError, Equatable {
-  case invalidResponse
+  case invalidResponse, invalidClient
   case http(Int)
   case limited(TimeInterval?)
   case missingResource, incomplete
@@ -41,6 +41,7 @@ enum CalendarAPIError: LocalizedError, Equatable {
 
   var errorDescription: String? {
     switch self {
+    case .invalidClient: return "Google 客户端配置无效，请联系维护者检查此版本的授权配置。"
     case .missingResource: return "找不到日历，请检查 ID 和共享权限。"
     case .invalidResponse: return "日历响应格式异常，请稍后重试。"
     case .incomplete: return "日历数据不完整。请稍后重试。"

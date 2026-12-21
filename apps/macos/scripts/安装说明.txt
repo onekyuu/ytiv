@@ -10,7 +10,7 @@ Ytiv    ·    Your Time Is Valuable
 
 日历来源
 同一时间只使用一个来源。切换保留已有授权，切回时可使用已保存的选择。关闭自动专注只暂停调度。
-使用 Google Calendar 时，点击「在浏览器中授权 Google Calendar」，授权后勾选日历并确认使用。若选项为灰色，当前安装包未预置 Google 客户端 ID，仍可使用 Apple 日历。
+使用 Google Calendar 时，点击「在浏览器中授权 Google Calendar」，授权后勾选日历并确认使用。若 Google 授权配置不完整，仍可使用 Apple 日历。
 云端日程通常每 5 分钟刷新一次。断网后不会从过期数据开始新专注，当前限制最迟在原定结束时间或上次成功刷新后 10 分钟解除，以较早者为准。
 
 Chrome 网站限制

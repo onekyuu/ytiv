@@ -23,7 +23,7 @@
 - **Google**　在 Google Cloud 测试项目启用 Calendar API，设置 OAuth 同意屏幕。外部应用处于测试状态时将专用测试账号加入测试用户。按[桌面应用授权文档](https://developers.google.com/identity/protocols/oauth2/native-app)创建「桌面应用」客户端。回调为 `http://127.0.0.1:<临时端口>/`。仅请求 `https://www.googleapis.com/auth/calendar.calendarlist.readonly` 和 `https://www.googleapis.com/auth/calendar.events.readonly`，用于选择日历及读取标题和备注。
 - 授权由系统浏览器发起，使用一次性 state 和 PKCE S256，换码时复用同一次请求的完整回调 URL。客户端 ID 为公开标识。不要把客户端密钥、令牌或含密钥的下载文件加入工程。
 
-在仓库根目录构建时以自己的客户端 ID 替换下面的示例。也可以在 Xcode 的本地构建设置中提供同名值。未填写的 ID 不可用于授权，Apple 日历不受影响。
+正式打包要求同时提供 Google 桌面客户端 ID 和配套密钥，见[维护者配置步骤](../../docs/release.md#google-日历客户端配置)。本地开发时先在受保护的构建环境里设置 `YTIV_GOOGLE_CLIENT_SECRET`，再将示例 ID 换成同一个桌面客户端的 ID。不要在命令行参数或工程文件中填写真实密钥。两项均可省略，此时 Google 新连接不可用，Apple 日历不受影响。
 
 ```sh
 xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv -configuration Debug \

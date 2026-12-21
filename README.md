@@ -1,9 +1,11 @@
 # ![Your Time Is Valuable](design/readme-title.svg)
 
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+
 Ytiv 是一款根据日历自动切换专注模式的桌面应用，支持 macOS 和 Windows。你可以为写作、学习或会议分别设置允许使用的应用和网站。日程开始时规则自动生效，结束时自动解除。
 
 > [!IMPORTANT]
-> 本项目的所有代码和测试均由 AI 生成，无法保证软件没有 Bug 或其他质量问题。
+> 本项目为个人自用小工具，所有代码和测试均由 AI 生成，无法保证软件没有 Bug 或其他质量问题。
 
 > [!NOTE]
 > **隐私声明**

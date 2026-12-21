@@ -12,7 +12,7 @@ final class SharedFixtureTests: XCTestCase {
     let messages = valid.count + protocolData.invalidRequests.count + protocolData.invalidReplies.count
     let steps = timelines.reduce(0) { $0 + $1.steps.count }
     print("timelines, steps, domains, protocol = \(timelines.count), \(steps), \(domains.count), \(messages)")
-    XCTAssertEqual([timelines.count, steps, domains.count, messages], [6, 21, 9, 11])
+    XCTAssertEqual([timelines.count, steps, domains.count, messages], [7, 25, 9, 11])
     XCTAssertEqual(Set(timelines.map(\.id)).count, timelines.count)
     for timeline in timelines {
       XCTAssertFalse(timeline.steps.isEmpty)
@@ -57,7 +57,7 @@ final class SharedFixtureTests: XCTestCase {
       count += timeline.steps.count
       print("timeline \(timeline.id): \(timeline.steps.count)")
     }
-    XCTAssertEqual(count, 21)
+    XCTAssertEqual(count, 25)
   }
 
   private func replay(_ timeline: Timeline) throws {

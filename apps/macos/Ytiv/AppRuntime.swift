@@ -119,6 +119,11 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
         let event = FocusEvent(
           id: "fixture", title: title, notes: "", calendarName: "练习",
           start: start, end: start.addingTimeInterval(180), isAllDay: false, isCancelled: false)
+        if environment["YTIV_UI_TEST_FAST_HOLD"] == "1" {
+          return FocusMonitor(
+            profiles: profiles, now: Date.init, uptime: { ProcessInfo.processInfo.systemUptime * 20 },
+            accessMinutes: accessMinutes, read: { _ in [event] })
+        }
         return FocusMonitor(
           profiles: profiles, now: Date.init, accessMinutes: accessMinutes, read: { _ in [event] })
       }
@@ -166,14 +171,24 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
   }
 
   private func updateStatusItem() {
-    guard let button = statusItem?.button else { return }
-    let title = withObservationTracking {
-      monitor.current == nil ? "Ytiv" : "◷ " + monitor.countdown
+    guard let item = statusItem, let button = item.button else { return }
+    let countdown = withObservationTracking {
+      monitor.current == nil ? nil : monitor.countdown
     } onChange: { [weak self] in
       Task { @MainActor in self?.updateStatusItem() }
     }
-    button.title = title
-    button.setAccessibilityLabel(monitor.current == nil ? "Ytiv" : "Ytiv 专注剩余 " + monitor.countdown)
+    if let countdown {
+      let size = NSFont.menuBarFont(ofSize: 0).pointSize
+      button.font = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+      button.title = "◷ " + countdown
+      // Keep the space reserved for long sessions even after 100:00 becomes 99:59.
+      item.length = max(item.length, ceil(button.intrinsicContentSize.width))
+    } else {
+      item.length = NSStatusItem.variableLength
+      button.font = .menuBarFont(ofSize: 0)
+      button.title = "Ytiv"
+    }
+    button.setAccessibilityLabel(countdown.map { "Ytiv 专注剩余 " + $0 } ?? "Ytiv")
     button.toolTip = "显示当前专注状态"
   }
 }

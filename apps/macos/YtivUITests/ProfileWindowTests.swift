@@ -146,6 +146,14 @@ final class ProfileWindowTests: XCTestCase {
       format: "label CONTAINS ':' OR title CONTAINS ':' OR value CONTAINS ':'")
     let ticking = XCTNSPredicateExpectation(predicate: running, object: item)
     XCTAssertEqual(XCTWaiter.wait(for: [ticking], timeout: 12), .completed)
+    let width = item.frame.width
+    XCTAssertGreaterThan(width, 0)
+    for _ in 0..<4 {
+      let tick = XCTNSPredicateExpectation(
+        predicate: NSPredicate(format: "label != %@", item.label), object: item)
+      XCTAssertEqual(XCTWaiter.wait(for: [tick], timeout: 3), .completed)
+      XCTAssertEqual(item.frame.width, width)
+    }
     item.click()
     XCTAssertTrue(window.waitForExistence(timeout: 3))
     XCTAssertEqual(app.staticTexts["currentEvent"].value as? String, "模拟问答 #jp")
@@ -188,9 +196,7 @@ final class ProfileWindowTests: XCTestCase {
     let name = app.textFields["profileName"]
     name.click()
     name.typeText("12345")
-    let manual = app.textFields["calendarNames"]
-    manual.click()
-    manual.typeText("234")
+    XCTAssertFalse(app.textFields["calendarNames"].exists)
     let choose = app.buttons["pickCalendars"]
     XCTAssertTrue(choose.waitForExistence(timeout: 3))
     choose.click()
@@ -202,7 +208,7 @@ final class ProfileWindowTests: XCTestCase {
     work.click()
     app.buttons["finishCalendarSelection"].click()
     app.buttons["saveProfile"].click()
-    XCTAssertTrue(app.staticTexts["234、日语学习、工作，面试"].waitForExistence(timeout: 3))
+    XCTAssertTrue(app.staticTexts["日语学习、工作，面试"].waitForExistence(timeout: 3))
     app.buttons["editProfile"].click()
     choose.click()
     XCTAssertTrue(study.waitForExistence(timeout: 3))
@@ -211,16 +217,16 @@ final class ProfileWindowTests: XCTestCase {
     study.click()
     app.buttons["finishCalendarSelection"].click()
     app.buttons["saveProfile"].click()
-    XCTAssertTrue(app.staticTexts["234、工作，面试"].waitForExistence(timeout: 3))
+    XCTAssertTrue(app.staticTexts["工作，面试"].waitForExistence(timeout: 3))
   }
 
-  func testCalendarPickerWithoutPermissionKeepsManualEntryAvailable() throws {
+  func testCalendarPickerWithoutPermissionStillAllowsTags() throws {
     let app = try launchIsolatedApp()
     app.buttons["createProfile"].click()
     app.buttons["pickCalendars"].click()
     XCTAssertTrue(app.staticTexts["calendarPermissionRequired"].waitForExistence(timeout: 3))
     app.buttons["finishCalendarSelection"].click()
-    XCTAssertTrue(app.textFields["calendarNames"].isEnabled)
+    XCTAssertFalse(app.textFields["calendarNames"].exists)
     XCTAssertTrue(app.textFields["tags"].isEnabled)
   }
 
@@ -234,7 +240,8 @@ final class ProfileWindowTests: XCTestCase {
   func testEditorShowsRulesAndWarning() throws {
     let app = try launchIsolatedApp()
     app.buttons["createProfile"].click()
-    XCTAssertTrue(app.textFields["calendarNames"].waitForExistence(timeout: 2))
+    XCTAssertTrue(app.buttons["pickCalendars"].waitForExistence(timeout: 2))
+    XCTAssertFalse(app.textFields["calendarNames"].exists)
     XCTAssertTrue(app.textFields["tags"].exists)
     XCTAssertTrue(app.buttons["pickApps"].exists)
     XCTAssertTrue(app.textFields["domains"].exists)

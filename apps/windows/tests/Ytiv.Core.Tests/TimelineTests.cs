@@ -13,7 +13,7 @@ public class TimelineTests(ITestOutputHelper output)
         var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "focus-timelines.json");
         var timelines = JsonSerializer.Deserialize<Timeline[]>(File.ReadAllBytes(path),
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })!;
-        Assert.Equal(21, timelines.Sum(t => t.Steps.Length));
+        Assert.Equal(25, timelines.Sum(t => t.Steps.Length));
         foreach (var timeline in timelines)
             Replay(timeline);
     }

@@ -53,17 +53,17 @@ final class ProfileLibraryTests: XCTestCase {
     XCTAssertEqual(ProfileLibrary(url: url).profiles, [original])
   }
 
-  func testCalendarSelectionPreservesCompleteNamesAndMergesManualEntries() throws {
+  func testCalendarSelectionPreservesCompleteNamesAndLegacyEntries() throws {
     let url = try location()
     let library = ProfileLibrary(url: url)
     var profile = FocusProfile(name: "面试")
     profile.calendars = ["学习，复习", "Work, Personal", "旧日历"]
     var fields = ProfileFields(profile: profile)
     XCTAssertEqual(fields.value.calendars, profile.calendars)
-    fields.calendarNames = "补充、旧日历，运动"
+    fields.profile.calendars.append("运动")
     library.save(fields.value)
     let saved = try XCTUnwrap(ProfileLibrary(url: url).selected)
-    XCTAssertEqual(saved.calendars, ["学习，复习", "Work, Personal", "旧日历", "补充", "运动"])
+    XCTAssertEqual(saved.calendars, ["学习，复习", "Work, Personal", "旧日历", "运动"])
     XCTAssertEqual(ProfileFields(profile: saved).value.calendars, saved.calendars)
   }
 
@@ -71,7 +71,7 @@ final class ProfileLibraryTests: XCTestCase {
     let url = try location()
     let library = ProfileLibrary(url: url)
     var fields = ProfileFields(profile: FocusProfile(name: "日语面试"))
-    fields.calendarNames = "日语学习"
+    fields.profile.calendars = ["日语学习"]
     fields.tagText = "#jp"
     fields.profile.applicationMode = .allow
     fields.profile.appIDs = ["md.obsidian", "org.mpz-player.mpz", "io.mpv", "com.google.Chrome"]

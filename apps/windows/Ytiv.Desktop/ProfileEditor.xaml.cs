@@ -1,5 +1,4 @@
 using System.Windows.Automation;
-using System.Collections.Immutable;
 using Ytiv.Desktop.Applications;
 using System.IO;
 using System.Windows;
@@ -58,17 +57,11 @@ public partial class ProfileEditor : DesktopWindow
         };
     }
 
-    private static IEnumerable<string> Split(string text, bool spaces) =>
-        System.Text.RegularExpressions.Regex.Split(text, spaces ? @"[,，、\s]+" : @"[,，、\r\n]+")
-            .Select(s => s.Trim()).Where(s => s.Length > 0);
-
-    private ImmutableArray<string> CalendarNames() => [.. calendars.Concat(Split(Calendars.Text, false))];
+    private static IEnumerable<string> Split(string text) =>
+        System.Text.RegularExpressions.Regex.Split(text, @"[,，、\s]+").Where(s => s.Length > 0);
 
     private void ChooseCalendars(object sender, RoutedEventArgs e)
     {
-        calendars = [.. CalendarNames()];
-        Calendars.Clear();
-        RenderEntries();
         var picker = new ChoiceWindow(session.Settings.Calendars?.Active?.Resources.Select(r => r.Name) ?? [], calendars);
         Present(picker, sender);
         picker.Closed += (_, _) =>
@@ -150,9 +143,9 @@ public partial class ProfileEditor : DesktopWindow
         {
             Name = ProfileName.Text.Trim(),
             IsEnabled = Enabled.IsChecked == true,
-            Calendars = CalendarNames(),
-            Tags = Tags.Text == string.Join(" ", profile.Tags) ? profile.Tags : [.. Split(Tags.Text, true)],
-            Domains = [.. Split(Domains.Text.ToLowerInvariant(), true)],
+            Calendars = [.. calendars],
+            Tags = Tags.Text == string.Join(" ", profile.Tags) ? profile.Tags : [.. Split(Tags.Text)],
+            Domains = [.. Split(Domains.Text.ToLowerInvariant())],
             AppIds = [.. apps, .. Applications.Text.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)],
             ApplicationMode = (ListMode)AppPolicy.SelectedValue,
             WebsiteMode = (ListMode)SitePolicy.SelectedValue

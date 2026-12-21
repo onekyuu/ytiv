@@ -22,7 +22,7 @@
                 <Border Style="{StaticResource Card}">
                     <DockPanel>
                         <ui:ToggleSwitch x:Name="Enabled" DockPanel.Dock="Right" Content="启用模式" Margin="14,0,0,0" VerticalAlignment="Center"/>
-                        <ui:TextBox x:Name="ProfileName" AutomationProperties.Name="模式名称" PlaceholderText="模式名称，例如 日语面试"/>
+                        <ui:TextBox x:Name="ProfileName" AutomationProperties.Name="模式名称" PlaceholderText="模式名称，例如 深度工作"/>
                     </DockPanel>
                 </Border>
                 <TextBlock Text="触发条件" Style="{StaticResource Section}"/>
@@ -33,11 +33,9 @@
                             <TextBlock Text="所属日历" VerticalAlignment="Center"/>
                         </DockPanel>
                         <StackPanel x:Name="ChosenCalendars"/>
-                        <ui:TextBox x:Name="Calendars" AutomationProperties.Name="手动添加日历" PlaceholderText="手动添加日历，多个名称用逗号分隔" Margin="0,10,0,0"
+                        <ui:TextBox x:Name="Tags" AutomationProperties.Name="日程标签" PlaceholderText="日程标签，例如 #专注" Margin="0,8"
                                     AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-                        <ui:TextBox x:Name="Tags" AutomationProperties.Name="日程标签" PlaceholderText="日程标签，例如 #jp" Margin="0,8"
-                                    AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-                        <TextBlock Style="{StaticResource Hint}" Text="日历可多选。标签优先于日历，两项均可留空。"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="日程属于所选日历，或标题、备注含完整 #标签，均可触发。标签优先。两项留空时不自动触发。"/>
                     </StackPanel>
                 </Border>
                 <TextBlock Text="应用限制" Style="{StaticResource Section}"/>

@@ -17,7 +17,7 @@ public partial class ChoiceWindow : DesktopWindow
         Heading.Text = Title;
         foreach (var name in names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().Order())
             Add(name, name, selected.Contains(name));
-        Hint.Text = Choices.Children.Count == 0 ? "当前来源没有可选日历。请检查来源或手动填写名称。" :
+        Hint.Text = Choices.Children.Count == 0 ? "当前来源没有可选日历。请在「设置与连接」中检查日历来源。" :
             "可多选。按名称匹配，同名日历会一起生效。";
         previous = selected;
     }

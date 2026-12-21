@@ -38,14 +38,13 @@ struct ProfileEditor: View {
       Form {
         if editingActive { Text("本次专注沿用开始时的规则，修改将在下次生效。").foregroundStyle(.secondary) }
         Section {
-          TextField("模式名称", text: $fields.profile.name, prompt: Text("例如 日语面试"))
+          TextField("模式名称", text: $fields.profile.name, prompt: Text("例如 深度工作"))
             .accessibilityIdentifier("profileName")
           Toggle("启用模式", isOn: $fields.profile.isEnabled)
         }
         Section {
           LabeledContent("所属日历") {
             Button {
-              fields.applyTypedCalendarNames()
               pickingCalendars = true
             } label: {
               Label("选择日历…", systemImage: "calendar.badge.plus")
@@ -68,14 +67,12 @@ struct ProfileEditor: View {
               .accessibilityLabel("移除日历 " + name)
             }
           }
-          TextField("手动添加", text: $fields.calendarNames, prompt: Text("输入其他日历名称"))
-            .accessibilityIdentifier("calendarNames")
-          TextField("日程标签", text: $fields.tagText, prompt: Text("#jp"))
+          TextField("日程标签", text: $fields.tagText, prompt: Text("#专注"))
             .accessibilityIdentifier("tags")
         } header: {
           Label("触发条件", systemImage: "calendar")
         } footer: {
-          Text("日历可多选，手动输入多项时用逗号分隔。标签优先，留空也可保存。")
+          Text("日程属于所选日历，或标题、备注含完整 #标签，均可触发。标签优先。两项留空时不自动触发。")
         }
         Section {
           policy("应用限制", selection: $fields.profile.applicationMode)

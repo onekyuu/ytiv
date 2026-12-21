@@ -45,12 +45,21 @@ struct ForegroundApp {
     return Self(
       id: id, processID: app.processIdentifier, isHidden: app.isHidden,
       name: app.localizedName ?? id, policy: app.activationPolicy,
-      bundleURL: app.bundleURL, hide: { app.hide() },
+      bundleURL: app.bundleURL, hide: {
+        #if DEBUG
+          let env = ProcessInfo.processInfo.environment
+          if id == "local.ytiv.testpad", env["YTIV_UI_TEST_DIRECTORY"] != nil,
+            env["YTIV_UI_TEST_REFUSE_HIDE"] == "1" { return false }
+        #endif
+        return app.hide()
+      },
       restore: {
         guard NSApp.isActive, !app.isTerminated else { return }
-        app.unhide()
+        if app.isHidden { app.unhide() }
         NSApp.yieldActivation(to: app)
-        app.activate(from: .current, options: [])
+        if !app.activate(from: .current, options: []) {
+          app.activate(options: [])
+        }
       })
   }
 }
@@ -73,6 +82,7 @@ final class ApplicationGuard {
   private let frontmost: () -> ForegroundApp?
   private let waitForSwitch: @MainActor () async throws -> Void
   @ObservationIgnored private var verification: Task<Void, Never>?
+  @ObservationIgnored private var covers: [pid_t: WindowCover] = [:]
   private var activations: AnyCancellable?
   private var lastPolicy: Policy?
 
@@ -113,6 +123,8 @@ final class ApplicationGuard {
   func stop() {
     activations = nil
     lastPolicy = nil
+    for cover in covers.values { cover.stop() }
+    covers.removeAll()
     dismiss()
   }
 
@@ -167,6 +179,10 @@ final class ApplicationGuard {
 
   private func checkForeground() {
     guard activations != nil else { return }
+    for (pid, cover) in covers where monitor.isAllowed(.application(cover.appID)) {
+      cover.stop()
+      covers[pid] = nil
+    }
     guard let session = monitor.current else {
       dismiss()
       return
@@ -190,6 +206,11 @@ final class ApplicationGuard {
     }
     // hide() only reports whether the request was sent. Activation can still move focus.
     _ = app.hide()
+    // A change of keyboard focus does not hide a full-screen window on another display.
+    if covers[app.processID] == nil, let cover = WindowCover(app: app) {
+      covers[app.processID] = cover
+      cover.start { [weak self] in self?.covers[app.processID] = nil }
+    }
     interruption = Interruption(
       app: app, occurrenceID: session.event.id, profileID: session.profile.id)
     let generation = monitor.sessionGeneration

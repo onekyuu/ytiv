@@ -35,7 +35,7 @@ final class LiveCalendarTests: XCTestCase {
     library.create()
     var fields = ProfileFields(profile: try XCTUnwrap(library.draft))
     fields.profile.name = "日语面试"
-    fields.calendarNames = name
+    fields.profile.calendars = [name]
     fields.tagText = "#jp"
     fields.profile.applicationMode = .allow
     fields.profile.appIDs = ["md.obsidian", "org.mpz-player.mpz", "io.mpv", "com.google.Chrome"]

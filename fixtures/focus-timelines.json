@@ -1,5 +1,21 @@
 [
   {
+    "id": "calendar-or-tag",
+    "profiles": [{"id": "study", "calendars": ["学习"], "tags": ["#jp"]}],
+    "events": [
+      {"id": "calendar-only", "calendar": "学习", "title": "整理文件", "start": 0, "end": 60},
+      {"id": "title-only", "calendar": "其他", "title": "study 学习 #jpx", "start": 60, "end": 120},
+      {"id": "tag-only", "calendar": "其他", "title": "复习 #JP", "start": 120, "end": 180},
+      {"id": "notes-only", "calendar": "其他", "notes": "练习，#jp。", "start": 180, "end": 240}
+    ],
+    "steps": [
+      {"at": 0, "expected": {"event": "calendar-only", "profile": "study", "next": 60, "grants": []}},
+      {"at": 60, "expected": {"event": null, "profile": null, "next": 120, "grants": []}},
+      {"at": 120, "expected": {"event": "tag-only", "profile": "study", "next": 180, "grants": []}},
+      {"at": 180, "expected": {"event": "notes-only", "profile": "study", "next": 240, "grants": []}}
+    ]
+  },
+  {
     "id": "overlap",
     "profiles": [
       {"id": "study", "calendars": ["学习"]},

@@ -25,6 +25,7 @@
 		3A0CBC2B22F2D18E764E29A1 /* ChromeInstallationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E526F5F5EAFEDD1E8B2016A5 /* ChromeInstallationTests.swift */; };
 		421DE1FDC5312C15A73D998C /* CloudCalendarFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8C07EBFEC25F97A2C1C2D36 /* CloudCalendarFeed.swift */; };
 		49306D354F5962ED4340B086 /* Ytiv.icns in Resources */ = {isa = PBXBuildFile; fileRef = A5281DC00EA4C3C1408C946A /* Ytiv.icns */; };
+		4BA4BCC6B15EAF7BB45E30BE /* WindowCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7122951C2C787FF1A7801183 /* WindowCover.swift */; };
 		549B1F7B6867C29E5C7ABB7A /* ChromeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89EA30F71984B77B2175DA10 /* ChromeSession.swift */; };
 		57688EC9C02D082FADDC70FB /* ChromeInstallation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C092CA7574A3528CC7B812 /* ChromeInstallation.swift */; };
 		5CF9AA451ED67D23F134DA9A /* ProfileLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */; };
@@ -135,6 +136,7 @@
 		65122DB8F3403CFCA7F4E12E /* CalendarAuthorization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAuthorization.swift; sourceTree = "<group>"; };
 		693FF7D5C44FE29B76B8D37D /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 		6F92E7BE5AEFC99C3166CB9D /* CalendarPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPicker.swift; sourceTree = "<group>"; };
+		7122951C2C787FF1A7801183 /* WindowCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCover.swift; sourceTree = "<group>"; };
 		71CDEBE6333050EF6727FAC1 /* YtivTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YtivTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		75E3326D4368695089439722 /* ApplicationGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationGuardTests.swift; sourceTree = "<group>"; };
 		7652B48FC9C5D448010C6D5F /* LoginItemTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemTests.swift; sourceTree = "<group>"; };
@@ -303,6 +305,7 @@
 				0C755900A0CB7752EE346D0F /* ProfileWindow.swift */,
 				C1B266B36693A00077D64B2E /* ScheduleSettings.swift */,
 				D5A0879F57B958DA73893489 /* SetupGuide.swift */,
+				7122951C2C787FF1A7801183 /* WindowCover.swift */,
 				A5281DC00EA4C3C1408C946A /* Ytiv.icns */,
 				CBF27CAF93B3610A6168D13E /* YtivApp.swift */,
 			);
@@ -628,6 +631,7 @@
 				C7935A588839E1379778B1FC /* ProfileWindow.swift in Sources */,
 				5F5C7BEBE5013FDAF9DC1CF5 /* ScheduleSettings.swift in Sources */,
 				90B687E089AD4B79330B6583 /* SetupGuide.swift in Sources */,
+				4BA4BCC6B15EAF7BB45E30BE /* WindowCover.swift in Sources */,
 				3714454BF8519F27FCADA701 /* YtivApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

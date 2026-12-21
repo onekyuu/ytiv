@@ -96,7 +96,11 @@ public class DesktopTests
         var editor = Child(window, "EditProfile");
         Control<TextBox>(editor, "ProfileName").Text = "面试";
         Control<TextBox>(editor, "Tags").Text = "#jp";
-        Control<TextBox>(editor, "Calendars").Text = "日语学习";
+        Assert.Null(editor.FindName("Calendars"));
+        var picker = Child(editor, "PickCalendars");
+        Control<Panel>(picker, "Choices").Children.OfType<CheckBox>()
+            .Single(b => (string)b.Content == "日语学习").IsChecked = true;
+        Click(picker, "Done");
         Control<TextBox>(editor, "Applications").Text = "pad";
         Control<TextBox>(editor, "Domains").Text = "Example.org";
         Control<ListBox>(editor, "SitePolicy").SelectedIndex = 1;
@@ -109,7 +113,7 @@ public class DesktopTests
         Assert.Equal("pad", Assert.Single(saved[1].AppIds));
         Assert.Equal("example.org", Assert.Single(saved[1].Domains));
         Assert.Equal(ListMode.Allow, saved[1].WebsiteMode);
-    });
+    }, store => store.Save(new([], Calendars: Calendars(), GuideDismissed: true)));
 
     [InteractiveFact]
     public Task TogglePersistsAfterReload() => InWindow((window, store) =>
@@ -655,16 +659,12 @@ public class DesktopTests
         var domains = Control<TextBox>(editor, "Domains");
         domains.Text = "A.org、b.org，c.org\nd.org e.org";
         Assert.True(Control<Button>(editor, "SaveProfile").IsEnabled);
-        Control<TextBox>(editor, "Calendars").Text = "长 名,阅读、写作，学习\n会议";
-        Control<TextBox>(editor, "Calendars").Text += ",阅读";
-        Assert.False(Control<Button>(editor, "SaveProfile").IsEnabled);
-        Control<TextBox>(editor, "Calendars").Text = "长 名,阅读、写作，学习\n会议";
         domains.Text += ",a.org";
         Assert.False(Control<Button>(editor, "SaveProfile").IsEnabled);
         domains.Text = "A.org、b.org，c.org\nd.org e.org";
         Click(editor, "SaveProfile");
         var p = Assert.Single(store.Load().Profiles);
-        Assert.Equal<string>(["长 名", "阅读", "写作", "学习", "会议"], p.Calendars);
+        Assert.Empty(p.Calendars);
         Assert.Equal<string>(["#jp", "#work", "#test", "#abc", "#study", "#read"], p.Tags);
         Assert.Equal<string>(["a.org", "b.org", "c.org", "d.org", "e.org"], p.Domains);
     });
@@ -959,13 +959,14 @@ public class DesktopTests
     });
 
     [InteractiveFact]
-    public Task NoCalendarSourceKeepsManualEntry() => InWindow((main, store) =>
+    public Task NoCalendarSourceStillAllowsTags() => InWindow((main, store) =>
     {
         var editor = Child(main, "CreateProfile");
         var picker = Child(editor, "PickCalendars");
-        Assert.Contains("手动", Control<TextBlock>(picker, "Hint").Text);
+        Assert.Contains("检查", Control<TextBlock>(picker, "Hint").Text);
         Click(picker, "Done");
-        Assert.True(Control<TextBox>(editor, "Calendars").IsEnabled);
+        Assert.Null(editor.FindName("Calendars"));
+        Assert.True(Control<TextBox>(editor, "Tags").IsEnabled);
     });
 
     [InteractiveFact]

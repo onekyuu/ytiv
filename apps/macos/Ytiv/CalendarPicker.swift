@@ -26,12 +26,12 @@ struct CalendarPicker: View {
       case .loading:
         ProgressView("正在读取日历…").controlSize(.small)
       case .denied:
-        Text("请在系统设置的「隐私与安全性 → 日历」中允许 Ytiv 完全访问，然后重新选择。也可以直接手动填写日历名称。")
+        Text("请在系统设置的「隐私与安全性 → 日历」中允许 Ytiv 完全访问，然后重新选择。")
           .accessibilityIdentifier("calendarPermissionRequired")
       case .failed:
-        Text("无法读取日历列表，请稍后重试或手动填写名称。")
+        Text("无法读取日历列表，请稍后重试。")
       case .calendars(let names) where names.isEmpty:
-        Text("当前来源没有可选择的日历。请检查来源设置或手动填写名称。")
+        Text("当前来源没有可选择的日历。请在「设置与连接」中检查日历来源。")
           .accessibilityIdentifier("calendarListEmpty")
       case .calendars(let names):
         ScrollView {

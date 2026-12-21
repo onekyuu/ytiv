@@ -10,7 +10,7 @@
 
 - 从 Mac 换到 Windows 后，用户仍能直接选模式、先看详情再编辑、在同一个设置入口管理连接，并从当前状态办理解除。
 - Windows 专有功能放在对应任务附近，不增加一级导航。保留桌面端现有单一 DesktopSession 和事件处理方式，无需整体改写为 MVVM。
-- 维持[桌面](../add-windows-desktop/specs/windows-desktop/spec.md)、[应用](../add-windows-desktop/specs/windows-app-focus/spec.md)、[网站](../add-windows-desktop/specs/windows-chrome/spec.md)、[集成](../add-windows-desktop/specs/windows-distribution/spec.md)及[提醒](../add-focus-end-notifications/specs/focus-end-notifications/spec.md)规则。Windows 仅提供 Google、Outlook、Notion，不引入 EventKit。
+- 维持[桌面](../add-windows-desktop/specs/windows-desktop/spec.md)、[应用](../add-windows-desktop/specs/windows-app-focus/spec.md)、[网站](../add-windows-desktop/specs/windows-chrome/spec.md)、[集成](../add-windows-desktop/specs/windows-distribution/spec.md)及[提醒](../add-focus-end-notifications/specs/focus-end-notifications/spec.md)规则。Windows 仅提供 Google Calendar，不引入 EventKit。
 
 ## Decisions
 
@@ -83,7 +83,7 @@ Your time is valuable
 
 联动、提醒、登录启动逐项立即生效，写入失败回显已保存值。每次仅提交对应字段，从最新状态读取其余值，避免「完成」覆盖刚切换的来源或开关。无来源时说明先选择来源，不能开启联动。来源的确认与断开仍沿用 Windows 现有调度语义。
 
-- [日历来源](../../../apps/macos/Ytiv/CalendarSourceSetup.swift) 区分当前与候选，提供复用有效连接和修改选择。Google、Outlook 可选多个日历，Notion 输入共享数据库和受保护的令牌，单选数据源并映射日期与可选备注。确认使用才切换，取消、失败及迟到响应不替换原调度，断开需确认且仅针对所选来源。令牌按现有路径清空。
+- [日历来源](../../../apps/macos/Ytiv/CalendarSourceSetup.swift) 区分当前与候选，提供复用有效连接和修改选择。Google Calendar 支持勾选多个日历。确认使用才切换，取消、失败及迟到响应不替换原调度，断开需确认且仅针对所选来源。令牌按现有路径清空。
 - [首次与 Chrome 引导](../../../apps/macos/Ytiv/SetupGuide.swift) 首次可稍后处理、设置日历或安装扩展，跳过不请求权限，仍可直接新建模式。提供显示导出目录、复制路径、加载或重载步骤、修复及确认移除。保留冲突文件保护、各配置分别加载与无痕授权说明。注册、连接探测和真实同步分别呈现。
 
 ### 4. 当前状态、拦截与解除

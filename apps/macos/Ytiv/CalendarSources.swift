@@ -2,21 +2,19 @@ import Foundation
 import Observation
 
 enum CalendarSource: String, Codable, CaseIterable {
-  case apple, google, outlook, notion
+  case apple, google
 }
 
 struct CalendarConnection: Codable, Equatable {
   let id: UUID
   let resourceIDs: [String]
-  var datePropertyID: String?
-  var notesPropertyID: String?
 }
 
 @MainActor @Observable
 final class CalendarSources {
   private struct Configuration: Codable {
     var version = 1
-    var selectedSource: CalendarSource? = .apple
+    var selectedSource: String? = CalendarSource.apple.rawValue
     var enabled = false
     var pendingDeletion: Set<UUID> = []
     var connections: [String: CalendarConnection] = [:]
@@ -27,23 +25,18 @@ final class CalendarSources {
         pendingDeletion.isDisjoint(with: connections.values.map(\.id)),
         Set(connections.values.map(\.id)).count == connections.count
       else { throw CocoaError(.fileReadCorruptFile) }
-      if let selectedSource, selectedSource != .apple, connections[selectedSource.rawValue] == nil {
+      if let selectedSource, selectedSource != CalendarSource.apple.rawValue,
+        connections[selectedSource] == nil
+      {
         throw CocoaError(.fileReadCorruptFile)
       }
       for (name, connection) in connections {
         let ids = connection.resourceIDs
-        guard let source = CalendarSource(rawValue: name), source != .apple,
+        guard name == CalendarSource.google.rawValue,
           !ids.isEmpty,
           ids.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
           Set(ids).count == ids.count
         else { throw CocoaError(.fileReadCorruptFile) }
-        if source == .notion {
-          guard ids.count == 1, let date = connection.datePropertyID, !date.isEmpty,
-            connection.notesPropertyID != date, connection.notesPropertyID != ""
-          else { throw CocoaError(.fileReadCorruptFile) }
-        } else if connection.datePropertyID != nil || connection.notesPropertyID != nil {
-          throw CocoaError(.fileReadCorruptFile)
-        }
       }
     }
   }
@@ -58,7 +51,7 @@ final class CalendarSources {
   private(set) var loadFailed = false
   private(set) var renameNotice: String?
 
-  var selectedSource: CalendarSource? { configuration.selectedSource }
+  var selectedSource: CalendarSource? { configuration.selectedSource.flatMap(CalendarSource.init) }
   var enabled: Bool { configuration.enabled }
   var appleEnabled: Bool { selectedSource == .apple && enabled }
 
@@ -70,9 +63,26 @@ final class CalendarSources {
     file = directory.appendingPathComponent("calendar-source.json")
     do {
       if FileManager.default.fileExists(atPath: file.path) {
-        let stored = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: file))
-        try stored.validate()
-        configuration = stored
+        var stored = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: file))
+        var migrated = false
+        for name in ["outlook", "notion"] {
+          if let old = stored.connections.removeValue(forKey: name) {
+            stored.pendingDeletion.insert(old.id)
+            migrated = true
+          }
+          if stored.resourceNames?.removeValue(forKey: name) != nil { migrated = true }
+          if stored.selectedSource == name {
+            stored.selectedSource = nil
+            stored.enabled = false
+            migrated = true
+          }
+        }
+        if migrated {
+          try save(stored)
+        } else {
+          try stored.validate()
+          configuration = stored
+        }
       } else {
         let legacy = defaults.bool(forKey: CalendarAccess.preferenceKey)
         try save(Configuration(enabled: legacy))
@@ -140,37 +150,34 @@ final class CalendarSources {
   func dismissRenameNotice() { renameNotice = nil }
 
   func update(
-    _ source: CalendarSource, existing: CalendarConnection, resourceIDs: [String], dateID: String?,
-    notesID: String?
+    _ source: CalendarSource, existing: CalendarConnection, resourceIDs: [String]
   ) throws {
     guard connection(for: source) == existing else { throw CalendarCredentialError.superseded }
     var next = configuration
     next.connections[source.rawValue] = CalendarConnection(
-      id: existing.id, resourceIDs: resourceIDs, datePropertyID: dateID, notesPropertyID: notesID)
-    next.selectedSource = source
+      id: existing.id, resourceIDs: resourceIDs)
+    next.selectedSource = source.rawValue
     try save(next)
   }
 
   func select(_ source: CalendarSource) throws {
     var next = configuration
-    next.selectedSource = source
+    next.selectedSource = source.rawValue
     try save(next)
   }
 
   func connect(
-    _ source: CalendarSource, token: CalendarToken, resourceIDs: [String],
-    datePropertyID: String? = nil, notesPropertyID: String? = nil
+    _ source: CalendarSource, token: CalendarToken, resourceIDs: [String]
   ) async throws {
     guard staging == nil else { throw AuthorizationFailure.busy }
-    guard source == .notion || (token.expiresAt != nil && token.refreshToken?.isEmpty == false)
+    guard source == .google, token.expiresAt != nil, token.refreshToken?.isEmpty == false
     else {
       throw CalendarCredentialError.reconnectRequired
     }
     let originalRevision = revision
     let previous = connection(for: source)
     let candidate = CalendarConnection(
-      id: UUID(), resourceIDs: resourceIDs, datePropertyID: datePropertyID,
-      notesPropertyID: notesPropertyID)
+      id: UUID(), resourceIDs: resourceIDs)
     staging = candidate.id
     defer { staging = nil }
     // Record ownership before writing to Keychain so an interrupted connection is recoverable.
@@ -187,7 +194,7 @@ final class CalendarSources {
       next.pendingDeletion.remove(candidate.id)
       next.resourceNames?[source.rawValue] = nil
       next.connections[source.rawValue] = candidate
-      next.selectedSource = source
+      next.selectedSource = source.rawValue
       if let previous { next.pendingDeletion.insert(previous.id) }
       try save(next)
     } catch {
@@ -209,7 +216,7 @@ final class CalendarSources {
     var next = configuration
     guard let connection = next.connections.removeValue(forKey: source.rawValue) else { return }
     next.resourceNames?[source.rawValue] = nil
-    if next.selectedSource == source {
+    if next.selectedSource == source.rawValue {
       next.selectedSource = nil
       next.enabled = false
     }
@@ -236,8 +243,8 @@ final class CalendarSources {
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try JSONEncoder().encode(next).write(to: file, options: .atomic)
     let changed =
-      next.enabled != enabled || next.selectedSource != selectedSource
-      || next.selectedSource.flatMap { next.connections[$0.rawValue] }
+      next.enabled != enabled || next.selectedSource != configuration.selectedSource
+      || next.selectedSource.flatMap { next.connections[$0] }
         != selectedSource.flatMap { connection(for: $0) }
     configuration = next
     errorMessage = nil

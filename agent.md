@@ -12,7 +12,7 @@
 | [二 · 云端日历](openspec/changes/add-cloud-calendar-sources/tasks.md) | 52/56 | 自动验收已完成。[验收报告](openspec/changes/add-cloud-calendar-sources/acceptance.md)列明仍需真实环境的 8.2–8.5。不要据离线结果勾选 |
 | [三 · Windows](openspec/changes/add-windows-desktop/tasks.md) | 0/66 | 规划齐全。下一项为 1.1 创建工程，尚无 Windows 应用或安装包 |
 
-Windows 可以先做离线工程与规则测试。已有[三个日历来源的合成响应](fixtures/calendars/)和[接口说明](openspec/changes/add-cloud-calendar-sources/provider-contracts.md)，无需安装日历客户端或迁移 Mac 钥匙串。v0.2.0 DMG 未配置 Google 和 Microsoft 客户端 ID。
+Windows 可以先做离线工程与规则测试。已有[Google 日历的合成响应](fixtures/calendars/)和[接口说明](openspec/changes/add-cloud-calendar-sources/provider-contracts.md)，无需安装日历客户端或迁移 Mac 钥匙串。v0.2.0 DMG 未配置 Google 客户端 ID。
 
 ## 在新会话继续
 

@@ -9,10 +9,7 @@ protocol CalendarTransport: Sendable {
 final class CalendarHTTP: CalendarTransport {
   enum Endpoint: String {
     case google = "www.googleapis.com"
-    case outlook = "graph.microsoft.com"
-    case notion = "api.notion.com"
     case googleToken = "oauth2.googleapis.com"
-    case microsoftToken = "login.microsoftonline.com"
 
     func allows(method: String?, url: URL) -> Bool {
       let path = url.path(percentEncoded: true)
@@ -20,24 +17,11 @@ final class CalendarHTTP: CalendarTransport {
       guard !parts.contains("."), !parts.contains("..") else { return false }
       switch self {
       case .googleToken: return method == "POST" && path == "/token"
-      case .microsoftToken: return method == "POST" && path == "/common/oauth2/v2.0/token"
       case .google:
         return method == "GET"
           && (path == "/calendar/v3/users/me/calendarList"
             || (parts.count == 5 && path.hasPrefix("/calendar/v3/calendars/")
               && parts.last == "events"))
-      case .outlook:
-        return method == "GET"
-          && (path == "/v1.0/me/calendars"
-            || (parts.count == 5 && path.hasPrefix("/v1.0/me/calendars/")
-              && parts.last == "calendarView"))
-      case .notion:
-        guard parts.first == "v1", parts.count >= 3 else { return false }
-        if method == "GET" {
-          return parts.count == 3 && ["databases", "data_sources"].contains(parts[1])
-        }
-        return method == "POST" && parts.count == 4 && parts[1] == "data_sources"
-          && parts.last == "query"
       }
     }
   }

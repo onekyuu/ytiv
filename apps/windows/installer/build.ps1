@@ -2,6 +2,9 @@ param([switch]$StageOnly)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+$artifacts = Join-Path $root '../../.github/scripts/artifacts.mjs'
+node $artifacts google windows
+if ($LASTEXITCODE) { throw '请检查 Windows 的 YTIV_GOOGLE_CLIENT_ID' }
 $chrome = (Resolve-Path "$root\..\..\extensions\chrome").Path
 $onWindows = $env:OS -eq 'Windows_NT'
 if (!$StageOnly) {
@@ -27,9 +30,13 @@ $npm = if ($onWindows) { 'npm.cmd' } else { 'npm' }
 & $npm --prefix $chrome test
 if ($LASTEXITCODE) { throw '扩展测试失败' }
 foreach ($name in 'Ytiv.Desktop', 'Ytiv.Host') {
+    $clientArgs = @()
+    if ($name -eq 'Ytiv.Desktop' -and $env:YTIV_GOOGLE_CLIENT_ID) {
+        $clientArgs = @("-p:YtivGoogleClientId=$env:YTIV_GOOGLE_CLIENT_ID")
+    }
     dotnet publish (Join-Path $root $name) -r win-x64 -c Release --self-contained false `
         -o (Join-Path $stage $name) -p:EnableWindowsTargeting=true -p:SatelliteResourceLanguages=zh-Hans `
-        @versionArgs -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
+        @versionArgs @clientArgs -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
     if ($LASTEXITCODE) { throw "发布失败 $name" }
 }
 dotnet build (Join-Path $PSScriptRoot 'RuntimeSetup') -c Release -o (Join-Path $stage 'RuntimeSetup') @versionArgs -p:DebugType=None
@@ -44,7 +51,7 @@ foreach ($file in $assets) {
 $assets | ForEach-Object { 'Type: files; Name: "{app}\Chrome\' + $_ + '"' } |
     Set-Content -LiteralPath "$stage\assets.iss" -Encoding ascii
 if ($env:YTIV_RELEASE) {
-    node (Join-Path $root '../../.github/scripts/artifacts.mjs') extension (Join-Path $stage 'Chrome')
+    node $artifacts extension (Join-Path $stage 'Chrome')
     if ($LASTEXITCODE) { throw '扩展身份或版本不符' }
 }
 if ($onWindows) {

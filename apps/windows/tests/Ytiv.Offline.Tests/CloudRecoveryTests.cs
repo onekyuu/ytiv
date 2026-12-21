@@ -45,8 +45,6 @@ public sealed partial class CloudTests
         var vault = new CredentialVault(env.Config.FullName);
         var manager = new CloudManager(Session(env), vault);
         var first = Google();
-        var other = first with { Source = Source.Outlook, Id = Guid.NewGuid() };
-        manager.Commit(other, [2]);
         manager.Commit(first, [1]);
         var replacement = Google();
         var path = Path.Combine(env.Config.FullName, "credentials", first.Id + ".bin");
@@ -63,7 +61,6 @@ public sealed partial class CloudTests
         }
         await new CloudManager(Session(env), vault).Start();
         Assert.False(File.Exists(path));
-        Assert.Equal(new byte[] { 2 }, vault.Load(other.Id));
         if (replace) Assert.Equal(new byte[] { 3 }, vault.Load(replacement.Id));
     }
 
@@ -82,9 +79,9 @@ public sealed partial class CloudTests
         async Task ConfirmAgain()
         {
             feed.Reply = () => Task.FromResult(Feed.Ok("""{"items":[{"id":"a","summary":"学习"}]}"""));
-            var draft = await cloud.Prepare(Source.Google, "", _ => throw new Exception(), default);
+            var draft = await cloud.Prepare(Source.Google, _ => throw new Exception(), default);
             feed.Reply = () => Task.FromResult(Feed.Ok(Feed.Sample()));
-            await cloud.Apply(draft, draft.Available, null, default);
+            cloud.Apply(draft, draft.Available, default);
         }
         await ConfirmAgain();
         Assert.True(session.HasGrant(target));

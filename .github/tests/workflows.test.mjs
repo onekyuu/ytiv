@@ -48,6 +48,19 @@ test("only the protected tag draft job receives write permission", () => {
   assert.equal(release.concurrency["cancel-in-progress"], false);
 });
 
+test("both build triggers bind only the platform Google client to the native package step", () => {
+  const { jobs } = workflow("build");
+  for (const [job, packageScript, variable] of [
+    ["mac", "apps/macos/scripts/package.sh", "YTIV_GOOGLE_MACOS_CLIENT_ID"],
+    ["windows", "apps/windows/installer/build.ps1", "YTIV_GOOGLE_WINDOWS_CLIENT_ID"],
+  ]) {
+    const step = jobs[job].steps.find((s) => s.run?.includes(packageScript));
+    assert.equal(step.env?.YTIV_GOOGLE_CLIENT_ID, "${{ vars." + variable + " }}");
+    assert.doesNotMatch(step.run, /\$\{\{|CLIENT_SECRET/);
+  }
+  assert.doesNotMatch(JSON.stringify(workflow("ci")), /vars\.YTIV_GOOGLE|CLIENT_SECRET/);
+});
+
 test("upload consumes the directory returned by the combine step", () => {
   const { steps } = workflow("build").jobs.combine;
   const combine = steps.find((step) =>

@@ -36,7 +36,7 @@ Get-Content ./apps/windows/bin/installer/Ytiv-0.3.0-beta.1-win-x64.exe.sha256
 ## 安装与首次使用
 
 1. 在干净的普通测试账号运行安装器，程序安装到 `%LOCALAPPDATA%\Programs\Ytiv`。从开始菜单打开 Ytiv。可跳过引导直接建模式，稍后从「设置与连接」底部重新打开。默认不开启登录启动或日历联动。
-2. 根据[桌面入门](windows-desktop.md)连接日历。Google 和 Microsoft 需另配桌面客户端，包内不含开发凭据。未安装 Chrome 仍可配置应用。
+2. 根据[桌面入门](windows-desktop.md)连接 Google 日历。预置了客户端 ID 的安装包可直接在浏览器授权。旧版或开发构建缺少 ID 时参阅[开发说明](windows-development.md#6-接入云端日程)。未安装 Chrome 仍可配置应用。
 3. 网站限制需在「设置与连接」→「安装与修复 Chrome 扩展…」选择「启用或修复集成」。核对当前用户两种视图的 `Software\Google\Chrome\NativeMessagingHosts\local.ytiv.windows`，默认值指向本机宿主清单。每个 Chrome 配置在 `chrome://extensions` 开启开发者模式，加载 `%LOCALAPPDATA%\Ytiv\ChromeExtension`。确认 ID 为 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`，并在弹窗检查实际同步。无痕需另行授权。
 4. 缺文件时用同一按钮修复。存在其他注册或被修改的文件时先核实来源并备份，解决冲突后再试。移除集成后只有手动启用才会恢复。
 

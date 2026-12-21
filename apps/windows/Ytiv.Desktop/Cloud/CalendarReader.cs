@@ -8,21 +8,11 @@ namespace Ytiv.Desktop.Cloud;
 
 public sealed partial class CalendarReader(HttpClient http)
 {
-    private const string Graph = "https://graph.microsoft.com/v1.0/me/calendars";
     private const string Google = "https://www.googleapis.com/calendar/v3/";
-    public async Task<Resource[]> Catalog(Source source, string token, string database = "", CancellationToken ct = default)
+    public async Task<Resource[]> Catalog(Source source, string token, CancellationToken ct = default)
     {
-        if (source == Source.Notion)
-        {
-            var db = await Send(source, token, Notion + "databases/" + Escape(database), ct);
-            return db.Field("data_sources").EnumerateArray()
-                .Select(e => new Resource(e.Required("id"), e.Required("name"))).ToArray();
-        }
-        if (source == Source.Outlook)
-            return (await Pages(source, token, Graph, ct))
-                .Select(e => new Resource(e.Required("id"), e.Required("name"))).ToArray();
         if (source != Source.Google) throw new NotSupportedException();
-        var items = await Pages(source, token, Google + "users/me/calendarList?minAccessRole=reader", ct);
+        var items = await Pages(token, Google + "users/me/calendarList?minAccessRole=reader", ct);
         return items.Select(e => new Resource(e.Required("id"), e.Text("summaryOverride") ?? e.Required("summary"))).ToArray();
     }
 
@@ -39,18 +29,10 @@ public sealed partial class CalendarReader(HttpClient http)
     private async Task<FocusEvent[]> ReadAll(Connection connection, Resource resource, string token,
         DateTimeOffset from, CancellationToken ct)
     {
-        if (connection.Source == Source.Notion)
-            return await Query(connection, resource, token, ct);
-        if (connection.Source == Source.Outlook)
-        {
-            var view = Graph + $"/{Escape(resource.Id)}/calendarView?startDateTime={Utc(from)}&endDateTime={Utc(from.AddDays(7))}";
-            return (await Pages(connection.Source, token, view, ct))
-                .Select(e => GraphEvent(connection, resource, e)).OfType<FocusEvent>().ToArray();
-        }
         if (connection.Source != Source.Google) throw new NotSupportedException();
         var url = Google + $"calendars/{Escape(resource.Id)}/events?singleEvents=true&showDeleted=false&timeZone=UTC" +
             $"&timeMin={Utc(from)}&timeMax={Utc(from.AddDays(7))}";
-        var items = await Pages(connection.Source, token, url, ct);
+        var items = await Pages(token, url, ct);
         var result = new List<FocusEvent>();
         foreach (var e in items)
         {
@@ -120,23 +102,5 @@ public sealed partial class CalendarReader(HttpClient http)
             }
         }
         return display.Hidden || visibility.Hidden;
-    }
-
-    private static FocusEvent? GraphEvent(Connection connection, Resource resource, JsonElement e)
-    {
-        if (e.Flag("isCancelled") || e.Flag("isAllDay") || e.Text("type") == "seriesMaster") return null;
-        if (Instant(e.Field("start")) is not { } start || Instant(e.Field("end")) is not { } end) return null;
-        var instance = e.Text("type") is "exception" or "occurrence"
-            ? new[] { e.Required("seriesMasterId"), Utc(Parse(e.Required("originalStart")) ?? throw new JsonException()) }
-            : [e.Required("id")];
-        var notes = "";
-        if (e.TryGetProperty("body", out var body))
-        {
-            notes = body.Text("content") ?? "";
-            if (string.Equals(body.Text("contentType"), "html", StringComparison.OrdinalIgnoreCase))
-                notes = Visible(notes);
-        }
-        return end <= start ? null : new(Key(connection, resource, instance), start, end, resource.Name,
-            e.Text("subject") ?? "", notes);
     }
 }

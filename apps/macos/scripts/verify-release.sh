@@ -6,17 +6,26 @@ info="$app/Contents/Info.plist"
 read_plist() { plutil -extract "$1" raw "$info"; }
 fail() { echo "Release check failed: $*" >&2; exit 1; }
 [[ $(read_plist CFBundleIdentifier) == local.ytiv.mac ]] || fail "bundle ID"
+if [[ -n "${YTIV_RELEASE:-}" || -n "${YTIV_GOOGLE_CLIENT_ID:-}" ]]; then
+  [[ $(read_plist YtivGoogleClientID) == "${YTIV_GOOGLE_CLIENT_ID:-}" ]] ||
+    fail "macOS YTIV_GOOGLE_CLIENT_ID does not match the application"
+fi
 [[ $(read_plist CFBundleShortVersionString) =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "version"
 [[ $(read_plist CFBundleVersion) =~ ^[1-9][0-9]*$ ]] || fail "build number"
 [[ -n $(read_plist NSCalendarsFullAccessUsageDescription) ]] || fail "calendar permission text"
 [[ $(read_plist LSMinimumSystemVersion) == 14.0 ]] || fail "deployment target"
-lipo "$app/Contents/MacOS/Ytiv" -verify_arch arm64 x86_64
+verify_universal() {
+  local archs
+  archs=" $(lipo -archs "$1") "
+  [[ "$archs" == *" arm64 "* && "$archs" == *" x86_64 "* ]] || fail "missing universal architecture"
+}
+verify_universal "$app/Contents/MacOS/Ytiv"
 icon=$(read_plist CFBundleIconFile) || fail "missing app icon"
 [[ -s "$app/Contents/Resources/${icon%.icns}.icns" ]] || fail "icon file"
 
 host="$app/Contents/Helpers/YtivHost"
 [[ -x "$host" ]] || fail "missing executable YtivHost"
-lipo "$host" -verify_arch arm64 x86_64
+verify_universal "$host"
 codesign --verify --strict "$host"
 codesign --verify --strict --deep "$app"
 if "$host" chrome-extension://untrusted/ </dev/null; then fail "invalid origin accepted"; fi

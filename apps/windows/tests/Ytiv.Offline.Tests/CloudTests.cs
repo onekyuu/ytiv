@@ -28,7 +28,7 @@ public sealed partial class CloudTests
         Assert.Equal(["a","b","c"], restored.Current!.Resources.Select(r => r.Id));
         Assert.Equal(["学习","其他"], restored.Names);
         Assert.False(Session(env).Settings.LinkEnabled);
-        Assert.Throws<InvalidDataException>(() => restored.Commit(selected with { Source = Source.Notion }, [2]));
+        Assert.Throws<InvalidDataException>(() => restored.Commit(selected with { Source = (Source)99 }, [2]));
         restored.Disconnect(Source.Google);
         Assert.Null(new CloudManager(Session(env), vault).Current);
         Assert.Throws<FileNotFoundException>(() => vault.Load(selected.Id));
@@ -134,20 +134,14 @@ public sealed partial class CloudTests
     }
 
     [Fact]
-    public async Task RevokeReconnectAndDisconnectOnlyOne()
+    public async Task RevokeReconnectAndDisconnectGoogle()
     {
         using var env = new OfflineEnvironment();
         using var feed = new Feed();
         var (session, cloud) = Linked(env, feed);
         var first = cloud.Current!;
         var vault = new CredentialVault(env.Config.FullName);
-        var outlook = first with { Source = Source.Outlook, Id = Guid.NewGuid() };
-        cloud.Commit(outlook, [2]);
-        cloud.Commit(first);
         await cloud.Start();
-        Assert.NotNull(session.Decision.Current);
-        cloud.Disconnect(Source.Outlook);
-        Assert.Throws<FileNotFoundException>(() => vault.Load(outlook.Id));
         Assert.NotNull(session.Decision.Current);
         feed.Reply = () => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized));
         await cloud.Refresh();
@@ -167,7 +161,7 @@ public sealed partial class CloudTests
     }
 
     [Fact]
-    public async Task SwitchRestartAndReturnClearsOldFocus()
+    public async Task ChangeGoogleSelectionAndRestartClearsOldFocus()
     {
         using var env = new OfflineEnvironment();
         using var feed = new Feed();
@@ -178,19 +172,17 @@ public sealed partial class CloudTests
         env.Clock.Advance(TimeSpan.FromSeconds(30));
         session.Tick();
         Assert.Single(session.ActiveGrants);
-        var other = new Connection(Source.Outlook, Guid.NewGuid(), [new("other", "工作")]);
-        feed.Reply = () => Task.FromResult(Feed.Ok(Feed.Sample("outlook")));
-        cloud.Commit(other, [2]);
+        var other = new Connection(Source.Google, first.Id, [new("other", "工作")]);
+        cloud.Commit(other);
         Assert.Empty(session.ActiveGrants);
-        Assert.Equal("graph.microsoft.com", feed.Calls.Last().Host);
+        Assert.Equal("www.googleapis.com", feed.Calls.Last().Host);
         Assert.Equal("工作", session.Decision.Current?.Event.Calendar);
         var restored = Session(env);
         var manager = new CloudManager(restored, new(env.Config.FullName), new(new(feed)),
             (_, data, _, _) => Task.FromResult(new Access("test", data)));
         await manager.Start();
-        Assert.Equal("graph.microsoft.com", feed.Calls.Last().Host);
-        feed.Reply = () => Task.FromResult(Feed.Ok(Feed.Sample()));
-        manager.Commit(manager.Find(Source.Google)!);
+        Assert.Equal("www.googleapis.com", feed.Calls.Last().Host);
+        manager.Commit(first);
         Assert.Equal(first.Id, manager.Current!.Id);
         Assert.Equal("a", Assert.Single(manager.Current.Resources).Id);
         Assert.Equal("学习", restored.Decision.Current?.Event.Calendar);
@@ -210,7 +202,6 @@ public sealed partial class CloudTests
         using var feed = new Feed();
         var (session, setup) = Linked(env, feed);
         var google = setup.Current!;
-        setup.Commit(google with { Id = Guid.NewGuid(), Source = Source.Outlook }, [2]);
         var mode = "normal";
         int interactive = 0;
         var vault = new CredentialVault(env.Config.FullName);
@@ -220,13 +211,12 @@ public sealed partial class CloudTests
             if (source == Source.Google && mode == "expired") throw new ReconnectException();
             return Task.FromResult(new Access("test", data));
         });
-        feed.Reply = () => Task.FromResult(Feed.Ok(Feed.Sample("outlook")));
         await cloud.Start();
         var current = session.Decision.Current;
         Assert.NotNull(current);
         Task<Access> Login(CancellationToken ct) { interactive++; throw new OperationCanceledException(); }
         feed.Reply = () => Task.FromResult(Feed.Ok("""{"items":[{"id":"a","summary":"学习"}]}"""));
-        Task<Draft> Prepare() => cloud.Prepare(Source.Google, "", Login, default);
+        Task<Draft> Prepare() => cloud.Prepare(Source.Google, Login, default);
         var draft = await Prepare();
         Assert.Equal(google.Id, draft.Previous?.Id);
         Assert.Equal(Study, Assert.Single(draft.Available));
@@ -239,13 +229,13 @@ public sealed partial class CloudTests
         mode = "normal";
         draft = await Prepare();
         using (File.Open(new SettingsStore(env.Config.FullName).FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
-            await Assert.ThrowsAnyAsync<IOException>(() => cloud.Apply(draft, [Study], null, default));
+            Assert.ThrowsAny<IOException>(() => cloud.Apply(draft, [Study], default));
         Assert.Equal(current, session.Decision.Current);
-        Assert.Equal(Source.Outlook, cloud.Current?.Source);
+        Assert.Equal(google, cloud.Current);
         Assert.Equal(new byte[] { 1 }, vault.Load(google.Id));
         Assert.Equal(3, feed.Calls.Count);
         feed.Reply = () => Task.FromResult(Feed.Ok(Feed.Sample()));
-        await cloud.Apply(draft, [Study], null, default);
+        cloud.Apply(draft, [Study], default);
         Assert.Equal(Source.Google, cloud.Current?.Source);
         Assert.NotNull(session.Decision.Current);
     }
@@ -263,7 +253,7 @@ public sealed partial class CloudTests
         Assert.Equal("学习", session.Decision.Current?.Event.Calendar);
         Assert.Contains("重新选择", cloud.Status);
         feed.Reply = () => Task.FromResult(Feed.Ok("""{"items":[{"id":"a","summary":"新名称"}]}"""));
-        var draft = await cloud.Prepare(Source.Google, "", _ => throw new Exception(), default);
+        var draft = await cloud.Prepare(Source.Google, _ => throw new Exception(), default);
         Assert.True(draft.Renamed);
     }
 
@@ -283,7 +273,7 @@ public sealed partial class CloudTests
             return late.Task;
         });
         var refresh = manager.Start();
-        var preparing = manager.Prepare(Source.Google, "", _ => throw new Exception(), default);
+        var preparing = manager.Prepare(Source.Google, _ => throw new Exception(), default);
         Assert.Equal(1, attempts);
         manager.Disconnect(Source.Google);
         late.SetResult(new("ignored", [2]));
@@ -313,7 +303,7 @@ public sealed partial class CloudTests
         session.Save(session.Settings with { LinkEnabled = false });
         session.Save(session.Settings with { LinkEnabled = true });
         await Assert.ThrowsAsync<RetryException>(() =>
-            cloud.Prepare(Source.Google, "", _ => throw new Exception(), default));
+            cloud.Prepare(Source.Google, _ => throw new Exception(), default));
         Assert.Single(feed.Calls);
         Assert.Equal(old, cloud.Current);
     }

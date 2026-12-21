@@ -5,8 +5,6 @@ extension CalendarSource {
     switch self {
     case .apple: return "Apple 日历"
     case .google: return "Google Calendar"
-    case .outlook: return "Outlook"
-    case .notion: return "Notion"
     }
   }
 }
@@ -17,11 +15,6 @@ struct CalendarSourceSetup: View {
   @State private var source: CalendarSource?
   @State private var candidate: CloudCalendarFeed.Selection?
   @State private var selected = Set<String>()
-  @State private var token = ""
-  @State private var database = ""
-  @State private var schema: NotionCalendar.Schema?
-  @State private var dateID: String?
-  @State private var notesID: String?
   @State private var errorMessage: String?
   @State private var work: Task<Void, Never>?
   @State private var disconnecting = false
@@ -29,9 +22,8 @@ struct CalendarSourceSetup: View {
   private func available(_ choice: CalendarSource) -> Bool {
     if input.sources.connection(for: choice) != nil { return true }
     switch choice {
-    case .google: return DesktopCalendarClient.google.clientID != nil
-    case .outlook: return DesktopCalendarClient.microsoft.clientID != nil
-    case .apple, .notion: return true
+    case .google: return CalendarOAuth.configuredClientID != nil
+    case .apple: return true
     }
   }
 
@@ -45,11 +37,6 @@ struct CalendarSourceSetup: View {
             source = choice
             candidate = nil
             selected = []
-            schema = nil
-            dateID = nil
-            notesID = nil
-            token = ""
-            database = ""
             errorMessage = nil
           } label: {
             Label(choice.name, systemImage: choice == source ? "largecircle.fill.circle" : "circle")
@@ -60,8 +47,8 @@ struct CalendarSourceSetup: View {
           .accessibilityIdentifier("source-" + choice.rawValue)
         }
       }.disabled(work != nil)
-      if !available(.google) || !available(.outlook) {
-        Text("灰色选项尚未配置客户端 ID。其他来源可正常使用。").font(.caption).foregroundStyle(.secondary)
+      if !available(.google) {
+        Text("此版本未配置 Google 客户端 ID，仍可使用 Apple 日历。").font(.caption).foregroundStyle(.secondary)
       }
       Divider()
       ScrollView {
@@ -91,14 +78,11 @@ struct CalendarSourceSetup: View {
         if let candidate {
           Button("确认使用") {
             run {
-              try await input.cloud.confirm(
-                candidate, resourceIDs: selected.sorted(), dateID: dateID, notesID: notesID)
+              try await input.cloud.confirm(candidate, resourceIDs: selected.sorted())
               dismiss()
             }
           }
-          .disabled(
-            work != nil || selected.isEmpty || (candidate.source == .notion && dateID == nil)
-          )
+          .disabled(work != nil || selected.isEmpty)
           .keyboardShortcut(.defaultAction)
         }
       }
@@ -135,7 +119,7 @@ struct CalendarSourceSetup: View {
       }
     } else {
       if let saved = input.sources.connection(for: source) {
-        Text("已连接 · 已选 \(saved.resourceIDs.count) 个日历或数据源")
+        Text("已连接 · 已选 \(saved.resourceIDs.count) 个日历")
         HStack {
           Button("使用已保存的选择") {
             run {
@@ -143,21 +127,11 @@ struct CalendarSourceSetup: View {
               dismiss()
             }
           }
-          Button(source == .notion ? "修改日期和备注列…" : "修改日历选择…") {
+          Button("修改日历选择…") {
             run {
               let editing = try await input.cloud.edit(source)
               let validIDs = Set(editing.resources.map(\.id))
               selected = Set(saved.resourceIDs).intersection(validIDs)
-              if source == .notion, let id = selected.first {
-                let fields = try await input.cloud.properties(for: id, in: editing)
-                schema = fields
-                dateID =
-                  fields.dates.contains { $0.id == saved.datePropertyID }
-                  ? saved.datePropertyID : nil
-                notesID =
-                  fields.notes.contains { $0.id == saved.notesPropertyID }
-                  ? saved.notesPropertyID : nil
-              }
               candidate = editing
             }
           }.accessibilityIdentifier("manageCalendarResources")
@@ -165,72 +139,31 @@ struct CalendarSourceSetup: View {
         }
         Divider()
       }
-      if source == .notion {
-        Text("将数据库共享给只读内部连接。只读取有起止时间的页面，不包含 Notion Calendar 聚合的外部日历。更换数据库时请重新输入令牌和数据库 ID。")
-        SecureField("内部连接令牌", text: $token).accessibilityIdentifier("notionToken")
-        TextField("数据库 ID", text: $database)
-        Button("读取数据源") {
-          run {
-            let result = try await input.cloud.discoverNotion(token: token, databaseID: database)
-            token = ""
-            candidate = result
-          }
-        }.disabled(token.isEmpty || database.isEmpty).accessibilityIdentifier("loadNotion")
+      if CalendarOAuth.configuredClientID == nil {
+        Text("此版本未配置 \(source.name) 客户端 ID。请按 Mac 开发说明配置并重新构建。")
       } else {
-        let client: DesktopCalendarClient = source == .google ? .google : .microsoft
-        if client.clientID == nil {
-          Text("此版本未配置 \(source.name) 客户端 ID。请按 Mac 开发说明配置并重新构建。")
-        } else {
-          Button("在浏览器中授权 \(source.name)") {
-            run { candidate = try await input.cloud.authorize(client, browser: LoopbackBrowser()) }
-          }
-          Text("授权后选择要读取的日历。仅申请读取权限。").foregroundStyle(.secondary)
+        Button("在浏览器中授权 \(source.name)") {
+          run { candidate = try await input.cloud.authorize(browser: LoopbackBrowser()) }
         }
+        Text("授权后选择要读取的日历。仅申请读取权限。").foregroundStyle(.secondary)
       }
     }
   }
 
   @ViewBuilder
   private func resources(_ candidate: CloudCalendarFeed.Selection) -> some View {
-    if candidate.resources.isEmpty { Text("没有可读取的日历或数据源。") }
-    if candidate.source == .notion {
-      ForEach(candidate.resources) { resource in
-        Button(resource.name + (selected.contains(resource.id) ? " ✓" : "")) {
-          selected = [resource.id]
-          schema = nil
-          dateID = nil
-          notesID = nil
-          run {
-            let fields = try await input.cloud.properties(for: resource.id, in: candidate)
-            schema = fields
-            if fields.dates.count == 1 { dateID = fields.dates.first?.id }
-          }
-        }
-      }
-      if let schema {
-        if schema.dates.isEmpty { Text("该数据源没有日期列。") }
-        Picker("日期列", selection: $dateID) {
-          Text("请选择").tag(String?.none)
-          ForEach(schema.dates) { Text($0.name).tag(Optional($0.id)) }
-        }
-        Picker("备注列", selection: $notesID) {
-          Text("不读取").tag(String?.none)
-          ForEach(schema.notes) { Text($0.name).tag(Optional($0.id)) }
-        }
-      }
-    } else {
-      let counts = Dictionary(grouping: candidate.resources, by: \.name).mapValues(\.count)
-      ForEach(candidate.resources) { resource in
-        Toggle(
-          resource.name,
-          isOn: Binding(
-            get: { selected.contains(resource.id) },
-            set: { enabled in
-              if enabled { selected.insert(resource.id) } else { selected.remove(resource.id) }
-            }))
-        if counts[resource.name, default: 0] > 1 {
-          Text(resource.id).font(.caption).foregroundStyle(.secondary)
-        }
+    if candidate.resources.isEmpty { Text("没有可读取的日历。") }
+    let counts = Dictionary(grouping: candidate.resources, by: \.name).mapValues(\.count)
+    ForEach(candidate.resources) { resource in
+      Toggle(
+        resource.name,
+        isOn: Binding(
+          get: { selected.contains(resource.id) },
+          set: { enabled in
+            if enabled { selected.insert(resource.id) } else { selected.remove(resource.id) }
+          }))
+      if counts[resource.name, default: 0] > 1 {
+        Text(resource.id).font(.caption).foregroundStyle(.secondary)
       }
     }
   }

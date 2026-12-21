@@ -4,6 +4,50 @@ import XCTest
 
 final class CalendarCredentialTests: XCTestCase {
   @MainActor
+  func testRetiredSourcesPauseWithoutLosingGoogleOrApple() async throws {
+    XCTAssertEqual(CalendarSource.allCases, [.apple, .google])
+    for selected in ["outlook", "notion", "google", "apple"] {
+      let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: dir) }
+      let google = UUID(), old = UUID(), other = UUID()
+      let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
+      let credentials = CalendarCredentials(store: store)
+      defer { for id in [old, other, google] { try? store.delete(id) } }
+      for id in [old, other, google] {
+        try store.write(CalendarToken(accessToken: "synthetic"), for: id)
+      }
+      let file = dir.appendingPathComponent("calendar-source.json")
+      let json = """
+        {"version":1,"selectedSource":"\(selected)","enabled":true,"pendingDeletion":[],
+         "resourceNames":{"notion":{"n":"old"},"google":{"g":"saved"}},
+         "connections":{"google":{"id":"\(google)","resourceIDs":["g"]},
+         "outlook":{"id":"\(old)","resourceIDs":["o"]},
+         "notion":{"id":"\(other)","resourceIDs":["n"],"datePropertyID":"date"}}}
+        """
+      try Data(json.utf8).write(to: file)
+      for _ in 0..<2 {
+        let sources = CalendarSources(directory: dir, credentials: credentials)
+        XCTAssertFalse(sources.loadFailed)
+        let keep = ["apple", "google"].contains(selected)
+        XCTAssertEqual(sources.enabled, keep)
+        XCTAssertEqual(sources.selectedSource?.rawValue, keep ? selected : nil)
+        XCTAssertEqual(sources.connection(for: .google)?.id, google)
+        XCTAssertEqual(sources.pendingCleanup, [old, other])
+      }
+      let saved = try String(contentsOf: file, encoding: .utf8)
+      XCTAssertFalse(saved.contains("notion") || saved.contains("outlook"))
+      XCTAssertTrue(saved.contains("saved"))
+      let migrated = CalendarSources(directory: dir, credentials: credentials)
+      try await migrated.retryCleanup()
+      XCTAssertNil(try store.read(old))
+      XCTAssertNil(try store.read(other))
+      XCTAssertNotNil(try store.read(google))
+      XCTAssertTrue(migrated.pendingCleanup.isEmpty)
+    }
+  }
+
+  @MainActor
   func testLateRefreshCanRotateOnlyTheStillSavedCredential() async throws {
     for disconnect in [false, true] {
       let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -83,20 +127,15 @@ final class CalendarCredentialTests: XCTestCase {
     try await sources.connect(.google, token: token, resourceIDs: ["selected"])
     let google = try XCTUnwrap(sources.connection(for: .google))
     defer { try? store.delete(google.id) }
-    try await sources.connect(
-      .notion, token: CalendarToken(accessToken: "notion"), resourceIDs: ["table"],
-      datePropertyID: "when")
-    let notion = try XCTUnwrap(sources.connection(for: .notion))
-    defer { try? store.delete(notion.id) }
+    try sources.select(.apple)
     sources.setEnabled(true)
     let restored = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
-    XCTAssertEqual(restored.selectedSource, .notion)
+    XCTAssertEqual(restored.selectedSource, .apple)
     try restored.select(.google)
     XCTAssertEqual(restored.connection(for: .google), google)
     XCTAssertEqual(restored.selectedSource, .google)
     XCTAssertTrue(restored.enabled)
     XCTAssertEqual(try store.read(google.id), token)
-    XCTAssertEqual(try store.read(notion.id)?.accessToken, "notion")
     XCTAssertTrue(restored.pendingCleanup.isEmpty)
   }
 
@@ -111,9 +150,6 @@ final class CalendarCredentialTests: XCTestCase {
     try await sources.connect(.google, token: token, resourceIDs: ["g"])
     let google = try XCTUnwrap(sources.connection(for: .google))
     defer { try? store.delete(google.id) }
-    try await sources.connect(.outlook, token: token, resourceIDs: ["o"])
-    let outlook = try XCTUnwrap(sources.connection(for: .outlook))
-    defer { try? store.delete(outlook.id) }
     sources.setEnabled(true)
     do {
       try await sources.disconnect(.google)
@@ -123,17 +159,12 @@ final class CalendarCredentialTests: XCTestCase {
       XCTAssertEqual(sources.pendingCleanup, [google.id])
     }
     let restarted = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
-    XCTAssertEqual(restarted.selectedSource, .outlook)
-    XCTAssertTrue(restarted.enabled)
+    XCTAssertNil(restarted.selectedSource)
+    XCTAssertFalse(restarted.enabled)
     XCTAssertEqual(restarted.pendingCleanup, [google.id])
     try await restarted.retryCleanup()
     XCTAssertNil(try store.read(google.id))
-    XCTAssertEqual(try store.read(outlook.id), token)
     XCTAssertTrue(restarted.pendingCleanup.isEmpty)
-    try await restarted.disconnect(.outlook)
-    XCTAssertFalse(restarted.enabled)
-    XCTAssertNil(restarted.selectedSource)
-    XCTAssertNil(try store.read(outlook.id))
   }
 
   @MainActor

@@ -48,7 +48,7 @@ final class CalendarAuthorizationTests: XCTestCase {
     let session = CalendarAuthorization()
     let request = Task {
       try await session.connect(
-        client: .google, browser: browser, timeout: .seconds(5),
+        browser: browser, timeout: .seconds(5),
         authorizationURL: { _, state, _ in
           try XCTUnwrap(URL(string: "https://example.invalid/?state=" + state))
         }, exchange: { _ in XCTFail("Cancelled request exchanged a code") })
@@ -64,12 +64,9 @@ final class CalendarAuthorizationTests: XCTestCase {
   }
 
   func testDesktopClientConfiguration() throws {
-    for client in DesktopCalendarClient.allCases {
-      let key = client.rawValue
-      let value = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: key) as? String)
-      XCTAssertFalse(value.hasPrefix("$("))
-      XCTAssertEqual(client.clientID, value.isEmpty ? nil : value)
-    }
+    let value = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "YtivGoogleClientID") as? String)
+    XCTAssertFalse(value.hasPrefix("$("))
+    XCTAssertEqual(CalendarOAuth.configuredClientID, value.isEmpty ? nil : value)
   }
 
   func testLoopbackCallbackClosesListenerBeforeExchange() async throws {
@@ -83,7 +80,7 @@ final class CalendarAuthorizationTests: XCTestCase {
       return true
     }
     let code = try await session.connect(
-      client: .google, browser: browser, timeout: .seconds(5),
+      browser: browser, timeout: .seconds(5),
       authorizationURL: { redirect, state, _ in
         XCTAssertEqual(redirect.host, "127.0.0.1")
         reply = redirect.appending(queryItems: [
@@ -105,7 +102,7 @@ final class CalendarAuthorizationTests: XCTestCase {
     var exchanges = 0
     func connect(_ timeout: Duration = .seconds(1)) async throws -> String {
       try await session.connect(
-        client: .google, browser: browser, timeout: timeout,
+        browser: browser, timeout: timeout,
         authorizationURL: { _, state, _ in
           try XCTUnwrap(URL(string: "https://example.invalid/?state=" + state))
         },

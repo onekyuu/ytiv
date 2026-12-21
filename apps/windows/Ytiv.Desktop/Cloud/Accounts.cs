@@ -1,39 +1,38 @@
 using System.Diagnostics;
 using System.Net.Http;
-using System.Text;
+using System.Reflection;
 
 namespace Ytiv.Desktop.Cloud;
 
-public sealed class Accounts(HttpClient http)
+public sealed class Accounts
 {
     private static string Read(string name) => Environment.GetEnvironmentVariable(name)?.Trim() ?? "";
-    private readonly GoogleAuth google = new(http, Read("YTIV_GOOGLE_CLIENT_ID"), Read("YTIV_GOOGLE_CLIENT_SECRET"),
-        uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }));
-    private readonly MicrosoftAuth outlook = new(Read("YTIV_MICROSOFT_CLIENT_ID"));
+    private readonly GoogleAuth? google;
 
-    internal static bool CanConnect(Source source) => source switch
+    public Accounts(HttpClient http, Action<Uri>? open = null)
     {
-        Source.Google => Read("YTIV_GOOGLE_CLIENT_ID") != "",
-        Source.Outlook => Read("YTIV_MICROSOFT_CLIENT_ID") != "",
-        _ => true
-    };
+        var local = Read("YTIV_GOOGLE_CLIENT_ID");
+        var id = local.Length > 0 ? local : typeof(Accounts).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .SingleOrDefault(a => a.Key == "YtivGoogleClientID")?.Value;
+        if (string.IsNullOrWhiteSpace(id)) return;
+        var secret = local.Length > 0 ? Read("YTIV_GOOGLE_CLIENT_SECRET") : "";
+        google = new GoogleAuth(http, id, secret, open ??
+            (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })));
+    }
+
+    public bool CanConnect(Source source) => source == Source.Google && google != null;
 
     public async Task<Access> Login(Source source, CancellationToken ct)
     {
-        if (!CanConnect(source)) throw new MissingClientException();
-        if (source == Source.Google)
-        {
-            var cache = await google.Connect(ct);
-            return await google.Silent(cache, false, ct);
-        }
-        return await outlook.Acquire(null, false, ct);
+        if (source != Source.Google || google == null) throw new MissingClientException();
+        var cache = await google.Connect(ct);
+        return await google.Silent(cache, false, ct);
     }
 
     public Task<Access> Silent(Source source, byte[] cache, bool force, CancellationToken ct) => source switch
     {
-        Source.Google => google.Silent(cache, force, ct),
-        Source.Outlook => outlook.Acquire(cache, force, ct),
-        Source.Notion => Task.FromResult(new Access(Encoding.UTF8.GetString(cache), cache)),
+        Source.Google => (google ?? throw new MissingClientException()).Silent(cache, force, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(source))
     };
 }

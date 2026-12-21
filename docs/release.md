@@ -8,6 +8,19 @@
 2. 在仓库的标签规则集中保护 `v*`，限制创建者，并禁止随意移动或删除发行标签。标签必须指向已审核的提交。工作流使用 `github.ref_protected` 检查，未受保护的标签会跳过发布。不要为测试放宽正式仓库规则。
 3. 确认仓库策略允许草稿任务使用 `GITHUB_TOKEN` 的 `contents: write`。CI 和构建只读，不需要个人访问令牌。禁止把日历凭据、真实测试账号、解锁理由或本机配置写入工作流。
 
+## Google 日历客户端配置
+
+维护者在 Google Cloud 启用 Calendar API，配置同意屏幕、两项日历只读权限及测试用户，按平台分别注册桌面客户端。将两个公开 ID 填入 GitHub Actions 仓库变量。不要填写网址、客户端密钥、账号凭据或下载的 JSON 文件。
+
+| 仓库变量 | 原生打包步骤 | 产物核验 |
+| --- | --- | --- |
+| `YTIV_GOOGLE_MACOS_CLIENT_ID` | macOS | 核对应用包与挂载 DMG 中的 `YtivGoogleClientID` |
+| `YTIV_GOOGLE_WINDOWS_CLIENT_ID` | Windows | 核对单文件桌面 EXE 中的 `YtivGoogleClientID` 程序集元数据 |
+
+手动构建与标签构建均只在各自打包步骤传入 `YTIV_GOOGLE_CLIENT_ID`。本地打包使用同名环境变量。正式版本缺少 ID、提供的格式错误或产物不匹配时终止。开发和 Beta 构建可缺省。客户端 ID 本身没有平台标记，轮换时需在 Google Cloud 对照两个客户端的名称核对变量值。
+
+用独立测试账号分别检查两端首次授权、取消、多选日历、重启续期和撤销授权，确认日程内容未改变。仅记录脱敏结果。
+
 ## 日常检查与手动内测
 
 在 Actions 中选择 **Build installers → Run workflow**，选择要构建的分支或标签，填写版本，例如 `v0.4.0-beta.7`。输入只用于本次打包，不会创建 Git 标签或 Release。核对运行的提交 SHA，下载名为 `Ytiv-<标签>-<提交 SHA>` 的汇总产物。`native-mac` 和 `native-windows` 是同一次运行的中间产物，包含来源记录。

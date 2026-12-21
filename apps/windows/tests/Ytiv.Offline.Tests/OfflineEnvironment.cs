@@ -26,8 +26,6 @@ public sealed class OfflineEnvironment : IDisposable
             var file = request.RequestUri?.AbsoluteUri switch
             {
                 "https://calendar.invalid/google" => "google.json",
-                "https://calendar.invalid/outlook" => "outlook.json",
-                "https://calendar.invalid/notion" => "notion.json",
                 _ => throw new InvalidOperationException("未配置的离线请求")
             };
             if (request.Method != HttpMethod.Get)

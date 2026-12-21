@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+node ../../.github/scripts/artifacts.mjs google mac
 chrome=../../extensions/chrome
 output="$PWD/build/distribution"
 mkdir -p "$output"
@@ -17,6 +18,7 @@ if [[ -n "${YTIV_RELEASE:-}" ]]; then
 fi
 xcodebuild -quiet -project Ytiv.xcodeproj -scheme Ytiv -configuration Release \
   -destination "generic/platform=macOS" -derivedDataPath "$work/DerivedData" \
+  "YTIV_GOOGLE_CLIENT_ID=${YTIV_GOOGLE_CLIENT_ID:-}" \
   ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' CODE_SIGN_IDENTITY=- ${version_settings[@]+"${version_settings[@]}"} build
 
 stage="$work/image"

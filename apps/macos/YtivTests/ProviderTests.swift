@@ -85,31 +85,25 @@ final class ProviderTests: XCTestCase {
       resourceIDs: ["g"])
     let google = try XCTUnwrap(sources.connection(for: .google))
     defer { try? store.delete(google.id) }
-    try await sources.connect(
-      .outlook, token: .init(accessToken: "out", refreshToken: "S", expiresAt: .distantFuture),
-      resourceIDs: ["o"])
-    let outlook = try XCTUnwrap(sources.connection(for: .outlook))
-    defer { try? store.delete(outlook.id) }
+    try sources.select(.apple)
     sources.setEnabled(true)
     let restarted = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
     let directory = #"{"items":[{"id":"g","summary":"学习"}]}"#
     let http = CalendarScript(
-      #"{"value":[{"id":"o","name":"工作"}]}"#, try sample("outlook"),
       #"{"access_token":"renewed","expires_in":3600}"#, directory, directory, try sample("google"))
-    let cloud = CloudCalendarFeed(sources: restarted, http: http, clientID: { _ in "client" })
+    let cloud = CloudCalendarFeed(sources: restarted, http: http, clientID: "client")
     let initial = try await cloud.events(at: window.start)
-    XCTAssertEqual(initial.first?.calendarName, "工作")
+    XCTAssertTrue(initial.isEmpty)
     XCTAssertEqual(try store.read(google.id)?.accessToken, "expired")
     try await cloud.activate(.google)
     let result = try await cloud.events(at: window.start)
     XCTAssertEqual(result.first?.calendarName, "学习")
     XCTAssertEqual(restarted.connection(for: .google), google)
-    XCTAssertEqual(try store.read(outlook.id)?.accessToken, "out")
     let calls = await http.requests
     XCTAssertEqual(
       calls.compactMap { $0.url?.host },
       [
-        "graph.microsoft.com", "graph.microsoft.com", "oauth2.googleapis.com", "www.googleapis.com",
+        "oauth2.googleapis.com", "www.googleapis.com",
         "www.googleapis.com", "www.googleapis.com",
       ])
   }
@@ -125,7 +119,7 @@ final class ProviderTests: XCTestCase {
     let saved = try XCTUnwrap(sources.connection(for: .google))
     defer { try? store.delete(saved.id) }
     let http = CalendarScript(status: 429, headers: ["Retry-After": "180"])
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
     sources.setEnabled(true)
     do {
       _ = try await cloud.events(at: window.start)
@@ -167,7 +161,7 @@ final class ProviderTests: XCTestCase {
     sources.setEnabled(true)
     let http = CalendarScript(
       #"{"items":[{"id":"existing","summary":"学习"}]}"#, try sample("google"))
-    let feed = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "client" })
+    let feed = CloudCalendarFeed(sources: sources, http: http, clientID: "client")
     let events = try await feed.events(at: window.start)
     XCTAssertEqual(events.map(\.title), ["口语"])
     let calls = await http.requests
@@ -181,21 +175,21 @@ final class ProviderTests: XCTestCase {
     let store = CalendarKeychain(service: "local.ytiv.tests." + UUID().uuidString)
     let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
     let token = CalendarToken(accessToken: "out", refreshToken: "R", expiresAt: .distantFuture)
-    try await sources.connect(.outlook, token: token, resourceIDs: ["a"])
-    let saved = try XCTUnwrap(sources.connection(for: .outlook))
+    try await sources.connect(.google, token: token, resourceIDs: ["a"])
+    let saved = try XCTUnwrap(sources.connection(for: .google))
     defer { try? store.delete(saved.id) }
     sources.setEnabled(false)
     try sources.select(.apple)
-    let http = CalendarScript(#"{"value":[{"id":"a","name":"个人"},{"id":"b","name":"工作"}]}"#)
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
-    let existing = try await cloud.edit(.outlook)
+    let http = CalendarScript(#"{"items":[{"id":"a","summary":"个人"},{"id":"b","summary":"工作"}]}"#)
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let existing = try await cloud.edit(.google)
     XCTAssertEqual(sources.selectedSource, .apple)
     try await cloud.confirm(existing, resourceIDs: ["b"])
     XCTAssertFalse(sources.enabled)
     let restored = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
-    XCTAssertEqual(restored.selectedSource, .outlook)
-    XCTAssertEqual(restored.connection(for: .outlook)?.resourceIDs, ["b"])
-    XCTAssertEqual(restored.connection(for: .outlook)?.id, saved.id)
+    XCTAssertEqual(restored.selectedSource, .google)
+    XCTAssertEqual(restored.connection(for: .google)?.resourceIDs, ["b"])
+    XCTAssertEqual(restored.connection(for: .google)?.id, saved.id)
     XCTAssertEqual(try store.read(saved.id), token)
   }
   @MainActor
@@ -213,7 +207,7 @@ final class ProviderTests: XCTestCase {
       #"{"items":[{"id":"a","summary":"学习"},{"id":"b","summary":"学习"},{"id":"hidden","summary":"隐藏"}]}"#
     let changed = original.replacingOccurrences(of: "学习", with: "课程")
     let http = CalendarScript(original, changed)
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
     let input = CalendarInput(sources: sources, cloud: cloud)
     let profileFile = dir.appendingPathComponent("settings.json")
     let settings = Data("unchanged".utf8)
@@ -243,7 +237,7 @@ final class ProviderTests: XCTestCase {
     let http = CalendarScript(sequence: [
       (200, #"{"items":[{"id":"work","summary":"学习"}]}"#), (200, event), (503, secret),
     ])
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
     let input = CalendarInput(sources: sources, cloud: cloud)
     var profile = FocusProfile(name: "面试")
     profile.tags = ["#jp"]
@@ -287,7 +281,7 @@ final class ProviderTests: XCTestCase {
       (401, "{}"), (200, grant), (200, #"{"items":[{"id":"one","summary":"学习"}]}"#), (401, "{}"),
       (200, grant), (401, "{}"),
     ])
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "client" })
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "client")
     let names = try await cloud.resourceNames(for: .google)
     XCTAssertEqual(names, ["学习"])
     XCTAssertEqual(try store.read(saved.id)?.refreshToken, "refresh")
@@ -323,14 +317,14 @@ final class ProviderTests: XCTestCase {
     let saved = try XCTUnwrap(sources.connection(for: .google))
     defer { try? store.delete(saved.id) }
     sources.setEnabled(true)
-    let http = CalendarScript(#"{"data_sources":[{"id":"table","name":"作业"}]}"#)
-    let cloud = CloudCalendarFeed(sources: sources, http: http)
-    let pending = try await cloud.discoverNotion(token: "candidate", databaseID: "db")
+    let http = CalendarScript(#"{"items":[{"id":"table","summary":"作业"}]}"#)
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
+    let pending = try await cloud.edit(.google)
     do {
-      try await cloud.confirm(pending, resourceIDs: ["other"], dateID: "when")
+      try await cloud.confirm(pending, resourceIDs: ["other"])
       XCTFail()
     } catch { XCTAssertEqual(error as? CalendarAPIError, .missingResource) }
-    let work = Task { try await cloud.confirm(pending, resourceIDs: ["table"], dateID: "when") }
+    let work = Task { try await cloud.confirm(pending, resourceIDs: ["table"]) }
     work.cancel()
     do {
       try await work.value
@@ -341,7 +335,6 @@ final class ProviderTests: XCTestCase {
     XCTAssertEqual(sources.selectedSource, .google)
     XCTAssertTrue(sources.enabled)
     XCTAssertEqual(try store.read(saved.id), token)
-    XCTAssertNil(sources.connection(for: .notion))
     let file = dir.appendingPathComponent("calendar-source.json")
     try FileManager.default.moveItem(at: file, to: dir.appendingPathComponent("backup"))
     try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
@@ -368,25 +361,15 @@ final class ProviderTests: XCTestCase {
     }
   }
 
-  func testNotionMissingDatePropertyDoesNotClearSnapshot() async throws {
-    let omitted =
-      #"{"results":[{"object":"page","id":"one","in_trash":false,"properties":{}}],"has_more":false}"#
-    let notion = NotionCalendar(api: .init(http: CalendarScript(notionSchema, omitted), token: "T"))
-    do {
-      _ = try await notion.events(connection: notionConnection, window: window)
-      XCTFail("Missing date was treated as an empty list")
-    } catch { XCTAssertEqual(error as? CalendarAPIError, .selectProperties) }
-  }
-
   func testOAuthRefreshRejectsInvalidGrantAndKeepsTransientFailureDistinct() async throws {
     let rejected = CalendarOAuth(
-      client: .google, clientID: "id",
+      clientID: "id",
       http: CalendarScript(status: 400, body: #"{"error":"invalid_grant"}"#))
     do {
       _ = try await rejected.refresh("R")
       XCTFail()
     } catch { XCTAssertEqual(error as? CalendarCredentialError, .reconnectRequired) }
-    let retry = CalendarOAuth(client: .microsoft, clientID: "id", http: CalendarScript(status: 503))
+    let retry = CalendarOAuth(clientID: "id", http: CalendarScript(status: 503))
     do {
       _ = try await retry.refresh("R")
       XCTFail()
@@ -406,7 +389,7 @@ final class ProviderTests: XCTestCase {
     sources.setEnabled(true)
     let directory = #"{"items":[{"id":"work","summary":"学习"},{"id":"ignore","summary":"其他"}]}"#
     let http = CalendarScript(directory, directory, try sample("google"))
-    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" })
+    let cloud = CloudCalendarFeed(sources: sources, http: http, clientID: "test")
     let input = CalendarInput(sources: sources, cloud: cloud)
     let names = try await input.names()
     XCTAssertEqual(names, ["学习"])
@@ -439,18 +422,12 @@ final class ProviderTests: XCTestCase {
     let original = try Data(contentsOf: file.url)
     let grant = #"{"access_token":"google","refresh_token":"r","expires_in":3600}"#
     let directory = #"{"items":[{"id":"ignored","summary":"学习"},{"id":"keep","summary":"学习"}]}"#
-    let outlookDirectory = #"{"value":[{"id":"out","name":"学习"}]}"#
-    let database = #"{"data_sources":[{"id":"tasks","name":"学习"}]}"#
     let http = CalendarScript(
-      grant, directory, directory, try sample("google"),
-      grant.replacingOccurrences(of: "google", with: "outlook"), outlookDirectory, outlookDirectory,
-      try sample("outlook"),
-      database, notionSchema, notionSchema, try sample("notion"), directory, directory,
-      try sample("google"))
+      grant, directory, directory, try sample("google"), directory, directory, try sample("google"))
     func reopen(_ expected: CalendarSource) -> (CalendarSources, CloudCalendarFeed) {
       let sources = CalendarSources(directory: dir, credentials: CalendarCredentials(store: store))
       XCTAssertEqual(sources.selectedSource, expected)
-      return (sources, CloudCalendarFeed(sources: sources, http: http, clientID: { _ in "test" }))
+      return (sources, CloudCalendarFeed(sources: sources, http: http, clientID: "test"))
     }
 
     var (sources, feed) = reopen(.apple)
@@ -460,22 +437,13 @@ final class ProviderTests: XCTestCase {
         if let connection = sources.connection(for: source) { try? store.delete(connection.id) }
       }
     }
-    let google = try await feed.authorize(.google, browser: ConsentBrowser())
+    let google = try await feed.authorize(browser: ConsentBrowser())
     XCTAssertEqual(sources.selectedSource, .apple)
     try await feed.confirm(google, resourceIDs: ["keep"])
     XCTAssertFalse(sources.enabled)
     sources.setEnabled(true)
     (sources, feed) = reopen(.google)
     let first = try await feed.events(at: window.start)
-    let outlook = try await feed.authorize(.microsoft, browser: ConsentBrowser())
-    try await feed.confirm(outlook, resourceIDs: ["out"])
-    (sources, feed) = reopen(.outlook)
-    let second = try await feed.events(at: window.start)
-    let notion = try await feed.discoverNotion(token: "notion", databaseID: "db")
-    try await feed.confirm(notion, resourceIDs: ["tasks"], dateID: "when", notesID: "memo")
-    (sources, feed) = reopen(.notion)
-    let third = try await feed.events(at: window.start)
-
     // The Apple leg checks cloud silence without requesting permission to read personal calendars.
     try sources.select(.apple)
     (sources, feed) = reopen(.apple)
@@ -500,16 +468,12 @@ final class ProviderTests: XCTestCase {
     let state = try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
     XCTAssertEqual(state["type"] as? String, "state")
     XCTAssertEqual(state["endMs"] as? Int64, 1_797_727_200_000)
-    let removed = try XCTUnwrap(sources.connection(for: .outlook))
-    try await sources.disconnect(.outlook)
-    XCTAssertNil(try store.read(removed.id))
     XCTAssertEqual(sources.selectedSource, .google)
-    XCTAssertNotNil(sources.connection(for: .notion))
     XCTAssertEqual(try Data(contentsOf: file.url), original)
     XCTAssertEqual(first.first?.id, again.first?.id)
     let expected = try XCTUnwrap(
       JSONSerialization.jsonObject(with: Data(try sample("expected").utf8)) as? [String: Any])
-    for events in [first, second, third, again] {
+    for events in [first, again] {
       XCTAssertEqual(events.count, 1)
       let event = try XCTUnwrap(events.first)
       XCTAssertEqual(event.calendarName, expected["calendarName"] as? String)
@@ -519,65 +483,16 @@ final class ProviderTests: XCTestCase {
       XCTAssertEqual(event.end.ISO8601Format(), expected["end"] as? String)
     }
     let calls = await http.requests
-    XCTAssertEqual(calls.filter { $0.url?.path.hasSuffix("/token") == true }.count, 2)
+    XCTAssertEqual(calls.filter { $0.url?.path.hasSuffix("/token") == true }.count, 1)
     XCTAssertEqual(
       calls.compactMap { $0.value(forHTTPHeaderField: "Authorization") },
       [
         "Bearer google", "Bearer google", "Bearer google",
-        "Bearer outlook", "Bearer outlook", "Bearer outlook",
-        "Bearer notion", "Bearer notion", "Bearer notion", "Bearer notion",
         "Bearer google", "Bearer google", "Bearer google",
       ])
     XCTAssertFalse(calls.contains { $0.url?.path.contains("ignored") == true })
     XCTAssertEqual(calls.last?.value(forHTTPHeaderField: "Authorization"), "Bearer google")
   }
-  func testNotionRejectsTruncatedOrLoopingPages() async throws {
-    let incomplete =
-      #"{"results":[],"has_more":false,"request_status":{"type":"incomplete","incomplete_reason":"query_result_limit_reached"}}"#
-    let more = #"{"results":[],"has_more":true,"next_cursor":"cursor"}"#
-    let http = CalendarScript(notionSchema, more, incomplete, notionSchema, more, more)
-    let notion = NotionCalendar(api: .init(http: http, token: "T"))
-    for _ in 0..<2 {
-      do {
-        _ = try await notion.events(connection: notionConnection, window: window)
-        XCTFail("Partial data accepted")
-      } catch { XCTAssertEqual(error as? CalendarAPIError, .incomplete) }
-    }
-  }
-  func testNotionRenameKeepsMappingAndMissingColumnsRequireSelection() async throws {
-    let renamed = notionSchema.replacingOccurrences(of: "时间", with: "开始结束")
-    let missing = renamed.replacingOccurrences(of: "when", with: "replacement")
-    let changed = renamed.replacingOccurrences(of: "rich_text", with: "number")
-    let http = CalendarScript(
-      renamed, try sample("notion").replacingOccurrences(of: "时间", with: "开始结束"), missing, changed)
-    let notion = NotionCalendar(api: .init(http: http, token: "T"))
-    let events = try await notion.events(connection: notionConnection, window: window)
-    XCTAssertEqual(events.first?.notes, "#jp")
-    for _ in 0..<2 {
-      do {
-        _ = try await notion.events(connection: notionConnection, window: window)
-        XCTFail("Mapping silently changed")
-      } catch { XCTAssertEqual(error as? CalendarAPIError, .selectProperties) }
-    }
-    let requests = await http.requests
-    XCTAssertEqual(requests.filter { $0.httpMethod == "POST" }.count, 1)
-  }
-  func testNotionUsesOnlySelectedRichTextAndTitle() async throws {
-    let http = CalendarScript(
-      notionSchema, try sample("notion"), notionSchema, try sample("notion"))
-    let notion = NotionCalendar(api: .init(http: http, token: "T"))
-    let events = try await notion.events(connection: notionConnection, window: window)
-    let item = try XCTUnwrap(events.first)
-    XCTAssertEqual(item.title, "口语")
-    XCTAssertEqual(item.notes, "#jp")
-    var noNotes = notionConnection
-    noNotes.notesPropertyID = nil
-    let without = try await notion.events(connection: noNotes, window: window)
-    XCTAssertEqual(without.first?.notes, "")
-    let sent = await http.requests
-    XCTAssertFalse(try XCTUnwrap(sent.last?.url).absoluteString.contains("memo"))
-  }
-
   func testLocalClockRejectsSpringGapAndAutumnAmbiguity() {
     XCTAssertNil(
       CalendarEventValues.localTimestamp("2026-03-08T02:30:00", zone: "America/New_York"))
@@ -587,208 +502,6 @@ final class ProviderTests: XCTestCase {
     XCTAssertEqual(
       CalendarEventValues.localTimestamp("2026-12-20T09:00:00", zone: "Asia/Tokyo"),
       window.start.addingTimeInterval(-1800))
-  }
-  func testNotionSkipsInvalidDatesAndTrashedPages() async throws {
-    let inputs = [
-      #"{"start":"2026-12-20T09:00:00+09:00","end":"2026-12-20T10:00:00+09:00"}"#,
-      #"{"start":"2026-12-20","end":"2026-12-21"}"#,
-      #"{"start":"2026-12-20T00:00:00Z","end":null}"#, "null",
-      #"{"start":"2026-12-20T00:00:00","end":"2026-12-20T01:00:00"}"#,
-      #"{"start":"2026-12-20T00:00:00Z","end":"2026-12-20T01:00:00Z"}"#,
-    ]
-    let rows = inputs.enumerated().map { index, date in
-      #"{"id":"p\#(index)","object":"page","in_trash":\#(index == 5),"properties":{"Date":{"type":"date","id":"when","date":\#(date)}}}"#
-    }
-    let notion = NotionCalendar(
-      api: .init(
-        http: CalendarScript(
-          notionSchema, "{\"results\":[\(rows.joined(separator: ","))],\"has_more\":false}"),
-        token: "T"))
-    let events = try await notion.events(connection: notionConnection, window: window)
-    XCTAssertEqual(events.count, 1)
-    XCTAssertEqual(events.first?.start, window.start.addingTimeInterval(-1800))
-    XCTAssertEqual(events.first?.end, window.start.addingTimeInterval(1800))
-  }
-  private var notionConnection: CalendarConnection {
-    CalendarConnection(
-      id: id, resourceIDs: ["tasks"], datePropertyID: "when", notesPropertyID: "memo")
-  }
-
-  func testNotionQueryPaginatesAndKeepsOngoingRanges() async throws {
-    let page = try sample("notion").replacingOccurrences(
-      of: "2026-12-20T09:00:00", with: "2026-12-19T09:00:00")
-    let http = CalendarScript(
-      notionSchema, #"{"results":[],"has_more":true,"next_cursor":"next"}"#, page)
-    let notion = NotionCalendar(api: .init(http: http, token: "T"))
-    let events = try await notion.events(connection: notionConnection, window: window)
-    XCTAssertEqual(events.map(\.title), ["口语"])
-    XCTAssertEqual(events.first?.start, window.start.addingTimeInterval(-88200))
-    let requests = await http.requests
-    XCTAssertEqual(requests.count, 3)
-    for request in requests.dropFirst() {
-      let url = try XCTUnwrap(request.url)
-      XCTAssertEqual(url.path, "/v1/data_sources/tasks/query")
-      XCTAssertEqual(request.httpMethod, "POST")
-      XCTAssertEqual(request.value(forHTTPHeaderField: "Notion-Version"), "2026-12-01")
-      let props = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter {
-        $0.name == "filter_properties"
-      }.compactMap(\.value)
-      XCTAssertEqual(props, ["title", "when", "memo"])
-      let json = try XCTUnwrap(
-        JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
-      XCTAssertEqual(json["result_type"] as? String, "page")
-      let filter = try XCTUnwrap(json["filter"] as? [String: Any])
-      XCTAssertEqual(filter["property"] as? String, "when")
-      XCTAssertEqual(filter["date"] as? [String: Bool], ["is_not_empty": true])
-    }
-    let last = try XCTUnwrap(requests.last?.httpBody)
-    let json = try XCTUnwrap(JSONSerialization.jsonObject(with: last) as? [String: Any])
-    XCTAssertEqual(json["start_cursor"] as? String, "next")
-  }
-  func testNotionPermissionFailuresAreActionable() async throws {
-    for (code, expected) in [(403, CalendarAPIError.readPermission), (404, .missingResource)] {
-      let notion = NotionCalendar(api: .init(http: CalendarScript(status: code), token: "T"))
-      do {
-        _ = try await notion.dataSources(databaseID: "db")
-        XCTFail()
-      } catch { XCTAssertEqual(error as? CalendarAPIError, expected) }
-    }
-    let unauthorized = NotionCalendar(api: .init(http: CalendarScript(status: 401), token: "T"))
-    do {
-      _ = try await unauthorized.dataSources(databaseID: "db")
-      XCTFail()
-    } catch { XCTAssertEqual(error as? CalendarCredentialError, .reconnectRequired) }
-  }
-  private let notionSchema =
-    #"{"id":"tasks","name":"学习","title":[{"plain_text":"学习"}],"properties":{"标题":{"type":"title","id":"title"},"时间":{"type":"date","id":"when"},"计划":{"type":"date","id":"plan"},"笔记":{"type":"rich_text","id":"memo"},"数量":{"type":"number","id":"count"}}}"#
-
-  func testNotionDiscoversDataSourcesAndTypedProperties() async throws {
-    let http = CalendarScript(
-      #"{"data_sources":[{"id":"tasks","name":"学习"},{"id":"other","name":"工作"}]}"#, notionSchema)
-    let notion = NotionCalendar(api: .init(http: http, token: "notion"))
-    let sources = try await notion.dataSources(databaseID: "database")
-    XCTAssertEqual(sources.map(\.id), ["tasks", "other"])
-    let schema = try await notion.schema(for: "tasks")
-    XCTAssertEqual(Set(schema.dates.map(\.id)), ["when", "plan"])
-    XCTAssertEqual(schema.notes.map(\.name), ["笔记"])
-    let requests = await http.requests
-    XCTAssertEqual(
-      requests.map { $0.url?.path }, ["/v1/databases/database", "/v1/data_sources/tasks"])
-    for request in requests {
-      XCTAssertEqual(request.value(forHTTPHeaderField: "Notion-Version"), "2026-12-01")
-      XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer notion")
-    }
-  }
-  func testOutlookFullBodyAndRedactedContent() async throws {
-    let html = try sample("outlook").replacingOccurrences(
-      of: "\"contentType\": \"text\"", with: "\"contentType\": \"html\""
-    ).replacingOccurrences(of: "#jp", with: "<p>口语</p><b>#JP</b>")
-    let hidden = try sample("outlook").replacingOccurrences(
-      of: "\"body\":", with: "\"bodyPreview\":\"#wrong\",\"hidden\":")
-    let graph = OutlookCalendar(
-      api: .init(http: CalendarScript(html, hidden, try sample("outlook")), token: "T"))
-    for expected in ["口语 #JP", "", "#jp"] {
-      let events = try await graph.events(
-        in: .init(id: "a", name: "学习"), connectionID: id, window: window)
-      let selected = try XCTUnwrap(events.first)
-      XCTAssertEqual(selected.calendarName, "学习")
-      XCTAssertEqual(
-        selected.notes.split(whereSeparator: \.isWhitespace).joined(separator: " "), expected)
-    }
-  }
-  func testOutlookExceptionIdentityAndFiltering() async throws {
-    let time =
-      #""start":{"dateTime":"2026-12-20T00:00:00.0000000","timeZone":"UTC"},"end":{"dateTime":"2026-12-20T01:00:00.0000000","timeZone":"UTC"}"#
-    let exception =
-      #"{"id":"one","type":"exception","seriesMasterId":"series","originalStart":"2026-12-19T00:00:00Z","#
-      + time + "}"
-    let other = [#""type":"seriesMaster""#, #""isAllDay":true"#, #""isCancelled":true"#]
-      .enumerated().map { index, flag in
-        "{\"id\":\"ignored\(index)\",\(flag),\(time)}"
-      }
-    let moved = exception.replacingOccurrences(of: "\"one\"", with: "\"two\"").replacingOccurrences(
-      of: "00:00:00.0000000", with: "00:10:00.0000000")
-    let http = CalendarScript(
-      "{\"value\":[" + ([exception] + other).joined(separator: ",") + "]}", "{\"value\":[\(moved)]}"
-    )
-    let graph = OutlookCalendar(api: .init(http: http, token: "T"))
-    let resource = CalendarResource(id: "a", name: "学习")
-    let first = try await graph.events(in: resource, connectionID: id, window: window)
-    let second = try await graph.events(in: resource, connectionID: id, window: window)
-    XCTAssertEqual(first.count, 1)
-    XCTAssertEqual(first.first?.id, second.first?.id)
-    XCTAssertEqual(first.first?.start, window.start.addingTimeInterval(-1800))
-    XCTAssertEqual(second.first?.start, window.start.addingTimeInterval(-1200))
-  }
-  func testOutlookPaginationPreservesHeadersAndRejectsOtherOrigins() async throws {
-    let next = "https://graph.microsoft.com/v1.0/me/calendars/a/calendarView?$skiptoken=z%2B%2F%3D"
-    let http = CalendarScript(
-      "{\"value\":[],\"@odata.nextLink\":\"\(next)\"}", try sample("outlook"),
-      #"{"value":[],"@odata.nextLink":"https://untrusted.invalid/"}"#)
-    let graph = OutlookCalendar(api: .init(http: http, token: "access"))
-    let resource = CalendarResource(id: "a", name: "学习")
-    let events = try await graph.events(in: resource, connectionID: id, window: window)
-    XCTAssertEqual(events.count, 1)
-    let first = await http.requests
-    XCTAssertEqual(first.last?.url?.absoluteString, next)
-    for request in first {
-      XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer access")
-      XCTAssertEqual(
-        request.value(forHTTPHeaderField: "Prefer"),
-        #"outlook.timezone="UTC", IdType="ImmutableId""#)
-    }
-    do {
-      _ = try await graph.calendars()
-      XCTFail("Foreign nextLink accepted")
-    } catch { XCTAssertEqual(error as? CalendarAPIError, .invalidResponse) }
-    let all = await http.requests
-    XCTAssertEqual(all.count, 3)
-  }
-  func testOutlookDirectoryAndNonDefaultWindow() async throws {
-    let link = "https://graph.microsoft.com/v1.0/me/calendars?$skiptoken=1%2B2"
-    let http = CalendarScript(
-      "{\"value\":[{\"id\":\"default\",\"name\":\"默认\"}],\"@odata.nextLink\":\"\(link)\"}",
-      #"{"value":[{"id":"other=","name":"学习"}]}"#, try sample("outlook"))
-    let graph = OutlookCalendar(api: .init(http: http, token: "access"))
-    let resources = try await graph.calendars()
-    XCTAssertEqual(resources.map(\.id), ["default", "other="])
-    let chosen = try XCTUnwrap(resources.last)
-    let events = try await graph.events(in: chosen, connectionID: id, window: window)
-    XCTAssertEqual(events.map(\.title), ["口语"])
-    let requests = await http.requests
-    XCTAssertEqual(requests.count, 3)
-    let url = try XCTUnwrap(requests.last?.url)
-    XCTAssertEqual(url.path, "/v1.0/me/calendars/other=/calendarView")
-    XCTAssertEqual(fields(url)["startDateTime"], "2026-12-20T00:30:00Z")
-    XCTAssertEqual(fields(url)["endDateTime"], "2026-12-27T00:30:00Z")
-  }
-  @MainActor
-  func testOutlookConsentAndRefresh() async throws {
-    let http = CalendarScript(
-      #"{"access_token":"A","refresh_token":"R","expires_in":3600}"#,
-      #"{"access_token":"B","refresh_token":"next","expires_in":3600}"#)
-    let browser = ConsentBrowser()
-    let oauth = CalendarOAuth(client: .microsoft, clientID: "client", http: http)
-    let token = try await oauth.authorize(using: CalendarAuthorization(), browser: browser)
-    XCTAssertEqual(token.accessToken, "A")
-    let url = try XCTUnwrap(browser.opened)
-    XCTAssertEqual(url.host, "login.microsoftonline.com")
-    XCTAssertEqual(url.path, "/common/oauth2/v2.0/authorize")
-    let params = fields(url)
-    XCTAssertEqual(params["scope"], "Calendars.Read offline_access")
-    XCTAssertEqual(params["redirect_uri"], "http://localhost:38210/")
-    XCTAssertEqual(params["code_challenge_method"], "S256")
-    XCTAssertNil(params["access_type"])
-    let next = try await oauth.refresh("R")
-    XCTAssertEqual(next.refreshToken, "next")
-    let requests = await http.requests
-    XCTAssertEqual(
-      requests.map { $0.url?.absoluteString },
-      Array(repeating: "https://login.microsoftonline.com/common/oauth2/v2.0/token", count: 2))
-    let body = try form(try XCTUnwrap(requests.first))
-    XCTAssertEqual(body["redirect_uri"], params["redirect_uri"])
-    XCTAssertEqual(body["code"], "a+b&c=")
-    XCTAssertNotNil(body["code_verifier"])
   }
   func testGoogleDescriptionMatchesOnlyVisibleText() async throws {
     let sample = try sample("google").replacingOccurrences(
@@ -877,11 +590,12 @@ final class ProviderTests: XCTestCase {
       #"{"access_token":"A","refresh_token":"R","expires_in":3600}"#,
       #"{"access_token":"B","expires_in":3500}"#)
     let browser = ConsentBrowser()
-    let oauth = CalendarOAuth(client: .google, clientID: "public-test", http: http)
+    let oauth = CalendarOAuth(clientID: "public-test", http: http)
     let token = try await oauth.authorize(using: CalendarAuthorization(), browser: browser)
     let url = try XCTUnwrap(browser.opened)
     XCTAssertEqual(url.host, "accounts.google.com")
     let params = fields(url)
+    XCTAssertEqual(params["client_id"], "public-test")
     XCTAssertEqual(
       params["scope"],
       "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly"
@@ -906,6 +620,7 @@ final class ProviderTests: XCTestCase {
       .replacingOccurrences(of: "=", with: "")
     XCTAssertEqual(challenge, params["code_challenge"])
     XCTAssertEqual(try self.form(requests[1])["refresh_token"], "R")
+    XCTAssertEqual(try self.form(requests[1])["client_id"], "public-test")
   }
 
   private func form(_ request: URLRequest) throws -> [String: String] {

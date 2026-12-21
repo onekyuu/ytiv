@@ -12,11 +12,11 @@ final class CloudCalendarFeed {
 
   private let sources: CalendarSources
   private let http: any CalendarTransport
-  private let clientID: (DesktopCalendarClient) -> String?
+  private let clientID: String?
 
   init(
     sources: CalendarSources, http: any CalendarTransport = CalendarHTTP(),
-    clientID: @escaping (DesktopCalendarClient) -> String? = { $0.clientID }
+    clientID: String? = CalendarOAuth.configuredClientID
   ) {
     self.sources = sources
     self.http = http
@@ -27,39 +27,18 @@ final class CloudCalendarFeed {
   private var limitedUntil: [UUID: ContinuousClock.Instant] = [:]
   private(set) var resourceWarning: String?
 
-  private func oauth(_ client: DesktopCalendarClient) throws -> CalendarOAuth {
-    guard let value = clientID(client) else { throw AuthorizationFailure.unavailable }
-    return CalendarOAuth(client: client, clientID: value, http: http)
+  private func oauth() throws -> CalendarOAuth {
+    guard let value = clientID else { throw AuthorizationFailure.unavailable }
+    return CalendarOAuth(clientID: value, http: http)
   }
 
-  func authorize(_ client: DesktopCalendarClient, browser: AuthorizationBrowser) async throws
+  func authorize(browser: AuthorizationBrowser) async throws
     -> Selection
   {
-    let token = try await oauth(client).authorize(using: session, browser: browser)
-    let source: CalendarSource = client == .google ? .google : .outlook
-    let resources = try await directory(
-      source, api: CalendarAPI(http: http, token: token.accessToken))
-    return Selection(source: source, token: token, resources: resources)
-  }
-
-  func discoverNotion(token: String, databaseID: String) async throws -> Selection {
-    let secret = token.trimmingCharacters(in: .whitespacesAndNewlines)
-    let database = databaseID.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !secret.isEmpty, !secret.contains(where: \.isNewline), !database.isEmpty else {
-      throw CalendarAPIError.invalidResponse
-    }
-    let notion = NotionCalendar(api: .init(http: http, token: secret))
-    let resources = try await notion.dataSources(databaseID: database)
-    return Selection(
-      source: .notion, token: CalendarToken(accessToken: secret), resources: resources)
-  }
-
-  func properties(for id: String, in candidate: Selection) async throws -> NotionCalendar.Schema {
-    guard candidate.source == .notion, candidate.resources.contains(where: { $0.id == id }) else {
-      throw CalendarAPIError.missingResource
-    }
-    return try await NotionCalendar(api: .init(http: http, token: candidate.token.accessToken))
-      .schema(for: id)
+    let token = try await oauth().authorize(using: session, browser: browser)
+    let api = CalendarAPI(http: http, token: token.accessToken)
+    let resources = try await GoogleCalendar(api: api).calendars()
+    return Selection(source: .google, token: token, resources: resources)
   }
 
   func edit(_ source: CalendarSource) async throws -> Selection {
@@ -67,67 +46,34 @@ final class CloudCalendarFeed {
       throw CalendarAPIError.missingResource
     }
     return try await readSaved(source) { api in
-      let choices: [CalendarResource]
-      if source == .notion, let id = saved.resourceIDs.first {
-        let schema = try await NotionCalendar(api: api).schema(for: id)
-        choices = [CalendarResource(id: id, name: schema.name)]
-      } else {
-        choices = try await directory(source, api: api)
-      }
+      let choices = try await GoogleCalendar(api: api).calendars()
       return Selection(
         source: source, token: CalendarToken(accessToken: api.token), resources: choices,
         existing: saved)
     }
   }
 
-  func confirm(
-    _ candidate: Selection, resourceIDs: [String], dateID: String? = nil, notesID: String? = nil
-  ) async throws {
+  func confirm(_ candidate: Selection, resourceIDs: [String]) async throws {
     guard !resourceIDs.isEmpty, Set(resourceIDs).isSubset(of: candidate.resources.map(\.id)) else {
       throw CalendarAPIError.missingResource
     }
-    if candidate.source == .notion {
-      guard resourceIDs.count == 1 else { throw CalendarAPIError.selectProperties }
-      let schema = try await properties(for: resourceIDs[0], in: candidate)
-      try schema.validate(dateID: dateID, notesID: notesID)
-    }
     try Task.checkCancellation()
     if let existing = candidate.existing {
-      try sources.update(
-        candidate.source, existing: existing, resourceIDs: resourceIDs, dateID: dateID,
-        notesID: notesID)
+      try sources.update(candidate.source, existing: existing, resourceIDs: resourceIDs)
     } else {
-      try await sources.connect(
-        candidate.source, token: candidate.token, resourceIDs: resourceIDs,
-        datePropertyID: dateID, notesPropertyID: notesID)
+      try await sources.connect(candidate.source, token: candidate.token, resourceIDs: resourceIDs)
     }
     if let confirmed = sources.connection(for: candidate.source) {
       sources.remember(candidate.resources, for: candidate.source, connection: confirmed)
     }
   }
 
-  private func directory(_ source: CalendarSource, api: CalendarAPI) async throws
-    -> [CalendarResource]
-  {
-    switch source {
-    case .google: return try await GoogleCalendar(api: api).calendars()
-    case .outlook: return try await OutlookCalendar(api: api).calendars()
-    default: throw CalendarAPIError.missingResource
-    }
-  }
-
   private func savedAPI(_ source: CalendarSource, rejecting tokenToReplace: String? = nil)
     async throws -> CalendarAPI
   {
-    let provider: CalendarOAuth?
-    switch source {
-    case .google: provider = try oauth(.google)
-    case .outlook: provider = try oauth(.microsoft)
-    case .notion: provider = nil
-    case .apple: throw CalendarAPIError.missingResource
-    }
+    guard source == .google else { throw CalendarAPIError.missingResource }
+    let provider = try oauth()
     let token = try await sources.accessToken(for: source, rejecting: tokenToReplace) { refresh in
-      guard let provider else { throw CalendarCredentialError.reconnectRequired }
       return try await provider.refresh(refresh)
     }
     return CalendarAPI(http: http, token: token)
@@ -163,7 +109,7 @@ final class CloudCalendarFeed {
     let value: T
     do {
       value = try await operation(api)
-    } catch CalendarCredentialError.reconnectRequired where source != .notion {
+    } catch CalendarCredentialError.reconnectRequired {
       try Task.checkCancellation()
       guard revision == sources.revision else { throw CalendarCredentialError.superseded }
       let fresh = try await savedAPI(source, rejecting: api.token)
@@ -179,12 +125,7 @@ final class CloudCalendarFeed {
       throw CalendarAPIError.missingResource
     }
     return try await readSaved(source) { api in
-      if source == .notion, let id = connection.resourceIDs.first {
-        let schema = try await NotionCalendar(api: api).schema(for: id)
-        try schema.validate(dateID: connection.datePropertyID, notesID: connection.notesPropertyID)
-        return [CalendarResource(id: id, name: schema.name)]
-      }
-      let all = try await directory(source, api: api)
+      let all = try await GoogleCalendar(api: api).calendars()
       let selected = all.filter { connection.resourceIDs.contains($0.id) }
       guard !selected.isEmpty else { throw CalendarAPIError.missingResource }
       return selected
@@ -219,12 +160,7 @@ final class CloudCalendarFeed {
     let window = CalendarWindow(start: now)
     let result: (resources: [CalendarResource], events: [FocusEvent]) = try await readSaved(source)
     { api in
-      if source == .notion {
-        let page = try await NotionCalendar(api: api).snapshot(
-          connection: connection, window: window)
-        return ([page.resource], page.events)
-      }
-      let resources = try await directory(source, api: api)
+      let resources = try await GoogleCalendar(api: api).calendars()
       var readable: [CalendarResource] = []
       var events: [FocusEvent] = []
       for resource in resources where connection.resourceIDs.contains(resource.id) {
@@ -232,13 +168,8 @@ final class CloudCalendarFeed {
         guard revision == sources.revision else { throw CalendarCredentialError.superseded }
         let scoped = CalendarAPI(http: http, token: api.token)
         do {
-          if source == .google {
-            events += try await GoogleCalendar(api: scoped).events(
-              in: resource, connectionID: connection.id, window: window)
-          } else {
-            events += try await OutlookCalendar(api: scoped).events(
-              in: resource, connectionID: connection.id, window: window)
-          }
+          events += try await GoogleCalendar(api: scoped).events(
+            in: resource, connectionID: connection.id, window: window)
           readable.append(resource)
         } catch CalendarAPIError.missingResource { continue } catch CalendarAPIError.http(403) {
           continue

@@ -13,7 +13,7 @@
                 <TextBlock Style="{StaticResource Hint}" Text="Your Time Is Valuable" Margin="0,4,0,16"/>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock TextWrapping="Wrap" Text="选择只读日历来源，开启自动专注。新建模式后，日历名称或 #标签 匹配时会自动开始专注。"/>
+                        <TextBlock TextWrapping="Wrap" Text="连接 Google 日历，开启自动专注。新建模式后，日历名称或 #标签 匹配时会自动开始专注。"/>
                         <ui:Button x:Name="GuideCalendar" Icon="{ui:SymbolIcon CalendarLtr24}" Content="设置日历…" Click="Choose" Margin="0,10,0,0" Appearance="Primary"/>
                     </StackPanel>
                 </Border>

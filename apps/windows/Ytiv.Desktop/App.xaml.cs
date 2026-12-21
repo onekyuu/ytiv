@@ -76,7 +76,7 @@ public partial class App : Application
         var accounts = new Accounts(http);
         var cloud = new CloudManager(session, new(System.IO.Path.GetDirectoryName(store.FilePath)!),
             new(http), accounts.Silent);
-        window.Attach(cloud, accounts.Login, Accounts.CanConnect);
+        window.Attach(cloud, accounts.Login, accounts.CanConnect);
         _ = cloud.Start();
         var browser = new Browser.BrowserSession(session, () => cloud.ValidUntil);
         browser.RequestAccess += window.OpenRelease;

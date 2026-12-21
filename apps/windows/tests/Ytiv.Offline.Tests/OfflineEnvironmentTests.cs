@@ -48,8 +48,6 @@ public class OfflineEnvironmentTests
 
     [Theory]
     [InlineData("google", "items")]
-    [InlineData("outlook", "value")]
-    [InlineData("notion", "results")]
     public async Task CalendarResponsesMatchSharedInstances(string provider, string collection)
     {
         using var run = new OfflineEnvironment();

@@ -10,7 +10,7 @@ Ytiv 是一款根据日历自动切换专注模式的桌面应用，支持 macOS
 >
 > Ytiv 是一款本地专注工具。日程匹配、应用拦截和网站拦截都在本机完成，无需联网。Ytiv 不会将你的个人资料、日程内容、浏览记录或解锁理由上传给开发者。
 >
-> 如果你选择连接 Google 日历、Outlook 或 Notion，Ytiv 会联网访问相应服务以完成授权和读取日程。Windows 安装器也会在你同意后联网下载所需的 .NET 运行时。
+> 如果你选择连接 Google 日历，Ytiv 会联网访问 Google，完成授权并读取日程。Windows 安装器也会在你同意后联网下载所需的 .NET 运行时。
 
 ## 功能
 
@@ -63,13 +63,11 @@ Ytiv 使用本地签名，未经 Apple 公证。如果系统提示无法验证�
 | 来源 | 接入方式 |
 | --- | --- |
 | Apple 日历（仅 macOS） | 授予 macOS 日历完全访问权限。Ytiv 仅读取日程 |
-| Google Calendar | 配置 Google 桌面客户端 ID，在浏览器中授权 |
-| Outlook | 配置 Microsoft 桌面客户端 ID，在浏览器中授权 |
-| Notion | 将数据库共享给只读内部连接，选择数据源和日期列。仅读取有明确起止时间的页面，不包含 Notion Calendar 的完整聚合视图 |
+| Google Calendar | 在「设置与连接」中打开 Google 日历，在浏览器授权后勾选日历 |
 
-macOS v0.4.0 安装包未配置 Google 和 Microsoft 客户端 ID。使用这两个来源时，macOS 需[配置客户端 ID 并从源码构建](apps/macos/README.md#云端日历开发配置)，Windows 需在启动前[设置环境变量](docs/windows-development.md#6-接入云端日程)。
+从本次改动后的正式构建起，两个平台分别预置 Google 桌面客户端 ID，用户无需注册开发者账号。v0.5.1 及更早版本未预置 ID。自行构建请参阅 [Mac 配置](apps/macos/README.md#云端日历开发配置)或 [Windows 配置](docs/windows-development.md#6-接入云端日程)。
 
-每台设备同时只使用一个来源。切换时保留其他来源的授权和选择，切回时可直接复用有效授权。日程标题和备注在本机匹配，不会发送给 Chrome。macOS 使用钥匙串保存云端令牌，Windows 使用当前用户的 DPAPI 保护凭据。
+Mac 可在 Apple 日历与 Google 日历之间切换，Windows 使用 Google 日历。升级前若选中了已移除的来源，自动专注会暂停。请重新选择日历并开启联动。日程标题和备注在本机匹配，不会发送给 Chrome。macOS 使用钥匙串保存云端令牌，Windows 使用当前用户的 DPAPI 保护凭据。
 
 更多 Mac 操作见[macOS 使用指南](docs/usage.md)，包括日历刷新、离线行为、临时放行和连接恢复。
 

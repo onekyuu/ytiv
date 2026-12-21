@@ -149,6 +149,10 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     applicationGuard.start()
     startup = Task {
       await monitor.start()
+      if !calendarSources.pendingCleanup.isEmpty {
+        // Failed deletions remain queued for the retry action in Settings.
+        try? await calendarSources.retryCleanup()
+      }
       if !Task.isCancelled, calendarSources.enabled, notifications.enabled {
         await notifications.requestPermission()
       }

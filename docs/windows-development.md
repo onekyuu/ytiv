@@ -82,7 +82,7 @@ openspec.cmd instructions apply --change add-windows-desktop --json
 在仓库根目录运行。首次安装依赖需要访问 npm 仓库或已有本地缓存，后面的样例检查与类型检查不访问真实日历。
 
 ```powershell
-node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','focus-reminders','domain-rules','chrome-protocol','calendars/google','calendars/outlook','calendars/notion','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
+node -e "const fs=require('node:fs'); for(const name of ['focus-timelines','focus-reminders','domain-rules','chrome-protocol','calendars/google','calendars/expected']) { JSON.parse(fs.readFileSync('fixtures/'+name+'.json','utf8')); console.log(name) }"
 Push-Location .\extensions\chrome
 try {
     npm.cmd ci --ignore-scripts --no-audit --no-fund
@@ -179,24 +179,22 @@ pwsh -NoProfile -File apps/windows/installer/build.ps1 -StageOnly
 
 ## 5. 平台边界和联调
 
-- **日历**　同一设备只使用一个来源。切换保留原授权和选择，切回有效账号不重复授权。Windows 支持 Google Calendar、Outlook 和 Notion 数据库定时页面。按[接口契约](../openspec/changes/add-cloud-calendar-sources/provider-contracts.md)和[来源切换规格](../openspec/changes/add-cloud-calendar-sources/specs/calendar-connections/spec.md)实现，使用 Windows 桌面回调和当前用户凭据保护。不要复制 Mac 的钥匙串或配置目录。
+- **日历**　Windows 使用 Google Calendar，支持同一账号勾选多个日历。按[接口契约](../openspec/changes/add-cloud-calendar-sources/provider-contracts.md)和[来源切换规格](../openspec/changes/add-cloud-calendar-sources/specs/calendar-connections/spec.md)实现，使用 Windows 桌面回调和当前用户凭据保护。不要复制 Mac 的钥匙串或配置目录。
 - **应用**　用专用测试编辑器验证最小化、未保存内容和恢复。窗口不可控时提示覆盖不足，保留输入法、系统认证和解除入口。真实长按、睡眠与登录测试需要交互式 Windows 会话。
 - **Chrome**　保留现有扩展 ID 和[协议 v1](../extensions/chrome/README.md#本机协议)。由探测和长连接共同选择 Windows 宿主 `local.ytiv.windows`，Mac 继续使用 `local.ytiv.mac`。按 [Native Messaging 文档](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)检查当前用户注册。使用专用 Windows 账号和独立 Chrome 配置，浏览器数据目录不能隔离同一用户的注册表。
 - **提交**　仅提交本次源码、工程、测试、合成样例和文档。按实际结果更新 OpenSpec 任务，再运行 `openspec.cmd validate --all --strict` 和 `git diff --check`。检查 `git status --short --untracked-files=all`，排除本机凭据、构建产物和个人设置。
 
 ## 6. 接入云端日程
 
-仅在独立测试账号上联调。为启动桌面的进程提供下列环境变量，使用本机私有配置，不在仓库、测试输出、终端历史或截图中记录凭据。变更后从托盘完全退出再启动。离线测试不需要这些变量。
+正式打包时，脚本仅为桌面程序传入 MSBuild 属性 `YtivGoogleClientId`。安装后无需环境变量。开发时可为启动桌面的进程设置下列变量，非空的本地 ID 优先，缺失或空白时读取内置 ID 并忽略本地密钥。变更后从托盘完全退出再启动。没有可用 ID 时禁用新连接。
+
+仅在独立测试账号上联调，使用本机私有配置，不在仓库、测试输出、终端历史或截图中记录凭据。离线测试不需要真实账号。
 
 | 来源 | 注册、权限与回调 | Windows 配置 |
 | --- | --- | --- |
 | Google Calendar | 启用 Calendar API，设置同意屏幕与测试用户，注册[桌面应用](https://developers.google.com/identity/protocols/oauth2/native-app)。系统浏览器走授权码、PKCE S256、随机 state 和临时 `http://127.0.0.1:<端口>/`，请求离线访问。仅申请 `https://www.googleapis.com/auth/calendar.calendarlist.readonly` 与 `https://www.googleapis.com/auth/calendar.events.readonly`。 | `YTIV_GOOGLE_CLIENT_ID`，注册配置提供客户端 secret 时另设 `YTIV_GOOGLE_CLIENT_SECRET`。本机需要可用的回环端口。 |
-| Outlook | 在 Entra 注册面向个人和工作或学校账号的移动及桌面公共客户端，配置 [MSAL.NET 系统浏览器回调](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/using-web-browsers) `http://localhost`。仅授予 Graph 委托 `Calendars.Read`，MSAL 附带身份范围及 `offline_access`。读取正文需要完整日历只读权限。 | `YTIV_MICROSOFT_CLIENT_ID`，无需客户端密钥。分别验证个人账号和组织租户同意策略。 |
-| Notion | 创建仅启用读取内容的内部连接，向它共享目标数据库。在「设置与连接」→「选择日历来源…」输入数据库 ID 和内部连接令牌。按 [Notion 版本说明](https://developers.notion.com/reference/versioning)固定 `2026-12-01`。 | 一个数据源、一列日期、可选一列富文本备注，自动使用标题列。只查询已共享且起止均明确的定时页面。 |
 
-按「连接并读取目录」，按 ID 区分同名日历，Google 和 Outlook 支持同一账号多选。Notion 读取数据源结构后按属性 ID 绑定，列改名保留，删除或类型变化后重选。仅用 [POST 查询接口](https://developers.notion.com/reference/query-a-data-source)分页读取选定列。不枚举 Notion Calendar 聚合视图，不复制视图筛选，不推算未生成的重复模板，不将状态列视作取消。纯日期、单时刻、无效区间和回收站页面均忽略。
-
-「确认使用」保存后切换，在「设置与连接」开启「按日历自动专注」。切回时先恢复凭据和目录，确认之前只验证目标，取消保留原专注。授权被明确拒绝后，重新读取目录可发起重连。更换账号请先断开该来源。「立即刷新」遵守限流等待，检查上次成功时间和错误提示。响应不完整时缩小数据源后重试。授权失效立即解除并提示重连，临时网络故障最多延续当前实例至原结束或最后成功后十分钟中较早者。
+点击「连接并读取目录」，按 ID 区分同名日历，勾选一个或多个日历。点击「确认使用」保存后，在「设置与连接」开启「按日历自动专注」。重新选择时优先复用已有授权。取消保留原专注。授权被明确拒绝后，重新读取目录可发起重连。更换账号请先断开该来源。「立即刷新」遵守限流等待，检查上次成功时间和错误提示。响应不完整时请稍后重试。授权失效立即解除并提示重连，临时网络故障最多延续当前实例至原结束或最后成功后十分钟中较早者。
 
 连接元数据与联动开关在 `settings.json` 内一起原子保存，凭据按独立连接 ID 用 [DPAPI CurrentUser](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) 保护，位于 `%LOCALAPPDATA%\Ytiv\credentials`。备份不含凭据。关闭联动保留连接，断开只删除所选本机连接，服务端授权需到提供商处管理。不得提交本机目录、日程正文或原始响应。
 

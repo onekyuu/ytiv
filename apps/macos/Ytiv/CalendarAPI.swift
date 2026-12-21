@@ -1,15 +1,15 @@
 import Foundation
 
 enum CalendarAPIError: LocalizedError, Equatable {
-  case selectProperties, readPermission, invalidResponse
+  case invalidResponse
   case http(Int)
   case limited(TimeInterval?)
   case missingResource, incomplete
 
-  static func checkLimit(_ response: HTTPURLResponse, data: Data, google: Bool) throws {
+  static func checkLimit(_ response: HTTPURLResponse, data: Data) throws {
     let code = response.statusCode
     var limited = code == 429
-    if google && code == 403 {
+    if code == 403 {
       struct Envelope: Decodable {
         struct Failure: Decodable {
           struct Item: Decodable { let reason: String }
@@ -41,11 +41,9 @@ enum CalendarAPIError: LocalizedError, Equatable {
 
   var errorDescription: String? {
     switch self {
-    case .selectProperties: return "所选 Notion 属性已删除或类型改变，请重新选择日期和备注列。"
-    case .readPermission: return "请为 Notion 内部连接启用读取内容权限。"
-    case .missingResource: return "找不到日历或数据源，请检查 ID 和共享权限。"
+    case .missingResource: return "找不到日历，请检查 ID 和共享权限。"
     case .invalidResponse: return "日历响应格式异常，请稍后重试。"
-    case .incomplete: return "日历数据不完整。若 Notion 查询超限，请选择较小的数据源。"
+    case .incomplete: return "日历数据不完整。请稍后重试。"
     case .limited: return "日历服务暂时限流，请稍后重试。"
     case .http(let code): return "日历请求失败（HTTP \(code)）。"
     }
@@ -104,15 +102,13 @@ struct CalendarAPI {
       return result
     }
     try Task.checkCancellation()
-    try CalendarAPIError.checkLimit(response, data: data, google: endpoint == .google)
+    try CalendarAPIError.checkLimit(response, data: data)
     switch response.statusCode {
     case 200:
       let decoder = JSONDecoder()
-      if endpoint == .notion { decoder.keyDecodingStrategy = .convertFromSnakeCase }
       do { return try decoder.decode(T.self, from: data) } catch {
         throw CalendarAPIError.invalidResponse
       }
-    case 403 where endpoint == .notion: throw CalendarAPIError.readPermission
     case 404: throw CalendarAPIError.missingResource
     case 401: throw CalendarCredentialError.reconnectRequired
     default: throw CalendarAPIError.http(response.statusCode)

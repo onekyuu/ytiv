@@ -37,6 +37,8 @@ jobs:
       - run: node .github/scripts/version.mjs
       - run: npm --prefix extensions/chrome ci --ignore-scripts
       - run: bash apps/macos/scripts/package.sh
+        env:
+          YTIV_GOOGLE_CLIENT_ID: ${{ vars.YTIV_GOOGLE_MACOS_CLIENT_ID }}
       - run: node .github/scripts/artifacts.mjs mac apps/macos/build/distribution
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -62,6 +64,8 @@ jobs:
       - run: npm.cmd --prefix extensions/chrome ci --ignore-scripts
       - run: ./.github/scripts/inno.ps1
       - run: ./apps/windows/installer/build.ps1
+        env:
+          YTIV_GOOGLE_CLIENT_ID: ${{ vars.YTIV_GOOGLE_WINDOWS_CLIENT_ID }}
       - run: node .github/scripts/artifacts.mjs windows apps/windows/bin/installer
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

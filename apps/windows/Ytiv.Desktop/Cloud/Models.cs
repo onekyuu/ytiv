@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Ytiv.Desktop.Cloud;
 
 public sealed class ReconnectException() : Exception("授权不可用，请重新连接。");
-public sealed class ReselectException() : Exception("请检查共享权限并重新选择资源或属性。");
+public sealed class ReselectException() : Exception("请检查访问权限并重新选择日历。");
 public sealed class RetryException(TimeSpan? delay = null) : Exception("暂时无法刷新。")
 {
     public TimeSpan? Delay => delay;
@@ -28,21 +28,18 @@ internal static class Fields
             ? value.GetString() : null;
 }
 
-public enum Source { Google, Outlook, Notion }
+public enum Source { Google = 0 }
 public sealed record Resource(string Id, string Name);
-public sealed record Connection(Source Source, Guid Id, Resource[] Resources, string Database = "", BindingIds? Mapping = null)
+public sealed record Connection(Source Source, Guid Id, Resource[] Resources)
 {
     // 日历显示名和勾选顺序不决定调度会话的身份。
     public bool SameSelection(Connection? other) =>
         ReferenceEquals(this, other) || other != null && Source == other.Source && Id == other.Id &&
-        Database == other.Database && Mapping == other.Mapping &&
         Resources.Select(r => r.Id).ToHashSet(StringComparer.Ordinal).SetEquals(other.Resources.Select(r => r.Id));
 
     public bool IsValid => Enum.IsDefined(Source) && Id != Guid.Empty && Resources is { Length: > 0 } &&
         Resources.All(r => r != null && !string.IsNullOrWhiteSpace(r.Id) && r.Name != null) &&
-        Resources.DistinctBy(r => r.Id).Count() == Resources.Length &&
-        (Source != Source.Notion || (Resources.Length == 1 && !string.IsNullOrWhiteSpace(Database) &&
-            Mapping is { Title.Length: > 0, Date.Length: > 0 }));
+        Resources.DistinctBy(r => r.Id).Count() == Resources.Length;
 }
 public sealed record CalendarSettings(Source? Selected, Connection[] Saved, int Version = 1,
     Guid[]? PendingCleanup = null)
@@ -53,5 +50,3 @@ public sealed record CalendarSettings(Source? Selected, Connection[] Saved, int 
         (Selected == null || Active != null) &&
         (PendingCleanup == null || PendingCleanup.All(id => id != Guid.Empty && Saved.All(c => c.Id != id)));
 }
-public sealed record BindingIds(string Title, string Date, string? Memo);
-public sealed record Column(string Id, string Name, string Type);

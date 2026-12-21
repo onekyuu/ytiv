@@ -91,7 +91,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
                 try
                 {
                     try { all.AddRange(await reader.Read(choice, resource, access.Token, from, ct)); }
-                    catch (ReconnectException) when (!replayed && choice.Source != Source.Notion)
+                    catch (ReconnectException) when (!replayed)
                     {
                         replayed = true;
                         access = await Renew(choice, true, ct);
@@ -125,14 +125,14 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
             if (ex is ReselectException)
             {
                 resourceIssue = true;
-                message = "请检查共享并重新选择资源或属性";
+                message = "请检查访问权限并重新选择日历";
                 session.ClearEvents();
                 session.Tick();
                 return;
             }
             session.RetainCurrentOnly();
             if (ex is JsonException or InvalidOperationException)
-                message = "响应不完整，请检查数据源";
+                message = "响应不完整，请检查日历";
             else
             {
                 var requested = (ex as RetryException)?.Delay;

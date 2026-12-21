@@ -108,7 +108,6 @@ public class PreviewTests
             var settings = Child(window, "Settings");
             Shot(settings, "settings", 555, 640);
             var source = Child(settings, "ChooseSource");
-            Control<ComboBox>(source, "Provider").SelectedItem = Ytiv.Desktop.Cloud.Source.Notion;
             Shot(source, "source", 600, 535);
             source.Close();
             var chrome = Child(settings, "ChromeSetup");
@@ -185,11 +184,5 @@ public class PreviewTests
         Assert.Equal(normal.BorderThickness, previous.BorderThickness);
         Assert.Equal(normal.BorderBrush, previous.BorderBrush);
         editor.Close();
-
-        var source = Child(Child(main, "Settings"), "ChooseSource");
-        Control<ComboBox>(source, "Provider").SelectedItem = Ytiv.Desktop.Cloud.Source.Notion;
-        source.UpdateLayout();
-        Check(Control<TextBox>(source, "DatabaseId"));
-        Check(Control<PasswordBox>(source, "NotionToken"));
     });
 }

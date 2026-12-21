@@ -13,7 +13,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { stageNative, verifyChrome, collect } from "../scripts/artifacts.mjs";
+import {
+  stageNative,
+  verifyChrome,
+  verifyGoogleClient,
+  collect,
+} from "../scripts/artifacts.mjs";
 import { versionFor } from "../scripts/version.mjs";
 
 const version = versionFor("v1.2.3-beta.4");
@@ -23,6 +28,44 @@ function folder(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test("Google preflight rejects missing and unsafe release inputs without echoing them", () => {
+  for (const platform of ["mac", "windows"]) {
+    const verify = (id, release = "1.2.3") =>
+      verifyGoogleClient(platform, release, id);
+    assert.throws(() => verify(""), /YTIV_GOOGLE_CLIENT_ID/);
+    for (const value of [
+      " ",
+      "client-secret",
+      "https://123-demo.apps.googleusercontent.com",
+      "123-demo.apps.googleusercontent.com\n",
+      "123-x;test.apps.googleusercontent.com",
+    ])
+      assert.throws(() => verify(value), {
+        message: platform + ": missing or invalid YTIV_GOOGLE_CLIENT_ID",
+      });
+    verify("123-test.apps.googleusercontent.com");
+    verify("", "1.2.3-beta.1");
+    verify("", "");
+  }
+});
+
+test("Windows checks the embedded Google ID, not a stray matching string", (t) => {
+  const exe = join(folder(t), "Ytiv.Desktop.exe");
+  const id = "123-windows.apps.googleusercontent.com";
+  const verify = () => verifyGoogleClient("windows", "1.2.3", id, exe);
+  writeFileSync(exe, id);
+  assert.throws(verify, /YTIV_GOOGLE_CLIENT_ID/);
+  for (const value of ["123-macos.apps.googleusercontent.com", id]) {
+    writeFileSync(exe, Buffer.concat([
+      Buffer.from("YtivGoogleClientID"),
+      Buffer.from([value.length]),
+      Buffer.from(value),
+    ]));
+    if (value === id) verify();
+    else assert.throws(verify, /YTIV_GOOGLE_CLIENT_ID/);
+  }
+});
 
 test("packaged extension requires the shared identity, compiled worker, icons and version", (t) => {
   const dir = folder(t);

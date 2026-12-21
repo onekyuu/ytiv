@@ -272,7 +272,9 @@ public class DesktopTests
         picker.Close();
         window.OwnedWindows[0].Close();
         var source = Child(Child(window, "Settings"), "ChooseSource");
-        Assert.Equal(3, Control<ComboBox>(source, "Provider").Items.Count);
+        Assert.Null(source.FindName("Provider"));
+        Assert.Null(source.FindName("NotionToken"));
+        Assert.Single(Enum.GetValues<Source>());
         Assert.Equal(SelectionMode.Multiple, Control<ListBox>(source, "ResourcesList").SelectionMode);
         Assert.False(Control<Button>(source, "ApplySource").IsEnabled);
     });
@@ -280,19 +282,12 @@ public class DesktopTests
     private sealed class DirectoryResponse : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage { Content = new StringContent(request.RequestUri!.Host switch
-            {
-                "graph.microsoft.com" => """{"value":[{"id":"a","name":"一"},{"id":"b","name":"二"}]}""",
-                "api.notion.com" when request.RequestUri.AbsolutePath.Contains("databases") =>
-                    """{"data_sources":[{"id":"x","name":"课程"}]}""",
-                "api.notion.com" =>
-                    """{"properties":{"任务":{"id":"title","type":"title"},"时间":{"id":"when","type":"date"},"备注":{"id":"memo","type":"rich_text"}}}""",
-                _ => """{"items":[{"id":"one","summary":"学习"},{"id":"two","summary":"工作"}]}"""
-            }) });
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(
+                """{"items":[{"id":"one","summary":"学习"},{"id":"two","summary":"工作"}]}""") });
     }
 
     [InteractiveFact]
-    public Task SourceMappingOnlyCommitsAfterExplicitSelection() => OnDesktop(() =>
+    public Task GoogleSelectionOnlyCommitsAfterConfirmation() => OnDesktop(() =>
     {
         var folder = Directory.CreateTempSubdirectory("ytiv-mapping-");
         var store = new SettingsStore(folder.FullName);
@@ -308,34 +303,18 @@ public class DesktopTests
             window.Show();
             var settings = Child(window, "Settings");
             var source = Child(settings, "ChooseSource");
-            Control<ComboBox>(source, "Provider").SelectedItem = Source.Outlook;
             Click(source, "LoadCatalog");
             Control<ListBox>(source, "ResourcesList").SelectAll();
+            Assert.Null(manager.Current);
             Click(source, "ApplySource");
             Assert.Equal(2, manager.Current!.Resources.Length);
 
             source = Child(settings, "ChooseSource");
-            Control<ComboBox>(source, "Provider").SelectedItem = Source.Notion;
-            Control<TextBox>(source, "DatabaseId").Text = "db";
-            Control<PasswordBox>(source, "NotionToken").Password = "synthetic";
-            Click(source, "LoadCatalog");
-            Assert.Empty(Control<PasswordBox>(source, "NotionToken").Password);
-            Control<ListBox>(source, "ResourcesList").SelectedIndex = 0;
-            Assert.Equal(Source.Outlook, manager.Current.Source);
-            Assert.False(Control<Button>(source, "ApplySource").IsEnabled);
-            Control<ComboBox>(source, "DateColumn").SelectedValue = "when";
-            Control<ComboBox>(source, "MemoColumn").SelectedValue = "memo";
-            Click(source, "ApplySource");
-            Assert.Equal(new BindingIds("title", "when", "memo"), manager.Current!.Mapping);
-            Assert.DoesNotContain("synthetic", File.ReadAllText(store.FilePath));
-
-            source = Child(settings, "ChooseSource");
-            Control<ComboBox>(source, "Provider").SelectedItem = Source.Outlook;
             Click(source, "LoadCatalog");
             Assert.Equal(2, Control<ListBox>(source, "ResourcesList").SelectedItems.Count);
             Click(source, "ApplySource");
             Assert.Equal(1, logins);
-            Assert.Equal(Source.Outlook, manager.Current.Source);
+            Assert.Equal(Source.Google, manager.Current.Source);
         }
         finally { window.Close(); folder.Delete(true); }
     });
@@ -355,7 +334,6 @@ public class DesktopTests
             window.Show();
             var settings = Child(window, "Settings");
             var source = Child(settings, "ChooseSource");
-            Control<ComboBox>(source, "Provider").SelectedItem = Source.Google;
             Click(source, "LoadCatalog");
             var list = Control<ListBox>(source, "ResourcesList");
             Assert.Equal(2, list.Items.Count);
@@ -371,9 +349,10 @@ public class DesktopTests
             editor.Close();
             settings = Child(window, "Settings");
             source = Child(settings, "ChooseSource");
-            Control<ComboBox>(source, "Provider").SelectedItem = Source.Notion;
-            Assert.Equal(SelectionMode.Single, Control<ListBox>(source, "ResourcesList").SelectionMode);
+            Click(source, "LoadCatalog");
+            Control<ListBox>(source, "ResourcesList").SelectAll();
             Click(source, "CancelSource");
+            Assert.Single(manager.Current!.Resources);
             Assert.Equal(Source.Google, manager.Current?.Source);
             source = Child(settings, "ChooseSource");
             Click(source, "DisconnectSource");
@@ -789,8 +768,6 @@ public class DesktopTests
         chrome.Close();
         Assert.True(settings.IsEnabled);
         var source = Child(settings, "ChooseSource");
-        Control<ComboBox>(source, "Provider").SelectedItem = Source.Notion;
-        Assert.True(Control<PasswordBox>(source, "NotionToken").IsVisible);
         Click(source, "CancelSource");
         Assert.True(settings.IsEnabled);
         Assert.Null(store.Load().Calendars);
@@ -973,7 +950,6 @@ public class DesktopTests
     public Task CalendarMissingClientIsExplained() => InWindow((main, store) =>
     {
         var source = Child(Child(main, "Settings"), "ChooseSource");
-        Control<ComboBox>(source, "Provider").SelectedItem = Source.Google;
         Assert.False(Control<Button>(source, "LoadCatalog").IsEnabled);
         Assert.Contains("客户端", Control<TextBlock>(source, "SourceNotice").Text);
     });

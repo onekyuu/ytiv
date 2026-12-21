@@ -1,28 +1,6 @@
 import CryptoKit
 import Foundation
 
-enum DesktopCalendarClient: String, CaseIterable {
-  case google = "YtivGoogleClientID"
-  case microsoft = "YtivMicrosoftClientID"
-
-  var clientID: String? {
-    #if DEBUG
-      let environment = ProcessInfo.processInfo.environment
-      if environment["YTIV_UI_TEST_DIRECTORY"] != nil
-        && environment["YTIV_UI_TEST_NO_CALENDAR_CLIENTS"] == "1"
-      {
-        return nil
-      }
-    #endif
-    guard let value = Bundle.main.object(forInfoDictionaryKey: rawValue) as? String,
-      !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    else { return nil }
-    return value
-  }
-
-  var callbackHost: String { self == .google ? "127.0.0.1" : "localhost" }
-}
-
 @MainActor
 protocol AuthorizationBrowser: AnyObject {
   func start(
@@ -47,7 +25,7 @@ final class CalendarAuthorization {
   private var connecting = false
 
   func connect<T>(
-    client: DesktopCalendarClient, browser: AuthorizationBrowser, timeout: Duration = .seconds(120),
+    browser: AuthorizationBrowser, timeout: Duration = .seconds(120),
     authorizationURL: (URL, String, String) throws -> URL,
     exchange: (Grant) async throws -> T
   ) async throws -> T {
@@ -55,7 +33,7 @@ final class CalendarAuthorization {
     connecting = true
     defer { connecting = false }
     let grant = try await requestCode(
-      host: client.callbackHost, browser: browser, timeout: timeout,
+      host: "127.0.0.1", browser: browser, timeout: timeout,
       authorizationURL: authorizationURL)
     try Task.checkCancellation()
     return try await exchange(grant)

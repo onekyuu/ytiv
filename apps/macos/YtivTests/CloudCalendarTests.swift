@@ -86,11 +86,9 @@ final class CloudCalendarTests: XCTestCase {
     }
     let expected = try fixture("expected")
     let ids = try XCTUnwrap(expected["instances"] as? [String: String])
-    for (provider, field) in [("google", "items"), ("outlook", "value"), ("notion", "results")] {
-      let events = try XCTUnwrap(try fixture(provider)[field] as? [[String: Any]])
-      XCTAssertEqual(events.count, 1)
-      XCTAssertEqual(events.first?["id"] as? String, try XCTUnwrap(ids[provider]))
-    }
+    let events = try XCTUnwrap(try fixture("google")["items"] as? [[String: Any]])
+    XCTAssertEqual(events.count, 1)
+    XCTAssertEqual(events.first?["id"] as? String, try XCTUnwrap(ids["google"]))
   }
 
   @MainActor

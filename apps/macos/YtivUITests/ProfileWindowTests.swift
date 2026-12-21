@@ -8,24 +8,39 @@ final class ProfileWindowTests: XCTestCase {
     let choose = app.buttons["chooseCalendarSource"]
     XCTAssertTrue(choose.waitForExistence(timeout: 3))
     choose.click()
-    let notion = app.buttons["source-notion"]
-    XCTAssertTrue(notion.waitForExistence(timeout: 3))
-    XCTAssertTrue(app.buttons["source-google"].exists)
-    XCTAssertTrue(app.buttons["source-outlook"].exists)
+    XCTAssertTrue(app.buttons["source-google"].waitForExistence(timeout: 3))
+    XCTAssertFalse(app.buttons["source-notion"].exists)
+    XCTAssertFalse(app.buttons["source-outlook"].exists)
     XCTAssertFalse(app.buttons["source-google"].isEnabled)
-    XCTAssertFalse(app.buttons["source-outlook"].isEnabled)
     XCTAssertTrue(app.buttons["source-apple"].isEnabled)
-    XCTAssertTrue(notion.isEnabled)
-    notion.click()
-    XCTAssertTrue(app.secureTextFields["notionToken"].waitForExistence(timeout: 2))
-    XCTAssertFalse(app.buttons["loadNotion"].isEnabled)
+    app.buttons["source-apple"].click()
     app.buttons["cancelCalendarSetup"].click()
     XCTAssertTrue(choose.waitForExistence(timeout: 3))
     XCTAssertTrue(app.switches["calendarScheduling"].exists)
   }
+
+  func testBundledGoogleClientEnablesConsentWithoutChangingSource() throws {
+    let url = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Ytiv.app")
+    let bundle = try XCTUnwrap(Bundle(url: url))
+    let id = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "YtivGoogleClientID") as? String)
+    let app = try launchIsolatedApp(useBundledClient: true)
+    app.buttons["scheduleSettings"].click()
+    app.buttons["chooseCalendarSource"].click()
+    let google = app.buttons["source-google"]
+    XCTAssertTrue(google.waitForExistence(timeout: 3))
+    XCTAssertEqual(google.isEnabled, !id.isEmpty)
+    if !id.isEmpty {
+      google.click()
+      XCTAssertTrue(app.buttons["在浏览器中授权 Google Calendar"].waitForExistence(timeout: 3))
+    }
+    app.buttons["cancelCalendarSetup"].click()
+    XCTAssertTrue(app.switches["calendarScheduling"].waitForExistence(timeout: 3))
+    XCTAssertEqual(app.switches["calendarScheduling"].value as? Int, 0)
+  }
+
   private func launchIsolatedApp(
     withSchedule: Bool = false, blockSite: Bool = false,
-    calendars: [String]? = nil
+    calendars: [String]? = nil, useBundledClient: Bool = false
   ) throws
     -> XCUIApplication
   {
@@ -37,7 +52,7 @@ final class ProfileWindowTests: XCTestCase {
       try FileManager.default.removeItem(at: folder)
     }
     app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
-    app.launchEnvironment["YTIV_UI_TEST_NO_CALENDAR_CLIENTS"] = "1"
+    if !useBundledClient { app.launchEnvironment["YTIV_UI_TEST_NO_CALENDAR_CLIENTS"] = "1" }
     if let calendars {
       app.launchEnvironment["YTIV_UI_TEST_CALENDARS"] = String(
         decoding: try JSONEncoder().encode(calendars), as: UTF8.self)

@@ -1,15 +1,26 @@
 import Foundation
 
 struct CalendarOAuth {
-  let client: DesktopCalendarClient
+  static var configuredClientID: String? {
+    #if DEBUG
+      let environment = ProcessInfo.processInfo.environment
+      if environment["YTIV_UI_TEST_DIRECTORY"] != nil
+        && environment["YTIV_UI_TEST_NO_CALENDAR_CLIENTS"] == "1"
+      {
+        return nil
+      }
+    #endif
+    guard let value = Bundle.main.object(forInfoDictionaryKey: "YtivGoogleClientID") as? String,
+      !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { return nil }
+    return value
+  }
+
   let clientID: String
   let http: any CalendarTransport
 
-  private var scope: String {
-    if client == .microsoft { return "Calendars.Read offline_access" }
-    return
-      "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly"
-  }
+  private let scope =
+    "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly"
 
   @MainActor
   func authorize(using session: CalendarAuthorization, browser: AuthorizationBrowser) async throws
@@ -17,24 +28,20 @@ struct CalendarOAuth {
   {
     guard !clientID.isEmpty else { throw AuthorizationFailure.unavailable }
     return try await session.connect(
-      client: client, browser: browser,
+      browser: browser,
       authorizationURL: { redirect, state, challenge in
         var components = URLComponents()
         components.scheme = "https"
-        components.host = client == .google ? "accounts.google.com" : "login.microsoftonline.com"
-        components.path = client == .google ? "/o/oauth2/v2/auth" : "/common/oauth2/v2.0/authorize"
+        components.host = "accounts.google.com"
+        components.path = "/o/oauth2/v2/auth"
         components.queryItems = [
           .init(name: "client_id", value: clientID), .init(name: "response_type", value: "code"),
           .init(name: "scope", value: scope),
           .init(name: "redirect_uri", value: redirect.absoluteString),
           .init(name: "state", value: state), .init(name: "code_challenge", value: challenge),
           .init(name: "code_challenge_method", value: "S256"),
+          .init(name: "access_type", value: "offline"), .init(name: "prompt", value: "consent"),
         ]
-        if client == .google {
-          components.queryItems?.append(contentsOf: [
-            .init(name: "access_type", value: "offline"), .init(name: "prompt", value: "consent"),
-          ])
-        }
         guard let url = components.url else { throw URLError(.badURL) }
         return url
       },
@@ -62,18 +69,15 @@ struct CalendarOAuth {
 
   private func requestToken(_ parameters: [String: String]) async throws -> CalendarToken {
     guard !clientID.isEmpty else { throw AuthorizationFailure.unavailable }
-    let endpoint: CalendarHTTP.Endpoint = client == .google ? .googleToken : .microsoftToken
-    var request = URLRequest(
-      url: try CalendarAPI.url(
-        endpoint, path: client == .google ? "/token" : "/common/oauth2/v2.0/token"))
+    var request = URLRequest(url: try CalendarAPI.url(.googleToken, path: "/token"))
     request.httpMethod = "POST"
     request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
     var form = parameters
     form["client_id"] = clientID
     request.httpBody = Data(
       form.map { "\($0.key)=\(CalendarAPI.escaped($0.value))" }.joined(separator: "&").utf8)
-    let (data, response) = try await http.send(request, to: endpoint)
-    try CalendarAPIError.checkLimit(response, data: data, google: client == .google)
+    let (data, response) = try await http.send(request, to: .googleToken)
+    try CalendarAPIError.checkLimit(response, data: data)
     if response.statusCode == 400,
       let failure = try? JSONDecoder().decode(OAuthError.self, from: data),
       failure.error == "invalid_grant" || failure.error == "interaction_required"

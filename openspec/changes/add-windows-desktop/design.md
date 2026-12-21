@@ -38,17 +38,15 @@
 
 ### 3. 第二阶段依赖与日历读取
 
-以[提供商契约](../add-cloud-calendar-sources/provider-contracts.md)、[读取规格](../add-cloud-calendar-sources/specs/cloud-calendar-events/spec.md)和[来源切换规格](../add-cloud-calendar-sources/specs/calendar-connections/spec.md)为依据。Windows 端独立读取 HTTPS 接口，替换 Mac 专用回调和钥匙串。复用 [fixtures/calendars](../../../fixtures/calendars/) 下的三份合成响应和统一预期，参照 [ProviderTests](../../../apps/macos/YtivTests/ProviderTests.swift) 核对重载、授权复用与切换行为。发布前核对第二阶段最新契约并记录差异。
+以[提供商契约](../add-cloud-calendar-sources/provider-contracts.md)、[读取规格](../add-cloud-calendar-sources/specs/cloud-calendar-events/spec.md)和[来源切换规格](../add-cloud-calendar-sources/specs/calendar-connections/spec.md)为依据。Windows 端独立读取 HTTPS 接口，替换 Mac 专用回调和钥匙串。复用 [fixtures/calendars](../../../fixtures/calendars/) 下的 Google 合成响应和统一预期，参照 [ProviderTests](../../../apps/macos/YtivTests/ProviderTests.swift) 核对重载、授权复用与切换行为。发布前核对第二阶段最新契约并记录差异。
 
 | 来源 | Windows 入口 | 要验证的差异 |
 | --- | --- | --- |
 | Google | [桌面 OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)，系统浏览器、PKCE、环回回调 | 独立客户端配置、只读日历列表和事件、展开重复，改期保留原实例键 |
-| Outlook | [MSAL.NET 系统浏览器](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/using-web-browsers)，桌面公共客户端注册 `http://localhost` 回调 | 委托 `Calendars.Read`，启用离线续期，访问所选 `calendarView`，保护令牌缓存，验证个人和组织账号权限差异 |
-| Notion | 只读内部连接、共享数据库、数据源与属性选择 | 按第二阶段固定版本显式请求标题、日期和可选备注。仅覆盖定时页面，不能枚举 Notion Calendar 聚合视图 |
 
-Windows 首次使用未配置且联动关闭。分别保存各来源的授权、日历选择和字段映射，另存唯一的生效来源和联动开关。同一 Google 或 Outlook 账号可多选日历，Notion 只选一个数据源。切回时复用原连接，令牌过期先静默续期，首次连接或明确失效且无法续期才要求交互授权。取消、临时断网或保存失败保留原选择和已保存的连接。
+Windows 首次使用未配置且联动关闭。保存 Google 授权、所选日历与联动开关，同一账号可多选日历。重新选择时复用原连接，令牌过期先静默续期，首次连接或明确失效且无法续期才要求交互授权。取消、临时断网或保存失败保留原选择和已保存的连接。
 
-确认切换后停止旧读取、后台续期和重试，清理旧快照、许可与跳过记录，按新选择和原开关重算。旧授权缓存继续按连接隔离保存，迟到的凭据轮换只允许更新原连接的有效版本。关闭联动保留全部授权，主动断开只移除指定连接。断开当前来源时关闭联动，断开其他来源不影响当前专注。空集、离线或撤权均不自动切换。
+确认切换后停止旧读取、后台续期和重试，清理旧快照、许可与跳过记录，按新选择和原开关重算。旧授权缓存继续按连接隔离保存，迟到的凭据轮换只允许更新原连接的有效版本。关闭联动保留全部授权，主动断开只移除指定连接。断开当前来源时关闭联动并结束当前专注。空集、离线或撤权均不自动切换。
 
 仅当前来源的所选资源发布完整分页，实例键包含来源、连接、资源及原始实例身份。拒收旧请求版本，区分空集、撤权、限流与不完整结果。正常每五分钟刷新当前至未来七天，支持手动刷新。按第二阶段遵守退避和最迟十分钟失效，向 Chrome 下发真实结束与有效期中较早者。统一使用明确偏移或已验证时区，按 [.NET 时区说明](https://learn.microsoft.com/en-us/dotnet/api/system.timezoneinfo.findsystemtimezonebyid?view=net-10.0)保留 ICU 支持。不能解析的 IANA 时区和夏令时歧义不得默认为电脑时区。
 

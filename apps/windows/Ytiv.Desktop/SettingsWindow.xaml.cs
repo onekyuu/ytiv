@@ -43,7 +43,7 @@ public partial class SettingsWindow : DesktopWindow
         var active = settings.Calendars?.Active;
         LinkEnabled.IsEnabled = active != null;
         LinkEnabled.IsChecked = settings.LinkEnabled;
-        CloudStatus.Text = active == null ? "请先选择日历来源。" :
+        CloudStatus.Text = active == null ? "请先连接 Google 日历。" :
             $"{active.Source} · {string.Join("、", active.Resources.Select(r => r.Name))}\n" +
             (settings.LinkEnabled ? cloud?.Status : "自动专注已关闭");
         if (cloud?.RetryAt is { } retry) CloudStatus.Text += $"\n下次重试 {retry.ToLocalTime():HH:mm:ss}";
@@ -53,7 +53,7 @@ public partial class SettingsWindow : DesktopWindow
         RetryCleanup.Visibility = cloud?.CleanupWarning.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ManualRefresh.Visibility = active != null && settings.LinkEnabled ? Visibility.Visible : Visibility.Collapsed;
         ManualRefresh.IsEnabled = cloud?.CanRefresh == true;
-        ChooseSource.Content = cloud?.NeedsReconnect == true ? "重新连接日历…" : "选择日历来源…";
+        ChooseSource.Content = cloud?.NeedsReconnect == true ? "重新连接 Google 日历…" : "Google 日历…";
         BrowserStatus.Text = main.BrowserSummary;
         ReminderIssue.Text = main.NotificationIssue;
     }

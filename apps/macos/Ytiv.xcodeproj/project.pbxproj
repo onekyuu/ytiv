@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		016D67204F8F809D4D2A58A8 /* OutlookCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A89C012A0A72ABFD8026D086 /* OutlookCalendar.swift */; };
 		042579CAACF46B40EBBF28F9 /* CloudRefreshPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8478947D75E7026FFCC6AC41 /* CloudRefreshPolicy.swift */; };
 		042C1F8F5332FDE454C7A255 /* focus-reminders.json in Resources */ = {isa = PBXBuildFile; fileRef = 445B4614A639BF393C256C17 /* focus-reminders.json */; };
 		05385296E7DAC7CE0A99DCDB /* LaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F1FB968721F9B48AF264935 /* LaunchTests.swift */; };
@@ -53,7 +52,6 @@
 		A4E89760C018E884951B9859 /* CalendarProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */; };
 		A7AB84EDB09E639DFCA2859A /* FocusNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6314E27CBCF58516753C9863 /* FocusNotifications.swift */; };
 		A826552A100B07A8931A8C31 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478D0D2A1416387F9305EBC5 /* Bridge.swift */; };
-		A8809EDCB9DBCE92CA5099AC /* NotionCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F97AE70949EE3B1AEDE446 /* NotionCalendar.swift */; };
 		B211EB7C9701CF7682A43EC8 /* CalendarInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E0BEEF763E3EA683560C55 /* CalendarInput.swift */; };
 		B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */; };
 		B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */; };
@@ -159,7 +157,6 @@
 		A048992E376C3ECF68C3432D /* CalendarCredentialTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarCredentialTests.swift; sourceTree = "<group>"; };
 		A2E0BEEF763E3EA683560C55 /* CalendarInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarInput.swift; sourceTree = "<group>"; };
 		A5281DC00EA4C3C1408C946A /* Ytiv.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Ytiv.icns; sourceTree = "<group>"; };
-		A89C012A0A72ABFD8026D086 /* OutlookCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutlookCalendar.swift; sourceTree = "<group>"; };
 		A8C07EBFEC25F97A2C1C2D36 /* CloudCalendarFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudCalendarFeed.swift; sourceTree = "<group>"; };
 		C1B266B36693A00077D64B2E /* ScheduleSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSettings.swift; sourceTree = "<group>"; };
 		C1C092CA7574A3528CC7B812 /* ChromeInstallation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeInstallation.swift; sourceTree = "<group>"; };
@@ -176,7 +173,6 @@
 		E4905BF2670AC3E83B1B6F2C /* CalendarAuthorizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAuthorizationTests.swift; sourceTree = "<group>"; };
 		E526F5F5EAFEDD1E8B2016A5 /* ChromeInstallationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeInstallationTests.swift; sourceTree = "<group>"; };
 		E5A8B06E6890ED77DB253BE6 /* CalendarAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAPI.swift; sourceTree = "<group>"; };
-		E6F97AE70949EE3B1AEDE446 /* NotionCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotionCalendar.swift; sourceTree = "<group>"; };
 		F75322593A31E2BE9AA99FBE /* HandshakeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandshakeServer.swift; sourceTree = "<group>"; };
 		F93304CEE5825D67E3A86275 /* LoopbackBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackBrowser.swift; sourceTree = "<group>"; };
 		FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndSessionSheet.swift; sourceTree = "<group>"; };
@@ -297,8 +293,6 @@
 				551FA6DBA20CD5AF2DCB06BF /* Info.plist */,
 				693FF7D5C44FE29B76B8D37D /* LoginItem.swift */,
 				F93304CEE5825D67E3A86275 /* LoopbackBrowser.swift */,
-				E6F97AE70949EE3B1AEDE446 /* NotionCalendar.swift */,
-				A89C012A0A72ABFD8026D086 /* OutlookCalendar.swift */,
 				2C34E8250CC495C6008BDE85 /* ProfileEditor.swift */,
 				8C275DEBE55B5A50F648666B /* ProfileFields.swift */,
 				DE7231403481DA31C0E8ECFA /* ProfileLibrary.swift */,
@@ -623,8 +617,6 @@
 				842B988E3F0D42D9DF419538 /* HandshakeServer.swift in Sources */,
 				D1E0EAC2DB84F007054CB431 /* LoginItem.swift in Sources */,
 				62DDB84D53101FE0204CB254 /* LoopbackBrowser.swift in Sources */,
-				A8809EDCB9DBCE92CA5099AC /* NotionCalendar.swift in Sources */,
-				016D67204F8F809D4D2A58A8 /* OutlookCalendar.swift in Sources */,
 				6DEDDE65CC2EB21AB970DC12 /* ProfileEditor.swift in Sources */,
 				CA206C46493E771BFB67D160 /* ProfileFields.swift in Sources */,
 				15B17005F43F96AF44FD1595 /* ProfileLibrary.swift in Sources */,

@@ -26,7 +26,8 @@ public partial class ReleaseWindow : DesktopWindow
         Heading.Text = end ? "提前结束本次专注" : "临时放行";
         if (locked != null) Heading.Text += $" · {locked.Value}";
         EventTitle.Text = end ? original.Event.Title : original.Profile.Name;
-        Impact.Text = end ? "只跳过本次日程，不修改日历。其他匹配日程可自动接替。" :
+        Impact.Text = end ? (session.IsManual ? "只结束本次手动专注，不改变日历设置。" :
+            "只跳过本次日程，不修改日历。其他匹配日程或仍有效的手动专注会接替。") :
             $"仅放行一个目标，最多 {session.Settings.TemporaryAccessMinutes} 分钟。";
         Hold.Visibility = end ? Visibility.Collapsed : Visibility.Visible;
         TargetPicker.Visibility = end || locked != null ? Visibility.Collapsed : Visibility.Visible;

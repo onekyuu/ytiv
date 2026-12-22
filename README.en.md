@@ -17,10 +17,10 @@ Ytiv is a desktop app for macOS and Windows that switches focus modes based on y
 ## Features
 
 - Match a mode by **calendar name** or by a **tag** in an event's title or notes. Tags take priority. Only one mode runs at a time.
-- Set separate allowlists or blocklists for **desktop apps** and **websites in Chrome**. When a restricted app comes to the foreground, Ytiv tries to hide it on macOS or minimize its window on Windows. The app keeps running with your unsaved work intact.
+- Set separate allowlists or blocklists for **desktop apps** and **websites in Chrome and Edge**. When a restricted app comes to the foreground, Ytiv tries to hide it on macOS or minimize its window on Windows. The app keeps running with your unsaved work intact.
 - You can [allow a specific page or video](docs/usage.md#只允许指定网页或视频). To allow just one Bilibili video, paste its full URL into **Allowed Pages** (允许的页面) and remove any site-wide Bilibili entries from the allowlist.
 - Grant **temporary access** to one app or website for three minutes by default. You can also **end a session early** without affecting future occurrences of a recurring event.
-- Chrome checks only the focused tab. Background tabs keep running, including audio and video playback. Ytiv checks them when you switch back.
+- Chrome and Edge check only the focused tab. Background tabs keep running, including audio and video playback. Ytiv checks them when you switch back.
 - Get a system notification when a session ends as scheduled or the next event begins. You can turn off notifications or sounds in Settings.
 
 ## Installation
@@ -59,7 +59,18 @@ Here's how to block Messages on your Mac while you write each morning. For Windo
 
 From 09:00, switching to Messages makes Ytiv hide it and show how much time is left. At 10:00, you can use Messages again. Closing Ytiv's main window leaves the session running in the menu bar.
 
-To restrict websites, [install the Chrome extension](extensions/chrome/README.md#mac-安装与检查) from Settings & Connections, then add a domain such as `youtube.com` to the website blocklist for Writing. Save any drafts first. Restricted tabs redirect to a block page.
+### Manual focus
+
+No calendar connection is required. Create and enable a mode, then open **Current Status → Manual Focus** (当前状态 → 手动专注). Choose a mode and duration in minutes. Start now or pick a date and time. Check the end time before confirming.
+
+- You can have one manual session at a time. Book it while idle and cancel it before it starts. If it overlaps a known calendar focus session, adjust the time. Ordinary events do not block bookings.
+- If the calendar changes later, calendar focus takes priority. Manual focus resumes only in the gaps and still ends at the original time. Closing the window keeps the session running. Quitting Ytiv clears it.
+
+### Chrome and Microsoft Edge
+
+In **Settings & Connections → Browser extension setup** (设置与连接 → 安装与修复浏览器扩展), choose your browser. For Edge, enable its integration and open `edge://extensions`. For Chrome, use `chrome://extensions`. Turn on Developer mode and load the exported extension folder in each profile. Check each browser's connection separately. Incognito and InPrivate need separate permission.
+
+To restrict websites, [install the browser extension](extensions/chrome/README.md#mac-安装与检查) from Settings & Connections, then add a domain such as `youtube.com` to the website blocklist for Writing. Save any drafts first. Restricted tabs redirect to a block page.
 
 ## Calendar sources
 
@@ -73,7 +84,7 @@ Official installers include the Google Calendar client configuration. You don't 
 
 Each device uses one source at a time. Switching sources preserves your other connections and calendar selections.
 
-Ytiv matches titles and notes locally and never sends them to Chrome. macOS stores calendar credentials in Keychain. Windows protects credentials with DPAPI under the current user account.
+Ytiv matches titles and notes locally and never sends them to the browser extension. macOS stores calendar credentials in Keychain. Windows protects credentials with DPAPI under the current user account.
 
 ### Connect WPS Calendar via CalDAV
 
@@ -112,5 +123,5 @@ The built app is at `apps/macos/build/Build/Products/Debug/Ytiv.app`. See the [m
 - The [macOS app](apps/macos/README.md) contains the SwiftUI interface, calendar integration, app restrictions, and Native Messaging host.
 - The [Windows app](apps/windows/) contains the WPF interface, focus rules, Google Calendar and CalDAV integration, and Native Messaging host.
 - [FocusCore](packages/FocusCore/README.md) handles event matching, mode selection, and temporary access on macOS.
-- The [Chrome extension](extensions/chrome/README.md) restricts websites and communicates with the desktop app through Native Messaging.
+- The [Chrome and Edge extension](extensions/chrome/README.md) restricts websites and communicates with the desktop app through Native Messaging.
 - [Test fixtures](fixtures/README.md) provide shared examples of calendar events, domains, and messages.

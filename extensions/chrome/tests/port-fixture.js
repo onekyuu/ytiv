@@ -11,7 +11,7 @@ chrome.runtime.connectNative = (host) => {
     disconnect: () => { closed = true; },
     async postMessage(request) {
       const { os } = await chrome.runtime.getPlatformInfo();
-      if (expected[os] !== host) return disconnect();
+      if (expected[os] + (request.browser === "edge" ? ".edge" : "") !== host) return disconnect();
       globalThis.testRequests.push(request);
       try {
         const response = await fetch(chrome.runtime.getURL("reply"), { cache: "no-store" });

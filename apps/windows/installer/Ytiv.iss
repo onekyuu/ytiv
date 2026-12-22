@@ -86,7 +86,7 @@ begin
       Choice := 'delete';
   if not Exec(ExpandConstant('{app}\Ytiv.RuntimeSetup.exe'), '--cleanup ' + Choice + ' --silent', '', SW_HIDE,
     ewWaitUntilTerminated, Code) or (Code <> 0) then
-    RaiseException('清理未完成。请退出 Ytiv，检查配置、凭据及 Chrome 注册后重试。');
+    RaiseException('清理未完成。请退出 Ytiv，检查配置、凭据及浏览器注册后重试。');
   if not UninstallSilent then
-    MsgBox('请在每个 Chrome 配置的扩展管理页手动移除 Ytiv。', mbInformation, MB_OK);
+    MsgBox('请在Chrome 和 Edge 的每个配置的扩展管理页手动移除 Ytiv。', mbInformation, MB_OK);
 end;

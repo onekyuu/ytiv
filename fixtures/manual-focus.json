@@ -1,0 +1,9 @@
+[
+  {"start":0, "minutes":150, "conflict":true},
+  {"start":60, "minutes":180, "conflict":true},
+  {"start":135, "minutes":30, "conflict":true},
+  {"start":120, "minutes":60, "conflict":true},
+  {"start":150, "minutes":60, "conflict":true},
+  {"start":60, "minutes":60, "conflict":false},
+  {"start":180, "minutes":60, "conflict":false}
+]

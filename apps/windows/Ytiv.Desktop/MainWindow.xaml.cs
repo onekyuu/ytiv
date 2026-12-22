@@ -56,23 +56,31 @@ public partial class MainWindow : DesktopWindow
         CanConnect = canConnect;
     }
 
-    public void AttachIntegration(Distribution.ChromeIntegration chrome) => Integration = chrome;
+    internal Distribution.ChromeIntegration? EdgeIntegration { get; private set; }
+    public void AttachIntegration(Distribution.ChromeIntegration chrome, Distribution.ChromeIntegration? edge = null)
+    {
+        Integration = chrome;
+        EdgeIntegration = edge;
+    }
     public void AttachBrowser(Browser.BrowserSession value) => browser = value;
 
-    internal string BrowserSummary
+    internal string BrowserSummary =>
+        DescribeBrowser("Chrome", Integration, browser?.Chrome, "无痕") + "\n\n" +
+        DescribeBrowser("Microsoft Edge", EdgeIntegration, browser?.Edge, "InPrivate");
+
+    private string DescribeBrowser(string name, Distribution.ChromeIntegration? files,
+        Browser.BrowserSession.Connection? link, string privacy)
     {
-        get
-        {
-            var registration = Integration?.RegistrationStatus ?? "未配置本机宿主";
-            var probe = browser?.Probed == true ? "已收到连接探测" : "未收到连接探测";
-            var summary = $"{registration} · {probe}\n";
-            if (browser?.Fallback == true) summary += "超过 10 秒未同步，暂时限制 Chrome。请检查扩展。\n";
-            if (browser?.LastSync is not { } last) return summary + "尚未收到规则同步。";
-            var time = session.Clock.UtcNow - (session.Clock.Elapsed - last);
-            var status = browser.Connected ? "已连接" : "已断开";
-            return summary + $"{status} · 最近同步 {time.ToLocalTime():HH:mm:ss} · 最近配置无痕" +
-                (browser.Incognito ? "已授权" : "未授权");
-        }
+        var registration = files?.RegistrationStatus ?? "未配置本机宿主";
+        var summary = $"{name} · {registration}\n";
+        if (link == null || !link.Enabled) return summary + "集成未启用。";
+        var elapsed = session.Clock.Elapsed;
+        if (link.Monitoring.Keys.Any(id => link.Restricts(id, elapsed))) summary += "超过 10 秒未同步，暂时限制此浏览器。\n";
+        if (link.LastSync is not { } last) return summary + (link.Probed ? "探测成功，等待规则同步。" : "尚未收到规则同步。");
+        var time = session.Clock.UtcNow - (elapsed - last);
+        var status = link.Connected(elapsed) ? "已连接" : "已断开";
+        return summary + $"{status} · 最近同步 {time.ToLocalTime():HH:mm:ss} · 最近配置{privacy}" +
+            (link.Incognito ? "已授权" : "未授权");
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e)
@@ -91,7 +99,7 @@ public partial class MainWindow : DesktopWindow
         {
             TryUpdate(() => session.Save(session.Settings with { GuideDismissed = true }), Selected?.Id);
             if (guide.Action == WelcomeAction.Calendar) OpenSettings(Settings, new RoutedEventArgs());
-            if (guide.Action == WelcomeAction.Chrome) Present(new ChromeWindow(Integration), Settings);
+            if (guide.Action == WelcomeAction.Chrome) Present(new ChromeWindow(Integration, EdgeIntegration), Settings);
         };
     }
 
@@ -327,9 +335,28 @@ public partial class MainWindow : DesktopWindow
         SaveProfiles(profiles.RemoveAt(from).Insert(to, profiles[from]), Selected?.Id);
     }
 
+    private void PlanManual(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ManualFocusWindow(session);
+        Present(dialog, sender);
+        dialog.Closed += (_, _) => ResumeStatus();
+    }
+
+    private void CancelManual(object sender, RoutedEventArgs e) => session.CancelManualReservation();
+
     private void RefreshStatus()
     {
         var current = session.Decision.Current;
+        var plan = session.Manual;
+        var available = session.Settings.Profiles.Any(p => p.IsEnabled);
+        ManualFocus.IsEnabled = plan == null && current == null && available;
+        ManualFocus.Visibility = plan != null && !session.IsManual ? Visibility.Collapsed : Visibility.Visible;
+        CancelReservation.Visibility = plan != null && !session.ManualStarted ? Visibility.Visible : Visibility.Collapsed;
+        ManualStatus.Text = session.IsManual ? "手动专注进行中" :
+            plan != null ? $"{plan.Profile.Name} · {plan.Event.Start.ToLocalTime():MM-dd HH:mm} – {plan.Event.End.ToLocalTime():MM-dd HH:mm} · " +
+                (current == null ? "已预约，退出后取消" : "日历专注优先，等待空档") :
+            current != null ? "日历专注进行中，结束后可新建手动专注。" :
+            session.ManualNotice ?? (available ? "立即开始或预约一次专注，无需日历。" : "请先创建或启用一个专注模式。");
         Idle.Visibility = current == null ? Visibility.Visible : Visibility.Collapsed;
         AccessPanel.Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
         if (current == null)

@@ -23,6 +23,13 @@ if [[ ${1:-} == calendar ]]; then
   ready='Open local.ytiv.testpad'
   pattern='calendar pair'
   log="$mac/build/calendar-pair.log"
+elif [[ ${1:-} == dual ]]; then
+  : "${YTIV_EDGE_EXE:?Specify the Microsoft Edge executable}"
+  export YTIV_TEST_DUAL=1 TEST_RUNNER_YTIV_TEST_DUAL=1
+  target=ProfileWindowTests/testManualWithoutCalendar
+  ready='"edgeLastSync" StaticText'
+  pattern='manual focus syncs'
+  log="$mac/build/dual-connection.log"
 elif [[ ${1:-} == connection ]]; then
   export YTIV_TEST_CONNECTION=1 TEST_RUNNER_YTIV_TEST_CONNECTION=1
   target=ProfileWindowTests/testChromeStatusFollowsSyncAndTimeoutWhileSettingsStayOpen

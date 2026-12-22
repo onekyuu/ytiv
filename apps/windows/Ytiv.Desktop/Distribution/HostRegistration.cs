@@ -9,9 +9,11 @@ public interface IHostRegistration
     void Write(bool x64, string? value);
 }
 
-internal sealed class HostRegistration : IHostRegistration
+internal sealed class HostRegistration(bool edge = false) : IHostRegistration
 {
-    private const string Key = @"Software\Google\Chrome\NativeMessagingHosts\" + ChromeIntegration.HostName;
+    private readonly string Key = edge
+        ? @"Software\Microsoft\Edge\NativeMessagingHosts\" + ChromeIntegration.EdgeHostName
+        : @"Software\Google\Chrome\NativeMessagingHosts\" + ChromeIntegration.HostName;
 
     private static RegistryKey Open(bool x64) =>
         RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, x64 ? RegistryView.Registry64 : RegistryView.Registry32);

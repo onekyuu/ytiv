@@ -4,17 +4,24 @@ import Foundation
 struct ChromeInstallation {
   let app: URL
   let support: URL
+  var edge = false
 
   private struct Receipt: Codable {
-    let hostPath: String?
+    var hostPath: String?
+    var edgePath: String?
+    var hasRegistration: Bool { hostPath != nil || edgePath != nil }
     var files: [String: Data] = [:]
   }
 
   private var host: URL { app.appendingPathComponent("Contents/Helpers/YtivHost") }
   private var directory: URL { support.appendingPathComponent("Ytiv") }
   private var receipt: URL { directory.appendingPathComponent("chrome-installation.json") }
+  private var hostName: String { edge ? Bridge.hostName + ".edge" : Bridge.hostName }
+  private var registeredPath: WritableKeyPath<Receipt, String?> { edge ? \.edgePath : \.hostPath }
+
   private var registration: URL {
-    support.appendingPathComponent("Google/Chrome/NativeMessagingHosts/\(Bridge.hostName).json")
+    let browser = edge ? "Microsoft Edge" : "Google/Chrome"
+    return support.appendingPathComponent("\(browser)/NativeMessagingHosts/\(hostName).json")
   }
 
   enum Result { case installed, updated, unchanged, removed }
@@ -25,7 +32,7 @@ struct ChromeInstallation {
   @discardableResult
   func prepare() throws -> Result {
     let previous = try loadReceipt()
-    if let previous, previous.hostPath == nil { return .removed }
+    if previous?[keyPath: registeredPath] == nil && (edge || previous != nil) { return .removed }
     return try install(previous: previous)
   }
 
@@ -49,11 +56,13 @@ struct ChromeInstallation {
     if current != expected {
       try expected.write(to: registration, options: current == nil ? .withoutOverwriting : .atomic)
     }
-    let updated = Receipt(hostPath: host.path, files: files)
+    var updated = previous ?? Receipt()
+    updated[keyPath: registeredPath] = host.path
+    updated.files = files
     do {
       if installed != files {
         try exportExtension(receipt: updated)
-      } else if previous?.hostPath != host.path {
+      } else if previous?[keyPath: registeredPath] != host.path {
         try save(updated)
       }
     } catch {
@@ -66,20 +75,23 @@ struct ChromeInstallation {
       }
       throw error
     }
-    if previous?.hostPath == nil { return .installed }
+    if previous?[keyPath: registeredPath] == nil { return .installed }
     return installed != files ? .updated : .unchanged
   }
 
   func remove() throws {
     let previous = try loadReceipt()
     let current = try ownedRegistration(previous)
-    if try installedFiles(previous) != nil {
+    var updated = previous ?? Receipt()
+    updated[keyPath: registeredPath] = nil
+    if !updated.hasRegistration, try installedFiles(previous) != nil {
       try FileManager.default.removeItem(at: extensionDirectory)
     }
     if current != nil {
       try FileManager.default.removeItem(at: registration)
     }
-    try save(Receipt(hostPath: nil))
+    if !updated.hasRegistration { updated.files = [:] }
+    try save(updated)
   }
 
   private func inventory(_ url: URL) throws -> [String: Data] {
@@ -103,7 +115,7 @@ struct ChromeInstallation {
   private func installedFiles(_ previous: Receipt?) throws -> [String: Data]? {
     guard FileManager.default.fileExists(atPath: extensionDirectory.path) else { return nil }
     let files = try inventory(extensionDirectory)
-    guard let previous, previous.hostPath != nil,
+    guard let previous, previous.hasRegistration,
       files.allSatisfy({ previous.files[$0.key] == $0.value })
     else {
       throw CocoaError(
@@ -148,7 +160,7 @@ struct ChromeInstallation {
   private func manifest(path: String) throws -> Data {
     try JSONSerialization.data(
       withJSONObject: [
-        "name": Bridge.hostName, "description": "Ytiv for macOS", "type": "stdio",
+        "name": hostName, "description": "Ytiv for macOS", "type": "stdio",
         "path": path, "allowed_origins": [Bridge.extensionOrigin],
       ], options: .sortedKeys)
   }
@@ -160,7 +172,7 @@ struct ChromeInstallation {
       .isRegularFileKey, .isSymbolicLinkKey,
     ])
     guard attributes.isRegularFile == true, attributes.isSymbolicLink == false,
-      let path = previous?.hostPath
+      let path = previous?[keyPath: registeredPath]
     else {
       throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: registration.path])
     }

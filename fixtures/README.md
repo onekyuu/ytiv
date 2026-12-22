@@ -5,7 +5,8 @@
 - [标签样例](tag-rules.json)由 Swift 和 .NET 读取，验证 11 个标签的配置校验与完整匹配。分隔标点不可作为标签内容，保留连字符、下划线与 Unicode 字符。运行下方 SharedFixtureTests 即可覆盖。
 - [域名样例](domain-rules.json)给出限制方式、域名名单、主机名和预期放行结果。Swift、.NET 和 Chrome 扩展共用这组样例。
 - [页面样例](allowed-pages.json)由 Swift、.NET 和 Chrome 扩展共用，验证普通网页、BV 视频、YouTube 和无效输入。通信样例中的 `pageState` 按顺序对应标准化后的 `https://www.bilibili.com/video/BV1AbC2De3Fg`、`https://www.youtube.com/watch?v=aBcdEFg_1-2` 和 `https://example.org/Docs?id=12`。
-- [通信样例](chrome-protocol.json)提供同步、规则、解除和放行请求以及无效数据。Mac 与 Chrome 测试由此核对同一份[通信协议](../extensions/chrome/README.md#本机协议)。
+- [手动专注样例](manual-focus.json)以当前时间为第 0 分钟，第 120 到 180 分钟有日历专注。各行给出开始偏移、时长（均为分钟）和独立预期的冲突结果，供两端 ManualFocusTests 使用。
+- [通信样例](chrome-protocol.json)提供 Chrome 同步、Edge 同步（`edgeSync`）、规则、解除和放行请求以及无效数据。Mac 与 Chrome 测试由此核对同一份[通信协议](../extensions/chrome/README.md#本机协议)。
 - [云端日历样例](calendars/)提供 Google Calendar 的合成响应。以 [expected.json](calendars/expected.json) 为共同的独立预期，样例时段为 UTC 00:00–01:00。实例 ID 使用简写，仅供测试。
 - [CalDAV 样例](calendars/caldav.json)由两端使用，覆盖发现、集合筛选、部分失权、七天 REPORT 和未展开的重复系列。以 2026-12-20 00:00 UTC 为起点，三个有效实例的开始偏移分别是 1800、86400、−1800 秒。
 

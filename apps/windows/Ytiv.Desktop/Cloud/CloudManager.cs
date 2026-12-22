@@ -23,7 +23,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
     public bool NeedsReconnect => revoked;
     public bool CanRefresh => !revoked && pending == null && Retry <= Clock.Elapsed;
     public DateTimeOffset? RetryAt => Retry > Clock.Elapsed ? Clock.UtcNow + (Retry - Clock.Elapsed) : null;
-    public DateTimeOffset? OfflineEnd => session.RetainingCurrent && expires is { } deadline &&
+    public DateTimeOffset? OfflineEnd => !session.IsManual && session.RetainingCurrent && expires is { } deadline &&
         session.Decision.Current is { } current ? new[] { current.Event.End, Clock.UtcNow + (deadline - Clock.Elapsed) }.Min() : null;
     public TimeSpan? ValidUntil => expires;
     private IClock Clock => session.Clock;

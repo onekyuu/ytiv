@@ -120,12 +120,12 @@ try {
 | `Ytiv.Core` | `bin/Debug/net10.0/Ytiv.Core.dll`，纯规则库，包含唯一决策、快照、名单和会话解除 |
 | `Ytiv.Desktop` | `bin/Debug/net10.0-windows10.0.19041.0/Ytiv.Desktop.exe`，WPF UI 4.3.0 双栏主窗口、模式和设置弹窗、托盘与解除 |
 | `Ytiv.Host` | `bin/Debug/net10.0-windows/Ytiv.Host.exe`，校验扩展来源和二进制帧，连接当前用户会话的桌面管道 |
-| `tests/Ytiv.Core.Tests` | 34 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
-| `tests/Ytiv.Offline.Tests` | 99 项常规测试（含第四阶段 6 项提醒测试）、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
+| `tests/Ytiv.Core.Tests` | 37 项，核对程序集依赖、规则和[共享样例](../fixtures/README.md)回放 |
+| `tests/Ytiv.Offline.Tests` | 104 项常规测试（含第四阶段 6 项提醒测试）、1 项真实时钟测试，临时配置、合成响应、系统时钟、会话及登录启动边界 |
 | `tests/Ytiv.TestPad` | `bin/Debug/net10.0-windows/Ytiv.TestPad.exe`，仅在内存中编辑测试文本 |
-| `tests/Ytiv.Interactive.Tests` | 69 项，默认发现并跳过。68 项使用隔离窗口和菜单，另 1 项同时要求真实时长开关 |
+| `tests/Ytiv.Interactive.Tests` | 70 项，默认发现并跳过。69 项使用隔离窗口和菜单，另 1 项同时要求真实时长开关 |
 
-四个测试程序集包含 24 项运行时引导测试。Windows 上预期默认通过 157 项，跳过 69 个交互用例与 1 个离线真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
+四个测试程序集包含 24 项运行时引导测试。Windows 上预期默认通过 165 项，跳过 70 个交互用例与 1 个离线真实时钟用例。默认测试不启动桌面、请求授权、操作用户注册表或干预其他窗口。构建会从仓库根目录的 `fixtures` 复制样例到测试输出。修改样例后先重新构建再用 `--no-build`。回到 Mac 用 `xcrun swift test --package-path packages/FocusCore` 复验。详见[工程验证](../openspec/changes/add-windows-desktop/verification.md)、[规则验证](../openspec/changes/add-windows-desktop/rules-verification.md)及[桌面验证](../openspec/changes/add-windows-desktop/desktop-verification.md)。
 
 同一来源持续复用一个 `FocusSchedule`。用 `Evaluate` 传入完整实例、按顺序排列的模式和当前绝对时刻，重复事件的每次实例使用独立稳定键。切换来源时新建调度器。调用解除方法前先更新日程，使用同一单调时钟提供 `elapsed`，按当前目标的规范应用标识或准确主机名查询许可。长按中断或用户取消时调用 `CancelRequest`。提前结束仅在用户确认时调用 `ConfirmEnd`，其返回值已包含重新选择的结果。
 
@@ -181,7 +181,7 @@ pwsh -NoProfile -File apps/windows/installer/build.ps1 -StageOnly
 
 - **日历**　Windows 可选择 Google Calendar 或 CalDAV，支持同一账号勾选多个日历。按[接口契约](../openspec/changes/add-cloud-calendar-sources/provider-contracts.md)和[来源切换规格](../openspec/changes/add-cloud-calendar-sources/specs/calendar-connections/spec.md)实现，使用 Windows 桌面回调和当前用户凭据保护。不要复制 Mac 的钥匙串或配置目录。
 - **应用**　用专用测试编辑器验证最小化、未保存内容和恢复。窗口不可控时提示覆盖不足，保留输入法、系统认证和解除入口。真实长按、睡眠与登录测试需要交互式 Windows 会话。
-- **Chrome**　保留现有扩展 ID 和[协议 v1](../extensions/chrome/README.md#本机协议)。由探测和长连接共同选择 Windows 宿主 `local.ytiv.windows`，Mac 继续使用 `local.ytiv.mac`。按 [Native Messaging 文档](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)检查当前用户注册。使用专用 Windows 账号和独立 Chrome 配置，浏览器数据目录不能隔离同一用户的注册表。
+- **Chrome 和 Edge**　保留现有扩展 ID 和[协议 v1](../extensions/chrome/README.md#本机协议)。由探测和长连接共同选择 Windows 宿主 `local.ytiv.windows`，Mac 使用 `local.ytiv.mac`。Edge 在对应宿主名后加 `.edge`，消息携带 `browser: "edge"`。两端分别记录心跳。按 [Native Messaging 文档](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)检查当前用户注册。使用专用 Windows 账号和独立 Chrome 配置，浏览器数据目录不能隔离同一用户的注册表。
 - **提交**　仅提交本次源码、工程、测试、合成样例和文档。按实际结果更新 OpenSpec 任务，再运行 `openspec.cmd validate --all --strict` 和 `git diff --check`。检查 `git status --short --untracked-files=all`，排除本机凭据、构建产物和个人设置。
 
 ## 6. 接入云端日程

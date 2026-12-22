@@ -13,14 +13,14 @@
                 <TextBlock Style="{StaticResource Hint}" Text="Your Time Is Valuable" Margin="0,4,0,16"/>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock TextWrapping="Wrap" Text="连接 Google 或 CalDAV 日历，开启自动专注。新建模式后，日历名称或 #标签 匹配时会自动开始专注。"/>
+                        <TextBlock TextWrapping="Wrap" Text="在「当前状态」手动开始或预约专注。也可以连接 Google 或 CalDAV 日历，按日历名称或 #标签 自动切换。"/>
                         <ui:Button x:Name="GuideCalendar" Icon="{ui:SymbolIcon CalendarLtr24}" Content="设置日历…" Click="Choose" Margin="0,10,0,0" Appearance="Primary"/>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="0,8">
                     <StackPanel>
-                        <TextBlock TextWrapping="Wrap" Text="要限制网站访问，请在每个 Chrome 配置中安装扩展。"/>
-                        <ui:Button x:Name="GuideChrome" Icon="{ui:SymbolIcon Globe24}" Content="安装 Chrome 扩展…" Click="Choose" Margin="0,10,0,0"/>
+                        <TextBlock TextWrapping="Wrap" Text="要限制网站访问，请在 Chrome 或 Edge 的每个配置中安装扩展。"/>
+                        <ui:Button x:Name="GuideChrome" Icon="{ui:SymbolIcon Globe24}" Content="安装浏览器扩展…" Click="Choose" Margin="0,10,0,0"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

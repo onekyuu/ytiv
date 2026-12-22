@@ -139,13 +139,22 @@
                             </StackPanel>
                         </ScrollViewer>
                         <ScrollViewer x:Name="StatusView" VerticalScrollBarVisibility="Auto" Padding="0,0,16,0">
-                            <Grid>
+                            <StackPanel>
+                                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <WrapPanel>
+                                            <ui:Button x:Name="ManualFocus" Content="手动专注…" Appearance="Primary" Click="PlanManual"/>
+                                            <Button x:Name="CancelReservation" Content="取消预约" Click="CancelManual"/>
+                                        </WrapPanel>
+                                        <TextBlock x:Name="ManualStatus" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Border>
                                 <StackPanel x:Name="Idle" VerticalAlignment="Center" Margin="8,24">
                                     <ui:SymbolIcon Symbol="Timer24" Foreground="{DynamicResource Accent}" FontSize="54" HorizontalAlignment="Center"/>
                                     <TextBlock Text="当前空闲" Style="{StaticResource Heading}" HorizontalAlignment="Center" Margin="0,16,0,6"/>
                                     <TextBlock x:Name="IdleMessage" TextAlignment="Center" Style="{StaticResource Hint}" Margin="0,0,0,20"/>
                                     <WrapPanel HorizontalAlignment="Center">
-                                        <ui:Button x:Name="IdleSettings" Content="设置日历" Appearance="Primary" Click="OpenSettings" Margin="0,0,8,0"/>
+                                        <ui:Button x:Name="IdleSettings" Content="设置日历" Click="OpenSettings" Margin="0,0,8,0"/>
                                         <Button x:Name="IdleCreate" Content="创建模式" Click="Create"/>
                                     </WrapPanel>
                                 </StackPanel>
@@ -192,7 +201,7 @@
                                         <TextBlock x:Name="RulesSummary" LineHeight="26" TextWrapping="Wrap"/>
                                     </Border>
                                 </StackPanel>
-                            </Grid>
+                            </StackPanel>
                         </ScrollViewer>
                     </Grid>
                 </DockPanel>

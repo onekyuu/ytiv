@@ -1,4 +1,4 @@
-import { nativeHost } from "./platform.js";
+import { isEdge, nativeHost } from "./platform.js";
 import { checkConnection } from "./handshake.js";
 
 const status = document.querySelector('[role="status"]');
@@ -35,10 +35,11 @@ if (status && retry) {
 
   chrome.extension.isAllowedIncognitoAccess((allowed) => {
     const coverage = document.querySelector(".coverage");
-    if (coverage)
-      coverage.textContent = allowed
-        ? "此配置的无痕窗口已授权。"
-        : "无痕窗口未授权。请在扩展管理 → Ytiv → 详情中开启「在无痕模式下启用」。";
+    if (!coverage) return;
+    const mode = isEdge() ? "InPrivate" : "无痕";
+    coverage.textContent = allowed
+      ? `此配置的${mode}窗口已授权。`
+      : `${mode}窗口未授权。请在扩展管理 → Ytiv → 详情中允许${mode}访问。`;
   });
   retry.addEventListener("click", refresh);
   await refresh();

@@ -22,6 +22,120 @@ final class FocusMonitorTests: XCTestCase {
       end: nine.addingTimeInterval(3000), isAllDay: false, isCancelled: false)
   }
 
+  func testManualSubmissionRechecksLatestCalendar() async {
+    let mode = profile
+    var tick = 0.0
+    var calendar = [FocusEvent]()
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { self.nine.addingTimeInterval(tick) },
+      uptime: { tick }, read: { _ in calendar })
+    await monitor.refresh()
+    var meeting = event
+    meeting.start = nine.addingTimeInterval(120)
+    calendar = [meeting]
+    await monitor.refresh()
+    XCTAssertEqual(
+      monitor.planManual(mode, start: nil, minutes: 3),
+      "该时段与已有日历专注冲突，请调整开始时间或时长")
+    XCTAssertNil(monitor.manual)
+    XCTAssertNil(monitor.planManual(mode, start: nil, minutes: 2))
+    tick = 120
+    monitor.tick()
+    XCTAssertEqual(monitor.current?.event.id, meeting.id)
+    XCTAssertNotNil(monitor.planManual(mode, start: meeting.end, minutes: 10))
+    XCTAssertNil(monitor.manual)
+    monitor.stop()
+  }
+
+  func testManualYieldsToCalendarAndResumesWithoutGrant() async throws {
+    let mode = profile
+    var tick = 0.0
+    var calendar = [FocusEvent]()
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { self.nine.addingTimeInterval(tick) },
+      uptime: { tick }, chromeRunning: { false }, read: { _ in calendar })
+    monitor.calendarSource = { .google }
+    monitor.edge.enabled = true
+    let browser = ChromeSession(monitor: monitor)
+    func assertDeadline(_ seconds: Double) throws {
+      for marker in ["", ",\"browser\":\"edge\""] {
+        let message = "{\"type\":\"sync\",\"v\":1,\"incognito\":false\(marker)}"
+        let reply = try XCTUnwrap(browser.reply(to: Data(message.utf8)))
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
+        XCTAssertEqual(fields["endMs"] as? Int, Int((nine.timeIntervalSince1970 + seconds) * 1000))
+      }
+    }
+    var notices = 0
+    monitor.onFocusEnd = { _, _ in notices += 1 }
+    await monitor.refresh()
+    XCTAssertNil(monitor.planManual(mode, start: nil, minutes: 25))
+    let target = AccessTarget.website("video.test")
+    monitor.beginHold(target, reason: "test")
+    tick = 30
+    XCTAssertTrue(monitor.completeHold())
+    var meeting = event
+    meeting.start = nine.addingTimeInterval(60)
+    meeting.end = nine.addingTimeInterval(120)
+    calendar = [meeting]
+    await monitor.refresh()
+    XCTAssertEqual(monitor.restrictionEnd(try XCTUnwrap(monitor.current).event), meeting.start)
+    try assertDeadline(60)
+    tick = 60
+    monitor.tick()
+    XCTAssertEqual(monitor.current?.event.id, "one")
+    XCTAssertEqual(notices, 0)
+    try assertDeadline(120)
+    monitor.cancelManualReservation()
+    XCTAssertNotNil(monitor.manual)
+    XCTAssertFalse(monitor.isAllowed(target))
+    tick = 120
+    monitor.tick()
+    XCTAssertTrue(monitor.isManual)
+    XCTAssertFalse(monitor.isAllowed(target))
+    XCTAssertEqual(monitor.remaining, 1380)
+    try assertDeadline(1500)
+    XCTAssertEqual(notices, 1)
+    tick = 700
+    monitor.tick()
+    XCTAssertTrue(monitor.isManual)
+    XCTAssertFalse(monitor.isAllowed(target))
+    tick = 1500
+    monitor.tick()
+    XCTAssertNil(monitor.current)
+    XCTAssertEqual(notices, 2)
+    monitor.stop()
+  }
+
+  func testManualWorksWithoutCalendarAndSurvivesDisconnect() async throws {
+    let mode = profile
+    var tick = 0.0
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { self.nine.addingTimeInterval(tick) },
+      uptime: { tick }, access: { .disabled },
+      read: { _ in
+        XCTFail()
+        return []
+      })
+    monitor.calendarSource = { nil }
+    XCTAssertNil(monitor.planManual(mode, start: nine.addingTimeInterval(60), minutes: 25))
+    XCTAssertNil(monitor.current)
+    tick = 60
+    monitor.tick()
+    XCTAssertTrue(monitor.isManual)
+    XCTAssertFalse(monitor.isAllowed(.website("video.test")))
+    let reply = ChromeSession(monitor: monitor).reply(
+      to: Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8))
+    let json = try JSONSerialization.jsonObject(with: XCTUnwrap(reply)) as? [String: Any]
+    XCTAssertEqual(json?["endMs"] as? Int, 33_960_000)
+    monitor.sourceChanged()
+    XCTAssertTrue(monitor.isManual)
+    monitor.requestEnd(reason: "test")
+    tick += 60
+    await monitor.confirmEnd()
+    XCTAssertNil(monitor.manual)
+    XCTAssertNil(monitor.current)
+  }
+
   func testLaunchDuringEventUsesActualTimeAndSnapshot() async throws {
     let start = nine.addingTimeInterval(1200)
     var mode = profile

@@ -14,6 +14,34 @@ final class ChromeInstallationTests: XCTestCase {
     root.appendingPathComponent("Google/Chrome/NativeMessagingHosts/local.ytiv.mac.json")
   }
 
+  func testSeparateEdgeRegistrationAndSharedFiles() throws {
+    let root = try temporaryRoot()
+    let chrome = ChromeInstallation(app: Bundle.main.bundleURL, support: root)
+    let edge = ChromeInstallation(app: Bundle.main.bundleURL, support: root, edge: true)
+    let target = root.appendingPathComponent(
+      "Microsoft Edge/NativeMessagingHosts/local.ytiv.mac.edge.json")
+    XCTAssertEqual(try edge.prepare(), .removed)
+    try chrome.install()
+    try edge.install()
+    let manifest =
+      try JSONSerialization.jsonObject(with: Data(contentsOf: target)) as? [String: Any]
+    XCTAssertEqual(manifest?["name"] as? String, "local.ytiv.mac.edge")
+    XCTAssertEqual(manifest?["allowed_origins"] as? [String], [Bridge.extensionOrigin])
+    try chrome.remove()
+    XCTAssertTrue(FileManager.default.fileExists(atPath: edge.extensionDirectory.path))
+    XCTAssertEqual(try chrome.prepare(), .removed)
+    try FileManager.default.removeItem(at: target)
+    try edge.prepare()
+    XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+    try chrome.install()
+    try edge.remove()
+    XCTAssertTrue(FileManager.default.fileExists(atPath: registration(in: root).path))
+    XCTAssertEqual(try edge.prepare(), .removed)
+    try Data("other".utf8).write(to: target)
+    XCTAssertThrowsError(try edge.install())
+    XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "other")
+  }
+
   func testLaunchRegistersEmbeddedHostAndRepairsMissingRegistration() throws {
     let root = try temporaryRoot()
     let app = Bundle.main.bundleURL

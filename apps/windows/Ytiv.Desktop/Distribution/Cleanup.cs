@@ -5,7 +5,7 @@ namespace Ytiv.Desktop.Distribution;
 
 public static class Cleanup
 {
-    public static void Run(SettingsStore store, LoginStartup login, ChromeIntegration chrome, bool keep)
+    public static void Run(SettingsStore store, LoginStartup login, ChromeIntegration chrome, bool keep, ChromeIntegration? edge = null)
     {
         DesktopSettings? settings = null;
         InvalidDataException? damage = null;
@@ -23,7 +23,8 @@ public static class Cleanup
                 vault.Delete(id);
         }
         var removed = login.SetEnabled(false);
-        chrome.Remove();
+        try { edge?.Remove(); }
+        finally { chrome.Remove(); }
         if (damage != null) throw damage;
         if (settings != null && File.Exists(store.FilePath))
         {

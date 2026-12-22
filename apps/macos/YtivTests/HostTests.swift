@@ -24,6 +24,44 @@ final class HostTests: XCTestCase {
   }
 
   @MainActor
+  func testBrowserConnectionsAreIndependent() throws {
+    var tick = 0.0
+    var mode = FocusProfile(name: "学习")
+    mode.websiteMode = .allow
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { Date(timeIntervalSince1970: 1000 + tick) },
+      uptime: { tick }, chromeRunning: { true }, read: { _ in [] })
+    let channel = ChromeSession(monitor: monitor)
+    let url = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "chrome-protocol", withExtension: "json"))
+    let samples = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    let chrome = try JSONSerialization.data(withJSONObject: XCTUnwrap(samples["sync"]))
+    let edge = try JSONSerialization.data(withJSONObject: XCTUnwrap(samples["edgeSync"]))
+    XCTAssertNil(channel.reply(to: edge))
+    XCTAssertNil(
+      channel.reply(to: Data(#"{"type":"sync","browser":"other","v":1,"incognito":false}"#.utf8)))
+    monitor.edge.enabled = true
+    monitor.edgeRunning = { true }
+    XCTAssertNil(monitor.planManual(mode, start: nil, minutes: 25))
+    XCTAssertNotNil(channel.reply(to: edge))
+    XCTAssertEqual(monitor.chromeConnection, .waiting)
+    tick = 5
+    monitor.tick()
+    XCTAssertTrue(monitor.isAllowed(.application(FocusMonitor.chromeID)))
+    tick = 11
+    XCTAssertNotNil(channel.reply(to: chrome))
+    monitor.tick()
+    XCTAssertFalse(monitor.isAllowed(.application("com.microsoft.edgemac")))
+    XCTAssertTrue(monitor.isAllowed(.application(FocusMonitor.chromeID)))
+    tick = 22
+    XCTAssertNotNil(channel.reply(to: edge))
+    monitor.tick()
+    XCTAssertTrue(monitor.isAllowed(.application("com.microsoft.edgemac")))
+    XCTAssertFalse(monitor.isAllowed(.application(FocusMonitor.chromeID)))
+  }
+
+  @MainActor
   func testOnlyValidSyncMarksChromeConnectedAndRecoveryUpdatesTime() async {
     let start = Date(timeIntervalSince1970: 1000)
     var elapsed = 0.0

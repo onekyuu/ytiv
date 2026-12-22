@@ -66,6 +66,20 @@ public class DesktopTests
     private static FocusProfile Selected(ListBox list) => Assert.IsType<FocusProfile>(list.SelectedItem);
 
     [InteractiveFact]
+    public Task ManualWithoutCalendar() => InWindow((window, store) =>
+    {
+        var dialog = Child(window, "ManualFocus");
+        Control<TextBox>(dialog, "Minutes").Text = "0";
+        Click(dialog, "ConfirmManual");
+        Assert.False(string.IsNullOrEmpty(Control<TextBlock>(dialog, "Issue").Text));
+        Control<TextBox>(dialog, "Minutes").Text = "25";
+        Click(dialog, "ConfirmManual");
+        Assert.True(Control<FrameworkElement>(window, "AccessPanel").IsVisible);
+        Assert.False(Control<ButtonBase>(window, "ManualFocus").IsEnabled);
+        Assert.False(store.Load().LinkEnabled);
+    }, store => store.Save(new([new FocusProfile("work", "写作")], GuideDismissed: true)));
+
+    [InteractiveFact]
     public Task CreateProfilePersistsSelection() => InWindow((window, store) =>
     {
         var list = Modes(window);
@@ -804,6 +818,9 @@ public class DesktopTests
         var settings = Child(main, "Settings");
         var chrome = Child(settings, "ChromeSetup");
         Assert.Contains(Descendants<TextBlock>(chrome), t => t.Text.Contains("chrome://extensions"));
+        Control<ComboBox>(chrome, "Browser").SelectedIndex = 1;
+        Assert.Contains(Descendants<TextBlock>(chrome), t => t.Text.Contains("edge://extensions"));
+        Assert.Contains(Descendants<TextBlock>(chrome), t => t.Text.Contains("InPrivate"));
         chrome.Close();
         Assert.True(settings.IsEnabled);
         var source = Child(settings, "ChooseSource");

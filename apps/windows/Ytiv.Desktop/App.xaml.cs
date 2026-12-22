@@ -60,11 +60,13 @@ public partial class App : Application
         var login = new LoginStartup(new CurrentUserRunEntry(), Environment.ProcessPath!);
         var integration = new Distribution.ChromeIntegration(AppContext.BaseDirectory,
             System.IO.Path.GetDirectoryName(store.FilePath)!, new Distribution.HostRegistration());
+        var edge = new Distribution.ChromeIntegration(AppContext.BaseDirectory,
+            System.IO.Path.GetDirectoryName(store.FilePath)!, new Distribution.HostRegistration(true), true);
         if (e.Args is ["--cleanup", "keep" or "delete"])
         {
             try
             {
-                Distribution.Cleanup.Run(store, login, integration, e.Args[1] == "keep");
+                Distribution.Cleanup.Run(store, login, integration, e.Args[1] == "keep", edge);
                 Shutdown(0);
             }
             catch (Exception) { Shutdown(1); }
@@ -72,7 +74,7 @@ public partial class App : Application
         }
         var session = new DesktopSession(store);
         var window = new MainWindow(session, login);
-        window.AttachIntegration(integration);
+        window.AttachIntegration(integration, edge);
         var accounts = new Accounts(http);
         var cloud = new CloudManager(session, new(System.IO.Path.GetDirectoryName(store.FilePath)!),
             new(http), accounts.Silent);
@@ -81,7 +83,29 @@ public partial class App : Application
         var browser = new Browser.BrowserSession(session, () => cloud.ValidUntil);
         browser.RequestAccess += window.OpenRelease;
         window.AttachBrowser(browser);
-        session.Changed += () => browser.Observe(Browser.ChromeProcesses.Running());
+        void AttachBrowser(Distribution.ChromeIntegration files, Browser.BrowserSession.Connection link)
+        {
+            link.Enable(false);
+            files.EnabledChanged += link.Enable;
+            try
+            {
+                link.Enable(files.Enabled);
+                files.Prepare();
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                files.NeedsRepair = true;
+            }
+        }
+        AttachBrowser(integration, browser.Chrome);
+        AttachBrowser(edge, browser.Edge);
+        var chromeProcesses = new Browser.ChromeProcesses("chrome", @"Google\Chrome");
+        var edgeProcesses = new Browser.ChromeProcesses("msedge", @"Microsoft\Edge");
+        session.Changed += () =>
+        {
+            browser.Observe(chromeProcesses.Running());
+            browser.ObserveEdge(edgeProcesses.Running());
+        };
         listener = new(Ytiv.NativeMessaging.LocalPipe.Name, data => Dispatcher.InvokeAsync(() => browser.Reply(data)).Task);
         MainWindow = window;
         monitor = new SystemMonitor(Dispatcher, session);

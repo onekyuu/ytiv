@@ -17,13 +17,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 
 const extension = "chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/";
+const edge = process.env.YTIV_TEST_EDGE === "1";
 const blocked = extension + "blocked.html";
 const { state, clear, pageState } = JSON.parse(
   await readFile("../../fixtures/chrome-protocol.json"),
 );
 const address = "https://www.youtube.com/watch?v=123#part";
 
-async function setup(t, initial = state, nativeHost) {
+async function setup(t, initial = state, nativeHost, useEdge = edge) {
   const sandbox = await mkdtemp(join(tmpdir(), "ytiv-chrome-"));
   let context;
   t.after(async () => {
@@ -54,7 +55,7 @@ async function setup(t, initial = state, nativeHost) {
       { mode: 0o700 },
     );
   if (!isolated)
-    execFileSync(process.execPath, ["scripts/host.js", "install", host, profile]);
+    execFileSync(process.execPath, ["scripts/host.js", "install", host, profile, useEdge ? "edge" : "chrome"]);
   async function publish(reply) {
     const snapshot =
       reply.type === "state"
@@ -73,7 +74,7 @@ async function setup(t, initial = state, nativeHost) {
   context = await chromium.launchPersistentContext(userData, {
     channel: "chromium",
     headless: process.env.YTIV_HEADED !== "1",
-    executablePath: process.env.CHROME_FOR_TESTING || chromium.executablePath(),
+    executablePath: (useEdge && process.env.YTIV_EDGE_EXE) || process.env.CHROME_FOR_TESTING || chromium.executablePath(),
     args: [
       "--host-resolver-rules=MAP * ~NOTFOUND",
       "--disable-extensions-except=" + root,
@@ -259,7 +260,7 @@ test("unlock sends only this hostname, and expiry rechecks the open tab", async 
   );
   assert.deepEqual(
     requests.find((request) => request.type === "unlock"),
-    samples.unlock,
+    edge ? { ...samples.unlock, browser: "edge" } : samples.unlock,
   );
   await publish({
     ...state,
@@ -416,8 +417,8 @@ test("popup describes incognito and profile limits without restricting a second 
     128,
   );
   await page.getByText(/已连接到 Ytiv/).waitFor();
-  await page.getByText(/无痕窗口未授权/).waitFor();
-  await page.getByText(/每个 Chrome 配置文件/).waitFor();
+  await page.getByText(edge ? /InPrivate窗口未授权/ : /无痕窗口未授权/).waitFor();
+  await page.getByText(/每个浏览器配置文件/).waitFor();
   const other = await chromium.launchPersistentContext("", {
     executablePath: process.env.CHROME_FOR_TESTING || chromium.executablePath(),
     headless: true,
@@ -450,21 +451,26 @@ test("an unused return button disappears when the website grant expires offline"
 
 test("authorized incognito windows can display the local restriction page", async (t) => {
   const { page, context } = await setup(t);
-  await page.goto("chrome://extensions/");
-  const developer = page.locator("extensions-toolbar #devMode");
-  if (
-    (await developer.getAttribute("aria-pressed")) !== "true" &&
-    !(await developer.evaluate((el) => el.checked))
-  )
-    await developer.click();
-  await page.goto("chrome://extensions/?id=" + new URL(extension).hostname);
-  const toggle = page.locator("#allow-incognito cr-toggle");
-  await toggle.click();
-  await page.locator("#allow-incognito cr-toggle[checked]").waitFor();
+  if (edge) {
+    await page.goto("edge://extensions/?id=" + new URL(extension).hostname);
+    await page.locator("standard-row").filter({ hasText: /InPrivate/ }).locator("fluent-switch").click();
+  } else {
+    await page.goto("chrome://extensions/");
+    const developer = page.locator("extensions-toolbar #devMode");
+    if (
+      (await developer.getAttribute("aria-pressed")) !== "true" &&
+      !(await developer.evaluate((el) => el.checked))
+    )
+      await developer.click();
+    await page.goto("chrome://extensions/?id=" + new URL(extension).hostname);
+    const toggle = page.locator("#allow-incognito cr-toggle");
+    await toggle.click();
+    await page.locator("#allow-incognito cr-toggle[checked]").waitFor();
+  }
   await delay(1100);
   const popup = await context.newPage();
   await popup.goto(extension + "popup.html");
-  await popup.getByText(/此配置的无痕窗口已授权/).waitFor();
+  await popup.getByText(edge ? /此配置的InPrivate窗口已授权/ : /此配置的无痕窗口已授权/).waitFor();
   const cdp = await context.newCDPSession(popup);
   await popup.evaluate(
     async (url) => chrome.windows.create({ url, incognito: true }),
@@ -507,6 +513,23 @@ if (process.env.YTIV_TEST_PAIR === "1") {
       await back.click();
       await page.waitForURL(address);
     }
+  });
+}
+
+if (process.env.YTIV_TEST_DUAL === "1") {
+  test("manual focus syncs with Edge and Chrome independently", async (t) => {
+    const host = resolve("../../apps/macos/build/Build/Products/Debug/YtivHost");
+    const chrome = await setup(t, state, host, false);
+    const other = await setup(t, state, host, true);
+    for (const { page } of [chrome, other]) {
+      await page.goto(address);
+      await page.waitForURL(blocked, { timeout: 10000 });
+      await page.getByText("面试练习", { exact: true }).waitFor();
+    }
+    await delay(3000);
+    await other.context.close();
+    // Keep Chrome connected past Edge's ten-second grace period.
+    await delay(15000);
   });
 }
 

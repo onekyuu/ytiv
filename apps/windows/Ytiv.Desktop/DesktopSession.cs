@@ -50,7 +50,7 @@ public sealed class DesktopSession
         if (changed || !settings.LinkEnabled)
         {
             ClearEvents();
-            schedule = new();
+            schedule.ResetCalendar();
         }
         if (changed) SourceChanged?.Invoke();
         EvaluateLocal();
@@ -76,7 +76,7 @@ public sealed class DesktopSession
     internal void RetainCurrentOnly()
     {
         retainingCurrent = true;
-        events = Decision.Current is { } current ? [current.Event] : [];
+        events = !IsManual && Decision.Current is { } current ? [current.Event] : [];
     }
 
     internal void ClearEvents()
@@ -85,7 +85,7 @@ public sealed class DesktopSession
         events = [];
         snapshotDeadline = null;
         // Clearing an untrusted source is never a natural completion.
-        Decision = new(null, null);
+        if (!IsManual) Decision = new(null, null);
     }
 
     public void Publish(IReadOnlyList<FocusEvent> items, TimeSpan? validUntil = null)
@@ -94,6 +94,28 @@ public sealed class DesktopSession
         snapshotDeadline = validUntil;
         events = Settings.LinkEnabled ? items.ToArray() : [];
         Tick();
+    }
+
+    public FocusSession? Manual => schedule.Manual;
+    public bool ManualStarted => schedule.ManualStarted;
+    public string? ManualNotice => schedule.ManualNotice;
+    public bool IsManual => schedule.IsManual;
+
+    public string? PlanManual(FocusProfile profile, DateTimeOffset? start, int minutes)
+    {
+        var now = Clock.UtcNow;
+        EvaluateLocal();
+        if (Decision.Current != null && !IsManual) return "日历专注进行中，结束后可新建手动专注。";
+        var error = schedule.Plan(profile, start ?? now, minutes, now, events, Settings.Profiles);
+        if (error == null) EvaluateLocal();
+        return error;
+    }
+
+    public void CancelManualReservation()
+    {
+        EvaluateLocal();
+        schedule.CancelReservation();
+        EvaluateLocal();
     }
 
     public string Status => Decision.Current is { } current ? $"{current.Profile.Name} · 剩余 {Countdown}" :
@@ -105,7 +127,7 @@ public sealed class DesktopSession
         {
             if (Decision.Current is not { } current)
                 return "";
-            var remaining = (Decision.NextChange ?? current.Event.End) - Clock.UtcNow;
+            var remaining = (IsManual ? current.Event.End : Decision.NextChange ?? current.Event.End) - Clock.UtcNow;
             var seconds = Math.Max(0, (long)Math.Ceiling(remaining.TotalSeconds));
             return $"{seconds / 60:00}:{seconds % 60:00}";
         }
@@ -125,13 +147,13 @@ public sealed class DesktopSession
         if (snapshotDeadline is { } deadline && elapsed >= deadline)
         {
             // After sleep, only an end reached while the snapshot was trusted can be reported.
-            if (previous != null && now - previous.Event.End < elapsed - deadline)
+            if (!IsManual && previous != null && now - previous.Event.End < elapsed - deadline)
                 previous = null;
             ClearEvents();
         }
         Decision = schedule.Evaluate(events, Settings.Profiles, now);
         // 临时故障只允许连续延续当前实例。退出后即使回拨时钟也不能重新启动。
-        if (retainingCurrent && Decision.Current == null) ClearEvents();
+        if (retainingCurrent && (Decision.Current == null || IsManual)) ClearEvents();
         schedule.TemporaryAccessMinutes = Settings.TemporaryAccessMinutes;
         schedule.CompleteHold(elapsed);
         var current = Decision.Current;

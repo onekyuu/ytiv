@@ -96,18 +96,20 @@ struct ScheduleSettings: View {
         }
         Section {
           ChromeConnectionStatus(monitor: monitor, bridgeReady: bridgeReady)
+          ChromeConnectionStatus(monitor: monitor, bridgeReady: bridgeReady, edge: true)
           if let setup {
-            Button("安装与修复 Chrome 扩展…") { showSetup = true }
+            Button("安装与修复浏览器扩展…") { showSetup = true }
               .accessibilityIdentifier("chromeSetup")
               .sheet(isPresented: $showSetup) {
                 SetupGuide(setup: setup, monitor: monitor, bridgeReady: bridgeReady)
               }
           }
+          if monitor.edge.restricted { Text("Edge 暂时受限，请修复扩展连接或临时放行 Edge。") }
           if monitor.chromeDisconnected {
             Text("网站保护已暂停，Chrome 暂时受限。可临时放行 Chrome 后检查扩展。")
           }
         } footer: {
-          Text("每个 Chrome 配置文件需单独启用扩展。要保护无痕窗口，请在扩展详情中开启无痕访问。")
+          Text("每个浏览器配置文件需单独启用扩展。请在扩展详情中单独允许无痕或 InPrivate 访问。")
             .accessibilityIdentifier("chromeCoverage")
         }
         Section {

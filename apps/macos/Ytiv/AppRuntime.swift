@@ -49,6 +49,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     #endif
     monitor = Self.makeMonitor(
       library: library, environment: environment, input: calendarInput)
+    setup?.attach(monitor.chrome)
+    setup?.edgeSetup?.attach(monitor.edge)
     monitor.onFocusEnd = { [notifications] ended, next in
       Task { await notifications.notify(ended: ended, next: next) }
     }

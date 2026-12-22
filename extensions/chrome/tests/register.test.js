@@ -9,12 +9,13 @@ test("register the exact extension for this host and clean up", async (t) => {
   const profile = await mkdtemp(join(tmpdir(), "ytiv test-"));
   t.after(() => rm(profile, { recursive: true, force: true }));
   const file = join(profile, "NativeMessagingHosts", "local.ytiv.mac.json");
-  const run = (action) =>
+  const run = (action, ...args) =>
     execFileSync(process.execPath, [
       "scripts/host.js",
       action,
       process.execPath,
       profile,
+      ...args,
     ]);
   run("install");
   const manifest = JSON.parse(await readFile(file, "utf8"));
@@ -22,6 +23,18 @@ test("register the exact extension for this host and clean up", async (t) => {
   assert.deepEqual(manifest.allowed_origins, [
     "chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/",
   ]);
+  run("install", "edge");
+  const edge = join(
+    profile,
+    "NativeMessagingHosts",
+    "local.ytiv.mac.edge.json",
+  );
+  assert.equal(
+    JSON.parse(await readFile(edge, "utf8")).name,
+    "local.ytiv.mac.edge",
+  );
+  run("remove", "edge");
+  await assert.rejects(readFile(edge), { code: "ENOENT" });
   run("remove");
   await assert.rejects(readFile(file), { code: "ENOENT" });
 });

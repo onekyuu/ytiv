@@ -1,14 +1,14 @@
-import { nativeHost } from "./platform.js";
+import { browserFields, nativeHost } from "./platform.js";
 
 type NativeSender = (
   host: string,
-  message: { type: "ping" },
+  message: { type: "ping"; browser?: "edge" },
 ) => Promise<unknown>;
 
 export async function checkConnection(send: NativeSender): Promise<boolean> {
   const host = await nativeHost();
   if (!host) return false;
-  const reply = await send(host, { type: "ping" });
+  const reply = await send(host, { type: "ping", ...browserFields() });
   return (
     typeof reply === "object" &&
     reply !== null &&

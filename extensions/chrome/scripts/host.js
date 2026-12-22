@@ -3,18 +3,27 @@ import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-const [, , action, executable, userDataDir] = process.argv;
-if (!["install", "remove"].includes(action) || !executable) {
+const [, , action, executable, userDataDir, browser = "chrome"] = process.argv;
+if (
+  !["install", "remove"].includes(action) ||
+  !executable ||
+  !["chrome", "edge"].includes(browser)
+) {
   throw new Error(
-    "Usage: node scripts/host.js install|remove YtivHost [ChromeUserDataDir]",
+    "Usage: node scripts/host.js install|remove YtivHost [BrowserUserDataDir] [chrome|edge]",
   );
 }
 
 const root =
-  userDataDir ?? join(homedir(), "Library/Application Support/Google/Chrome");
+  userDataDir ??
+  join(
+    homedir(),
+    "Library/Application Support",
+    browser === "edge" ? "Microsoft Edge" : "Google/Chrome",
+  );
 const directory = join(root, "NativeMessagingHosts");
 const manifest = {
-  name: "local.ytiv.mac",
+  name: browser === "edge" ? "local.ytiv.mac.edge" : "local.ytiv.mac",
   description: "Ytiv local handshake",
   path: resolve(executable),
   type: "stdio",

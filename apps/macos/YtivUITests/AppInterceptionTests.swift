@@ -29,7 +29,7 @@ final class AppInterceptionTests: XCTestCase {
     XCTContext.runActivity(named: pad.isHidden ? "Test pad hidden" : "Ytiv took focus") { _ in }
   }
 
-  private func launchAndBlock(otherDisplay: Bool = false, fullScreen: Bool = false) async throws -> (
+  private func launchAndBlock(otherDisplay: Bool = false, fullScreen: Bool = false, manual: Bool = false) async throws -> (
     XCUIApplication, XCUIApplication, NSRunningApplication
   ) {
     continueAfterFailure = false
@@ -52,7 +52,7 @@ final class AppInterceptionTests: XCTestCase {
       """
     try Data(json.utf8).write(to: folder.appendingPathComponent("settings.json"))
     app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
-    app.launchEnvironment["YTIV_UI_TEST_EVENT"] = "模拟问答 #jp"
+    if !manual { app.launchEnvironment["YTIV_UI_TEST_EVENT"] = "模拟问答 #jp" }
     if otherDisplay {
       app.launchEnvironment["YTIV_UI_TEST_REFUSE_HIDE"] = "1"
       app.launchEnvironment["YTIV_UI_TEST_FAST_HOLD"] = "1"
@@ -80,8 +80,34 @@ final class AppInterceptionTests: XCTestCase {
     try await waitForState("Test pad must be frontmost before focus starts", timeout: .seconds(3)) {
       NSWorkspace.shared.frontmostApplication == running
     }
+    if manual {
+      app.activate()
+      app.buttons["manualFocus"].click()
+      app.buttons["confirmManual"].click()
+      XCTAssertTrue(app.staticTexts["currentMode"].waitForExistence(timeout: 3))
+      pad.activate()
+    }
     try await waitForInterception(running, timeout: .seconds(10))
     return (app, pad, running)
+  }
+
+  func testManualPreservesDraftAndEndsAfterConfirmation() async throws {
+    let (app, pad, running) = try await launchAndBlock(manual: true)
+    app.activate()
+    app.buttons["endSession"].click()
+    let reason = app.textFields["endReason"]
+    reason.click()
+    reason.typeText("test")
+    app.buttons["requestEnd"].click()
+    let confirm = app.buttons["confirmEnd"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+    XCTAssertFalse(confirm.isEnabled)
+    try await waitForState("End confirmation", timeout: .seconds(67)) { confirm.isEnabled }
+    confirm.click()
+    XCTAssertTrue(app.buttons["endSession"].waitForNonExistence(timeout: 3))
+    pad.activate()
+    try await waitForState("Test pad returns", timeout: .seconds(4)) { running.isActive }
+    XCTAssertEqual(pad.textFields["scratchText"].value as? String, "9527")
   }
 
   func testMaximizedWindowOnOtherDisplayIsCovered() async throws {

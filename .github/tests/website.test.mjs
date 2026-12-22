@@ -21,6 +21,7 @@ test("Ytiv home pages explain calendar access and offer both desktop releases", 
       "CalDAV",
       "Apple",
       "Chrome",
+      "Edge",
       "-macOS.dmg",
       "-win-x64.exe",
     ]) {
@@ -49,6 +50,7 @@ test("Each home links to local privacy disclosures and terms", () => {
       const url = path + section;
       assert.ok(home.includes(`href="${url}"`), url);
       const page = readPage(url);
+      assert.ok(page.includes("Edge"), url);
       assert.match(page, /个人开发者|independent developer|個人の開発者/);
       assert.ok(page.includes('href="mailto:works@keyu.email"'), url);
       assert.match(page, />\s*works@keyu\.email\s*<\/a/);

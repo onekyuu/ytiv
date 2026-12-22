@@ -22,49 +22,95 @@ enum CalendarAccess {
 @Observable
 final class FocusMonitor {
   nonisolated static let chromeID = "com.google.Chrome"
-  private static let connectionGrace: TimeInterval = 10
-  private var connectionRequiredSince: TimeInterval?
-  private var lastChromeSync: TimeInterval?
-  // Browser restriction is conditional on focus. Connection feedback is always live.
-  private(set) var chromeDisconnected = false
+  nonisolated static let edgeID = "com.microsoft.edgemac"
+
   enum ChromeConnection: Equatable {
     case waiting
     case connected(incognito: Bool)
     case lost
   }
-  private(set) var chromeConnection: ChromeConnection = .waiting
-  private(set) var lastChromeSyncDate: Date?
 
+  @Observable final class BrowserLink {
+    var enabled: Bool {
+      didSet {
+        if !enabled {
+          lastSync = nil
+          date = nil
+          probed = false
+          state = .waiting
+          resetGrace()
+        }
+      }
+    }
+    var probed = false
+    private(set) var state: ChromeConnection = .waiting
+    private(set) var date: Date?
+    private(set) var restricted = false
+    private var since: TimeInterval?
+    private var lastSync: TimeInterval?
+    private static let grace: TimeInterval = 10
+
+    init(enabled: Bool) { self.enabled = enabled }
+
+    func resetGrace() {
+      since = nil
+      restricted = false
+    }
+
+    func sync(_ incognito: Bool, at date: Date, tick: TimeInterval) {
+      lastSync = tick
+      self.date = date
+      state = .connected(incognito: incognito)
+      restricted = false
+    }
+
+    func check(at tick: TimeInterval, required: Bool, atBoundary: Bool) {
+      if let lastSync, tick - lastSync > Self.grace { state = .lost }
+      // A pending calendar read may cover a continuous boundary.
+      if atBoundary { return }
+      guard required else {
+        resetGrace()
+        return
+      }
+      let start = since ?? tick
+      since = start
+      restricted = tick - max(lastSync ?? start, start) > Self.grace
+    }
+  }
+
+  let chrome = BrowserLink(enabled: true)
+  let edge = BrowserLink(enabled: false)
+  var edgeRunning: () -> Bool = {
+    !NSRunningApplication.runningApplications(withBundleIdentifier: FocusMonitor.edgeID).isEmpty
+  }
+  var chromeDisconnected: Bool { chrome.restricted }
+  var chromeConnection: ChromeConnection { chrome.state }
+  var lastChromeSyncDate: Date? { chrome.date }
   var chromeIncognitoAllowed: Bool? {
-    guard case .connected(let allowed) = chromeConnection else { return nil }
+    guard case .connected(let allowed) = chrome.state else { return nil }
     return allowed
   }
 
-  func receivedChromeSync(incognito: Bool) {
-    lastChromeSync = uptime()
-    lastChromeSyncDate = now()
-    chromeConnection = .connected(incognito: incognito)
-    chromeDisconnected = false
+  func receivedSync(_ link: BrowserLink, incognito: Bool) {
+    link.sync(incognito, at: now(), tick: uptime())
   }
 
-  private func checkChromeConnection() {
-    if let lastChromeSync, uptime() - lastChromeSync > Self.connectionGrace {
-      chromeConnection = .lost
-    }
-    // The boundary tick precedes the async calendar result. Let that result decide
-    // whether there was a real gap before resetting the connection timeout.
-    if let current, now() >= current.event.end { return }
-    guard let session = websiteSession, session.profile.permits(appID: Self.chromeID),
-      chromeRunning()
-    else {
-      connectionRequiredSince = nil
-      chromeDisconnected = false
-      return
-    }
-    let time = uptime()
-    let start = connectionRequiredSince ?? time
-    connectionRequiredSince = start
-    chromeDisconnected = time - max(lastChromeSync ?? start, start) > Self.connectionGrace
+  func browserRestricted(_ id: String) -> Bool {
+    (id == Self.chromeID && chrome.restricted) || (id == Self.edgeID && edge.restricted)
+  }
+
+  private func checkBrowserConnections() {
+    let profile = websiteSession?.profile
+    let boundary = current.map { now() >= $0.event.end } ?? false
+    let tick = uptime()
+    chrome.check(
+      at: tick,
+      required: chrome.enabled && profile?.permits(appID: Self.chromeID) == true && chromeRunning(),
+      atBoundary: boundary)
+    edge.check(
+      at: tick,
+      required: edge.enabled && profile?.permits(appID: Self.edgeID) == true && edgeRunning(),
+      atBoundary: boundary)
   }
 
   private(set) var access: CalendarAccess
@@ -97,7 +143,8 @@ final class FocusMonitor {
   private var nextRefresh = Date.distantPast
 
   func restrictionEnd(_ event: FocusEvent) -> Date {
-    min(event.end, cloudPolicy.validUntil ?? event.end)
+    if event.id == manual?.event.id { return min(event.end, nextBoundary) }
+    return min(event.end, cloudPolicy.validUntil ?? event.end)
   }
 
   var refreshSummary: String {
@@ -110,7 +157,7 @@ final class FocusMonitor {
   }
 
   var temporaryEnd: Date? {
-    guard readFailed, let current else { return nil }
+    guard !isManual, readFailed, let current else { return nil }
     return restrictionEnd(current.event)
   }
 
@@ -118,7 +165,8 @@ final class FocusMonitor {
     let trustedUntil = cloudPolicy.validUntil
     guard cloudPolicy.expireIfNeeded(at: time, tick: uptime()) else { return }
     knownEvents.removeAll()
-    let reachedEnd = current.map { $0.event.end <= (trustedUntil ?? .distantPast) } ?? false
+    let reachedEnd =
+      isManual || (current.map { $0.event.end <= (trustedUntil ?? .distantPast) } ?? false)
     evaluateKnown(at: time, allowCompletion: reachedEnd)
   }
 
@@ -134,8 +182,8 @@ final class FocusMonitor {
         sessionGeneration += 1
         let previousEnd = oldValue?.event.end ?? .distantPast
         if (current?.event.start ?? .distantFuture) > previousEnd {
-          connectionRequiredSince = nil
-          chromeDisconnected = false
+          chrome.resetGrace()
+          edge.resetGrace()
         }
         requestedWebsite = nil
         exceptions = FocusExceptions()
@@ -171,6 +219,35 @@ final class FocusMonitor {
     self.read = read
   }
 
+  var manual: FocusSession? { schedule.manual }
+  var manualStarted: Bool { schedule.manualStarted }
+  var manualNotice: String? { schedule.manualNotice }
+  var isManual: Bool { manual != nil && current?.event.id == manual?.event.id }
+
+  func planManual(_ profile: FocusProfile, start: Date?, minutes: Int) -> String? {
+    let time = now()
+    if checkAccess() { expireCloud(at: time) }
+    evaluateKnown(at: time)
+    if current != nil && !isManual { return "日历专注进行中，结束后可新建手动专注。" }
+    let error = schedule.plan(
+      profile: profile, start: start ?? time, minutes: minutes, at: time,
+      events: knownEvents.filter { skipped[$0.id] == nil }, profiles: profiles())
+    if error == nil { evaluateKnown(at: time) }
+    return error
+  }
+
+  func cancelManualReservation() {
+    let time = now()
+    evaluateKnown(at: time)
+    schedule.cancelReservation()
+    evaluateKnown(at: time)
+  }
+
+  func profilesChanged() {
+    evaluateKnown(at: now())
+    requestRefresh()
+  }
+
   private func cloudFailure(_ error: Error) {
     readFailed = true
     let time = now()
@@ -181,7 +258,8 @@ final class FocusMonitor {
       ? .distantFuture
       : time.addingTimeInterval(CloudRefreshPolicy.pollInterval(for: calendarSource()))
     // Only the occurrence that was actually active may survive a failed read.
-    if retryAt != nil, let current, cloudPolicy.validUntil != nil, current.event.start <= time,
+    if !isManual, retryAt != nil, let current, cloudPolicy.validUntil != nil,
+      current.event.start <= time,
       current.event.end > time
     {
       knownEvents = [current.event]
@@ -194,18 +272,19 @@ final class FocusMonitor {
   private func evaluateKnown(at time: Date, allowCompletion: Bool = true) {
     skipped = skipped.filter { $0.value > time }
     let eligible = knownEvents.filter { skipped[$0.id] == nil }
+    let wasManual = isManual
     let decision = schedule.evaluate(events: eligible, profiles: profiles(), at: time)
     let previous = current
     current = decision.current
-    if readFailed, !usesEventKit(), current == nil { knownEvents.removeAll() }
+    if readFailed, !usesEventKit(), current == nil || isManual { knownEvents.removeAll() }
     nextBoundary = decision.nextChange ?? .distantFuture
     evaluatedAt = time
     updateCountdown(at: time)
 
-    guard allowCompletion, let previous, previous.event.id != current?.event.id,
+    guard allowCompletion || wasManual, let previous, previous.event.id != current?.event.id,
       time >= previous.event.end,
       time.timeIntervalSince(previous.event.end) <= Self.reminderGrace,
-      authorization() == .granted,
+      wasManual || authorization() == .granted,
       notifiedOccurrences.insert(previous.event.id).inserted
     else { return }
     onFocusEnd?(previous.profile.name, current?.profile.name)
@@ -258,12 +337,10 @@ final class FocusMonitor {
   private func checkAccess() -> Bool {
     access = authorization()
     guard access != .granted else { return true }
-    schedule = FocusSchedule()
+    schedule.resetCalendar()
     isRefreshing = false
     knownEvents = []
-    nextBoundary = .distantFuture
-    current = nil
-    remaining = 0
+    evaluateKnown(at: now(), allowCompletion: false)
     readFailed = false
     nextRefresh = .distantFuture
     return false
@@ -320,16 +397,14 @@ final class FocusMonitor {
 
   func sourceChanged() {
     pending?.cancel()
-    schedule = FocusSchedule()
+    schedule.resetCalendar()
     skipped.removeAll()
     cloudPolicy = CloudRefreshPolicy()
     lastSuccess = nil
     eventCount = 0
     isRefreshing = false
     knownEvents.removeAll()
-    nextBoundary = .distantFuture
-    current = nil
-    remaining = 0
+    evaluateKnown(at: now(), allowCompletion: false)
     readFailed = false
     access = .disabled
     synchronizeCalendarAccess()
@@ -348,7 +423,11 @@ final class FocusMonitor {
   func tick() {
     let time = now()
     expireCloud(at: time)
-    if !usesEventKit(), time >= nextBoundary || time < evaluatedAt { evaluateKnown(at: time) }
+    let boundary = time >= nextBoundary || time < evaluatedAt
+    let manualExpired = manual.map { time >= $0.event.end } ?? false
+    if manualExpired || (boundary && (!usesEventKit() || manual != nil)) {
+      evaluateKnown(at: time)
+    }
     if authorization() != access || time >= nextRefresh || cloudPolicy.retryDue(at: uptime()) {
       nextRefresh = .distantFuture
       requestRefresh()
@@ -357,7 +436,7 @@ final class FocusMonitor {
   }
 
   private func updateCountdown(at time: Date) {
-    checkChromeConnection()
+    checkBrowserConnections()
     if !exceptions.grants.isEmpty { exceptions.expire(at: uptime()) }
     let seconds =
       current.map { max(0, Int(ceil((temporaryEnd ?? $0.event.end).timeIntervalSince(time)))) } ?? 0
@@ -415,8 +494,7 @@ final class FocusMonitor {
   private var active: FocusSession? {
     let time = now()
     guard let current, current.event.start <= time, time < restrictionEnd(current.event),
-      !cloudPolicy.isExpired(at: time, tick: uptime()),
-      authorization() == .granted
+      isManual || (!cloudPolicy.isExpired(at: time, tick: uptime()) && authorization() == .granted)
     else { return nil }
     return current
   }
@@ -426,7 +504,7 @@ final class FocusMonitor {
     if exceptions.allows(target, at: uptime()) { return true }
     switch target {
     case .application(let id):
-      if id == Self.chromeID && chromeDisconnected { return false }
+      if browserRestricted(id) { return false }
       return active.profile.permits(appID: id)
     case .website(let host): return active.profile.permitsWebsite(host)
     }
@@ -451,6 +529,11 @@ final class FocusMonitor {
 
   func confirmEnd() async {
     guard let active, exceptions.confirmEnd(at: uptime()) else { return }
+    if isManual {
+      schedule.finishManual()
+      evaluateKnown(at: now(), allowCompletion: false)
+      return
+    }
     skipped[active.event.id] = active.event.end
     evaluateKnown(at: now())
     await refresh()

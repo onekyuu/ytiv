@@ -53,7 +53,7 @@ public partial class MainWindow
         BlockActions.Visibility = Visibility.Visible;
         var name = AppPresentation.Name(target.Value);
         var reason = focus.Profile.ApplicationMode == Core.ListMode.Allow ? "不在应用白名单中" : "在应用黑名单中";
-        if (fallback) reason = "Chrome 超过 10 秒未同步";
+        if (fallback) reason = "浏览器扩展超过 10 秒未同步";
         if (granted) reason = "已临时放行";
         BlockInfo.Text = $"{name} · {reason}\n「{focus.Profile.Name}」结束于 {focus.Event.End.ToLocalTime():HH:mm}";
         ReturnApp.Visibility = granted ? Visibility.Visible : Visibility.Collapsed;

@@ -27,12 +27,12 @@
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="只读访问所选的 Google 或 CalDAV 日历，每次只启用一个来源。"/>
                     </StackPanel>
                 </Border>
-                <TextBlock Text="Chrome" Style="{StaticResource Section}"/>
+                <TextBlock Text="Chrome 与 Microsoft Edge" Style="{StaticResource Section}"/>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap" LineHeight="22"/>
-                        <ui:Button x:Name="ChromeSetup" Content="安装与修复 Chrome 扩展…" Icon="{ui:SymbolIcon Globe24}" Click="Chrome" Margin="0,10"/>
-                        <TextBlock Style="{StaticResource Hint}" Text="每个配置文件需单独加载扩展。要保护无痕窗口，请在扩展详情中允许无痕访问。"/>
+                        <ui:Button x:Name="ChromeSetup" Content="安装与修复浏览器扩展…" Icon="{ui:SymbolIcon Globe24}" Click="Chrome" Margin="0,10"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="每个配置文件需单独加载扩展。请在扩展详情中单独授权无痕或 InPrivate 访问。"/>
                     </StackPanel>
                 </Border>
                 <TextBlock Text="临时放行时长" Style="{StaticResource Section}"/>

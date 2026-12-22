@@ -19,6 +19,7 @@ public sealed partial class FocusSchedule
         IReadOnlyList<FocusProfile> profiles, DateTimeOffset now)
     {
         var enabled = profiles.Where(p => p.IsEnabled && p.IsReadable).ToArray();
+        UpdateManual(enabled, now);
         var retained = new Dictionary<string, Candidate>();
         var candidates = new List<Candidate>();
         foreach (var item in events)
@@ -57,6 +58,15 @@ public sealed partial class FocusSchedule
             }
             if (next == null || item.Start < next)
                 next = item.Start;
+        }
+        if (Manual is { } plan)
+        {
+            if (plan.Event.Start <= now)
+            {
+                ManualStarted = true;
+                return Select(plan, next == null || plan.Event.End < next ? plan.Event.End : next);
+            }
+            if (next == null || plan.Event.Start < next) next = plan.Event.Start;
         }
         return Select(null, next);
     }

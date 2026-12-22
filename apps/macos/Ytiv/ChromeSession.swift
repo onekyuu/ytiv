@@ -23,11 +23,25 @@ final class ChromeSession {
   }
 
   func reply(to data: Data) -> Data? {
-    if let ping = try? JSONDecoder().decode([String: String].self, from: data),
-      ping == ["type": "ping"]
-    {
+    guard let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let type = fields["type"] as? String
+    else { return nil }
+    let link: FocusMonitor.BrowserLink
+    let count: Int
+    if let browser = fields["browser"] {
+      guard browser as? String == "edge" else { return nil }
+      link = monitor.edge
+      count = fields.count - 1
+    } else {
+      link = monitor.chrome
+      count = fields.count
+    }
+    guard link.enabled else { return nil }
+    if type == "ping", count == 1 {
+      link.probed = true
       return Data(#"{"type":"pong","client":"Ytiv"}"#.utf8)
     }
+    guard (type == "sync" && count == 3) || (type == "unlock" && count == 5) else { return nil }
     struct Request: Decodable {
       let type: String
       let v: Int
@@ -60,7 +74,7 @@ final class ChromeSession {
       ])
     }
     guard request.type == "sync", let incognito = request.incognito else { return nil }
-    monitor.receivedChromeSync(incognito: incognito)
+    monitor.receivedSync(link, incognito: incognito)
     var response: [String: Any] = [
       "type": "clear", "v": 1, "instance": instance, "revision": revision,
     ]

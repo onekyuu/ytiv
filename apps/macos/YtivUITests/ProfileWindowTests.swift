@@ -2,6 +2,54 @@ import XCTest
 
 @MainActor
 final class ProfileWindowTests: XCTestCase {
+  func testReserveAndCancelManual() throws {
+    let app = try launchIsolatedApp(manualMode: true)
+    let launch = app.buttons["manualFocus"]
+    XCTAssertTrue(launch.waitForExistence(timeout: 4))
+    launch.click()
+    let scheduled = app.radioButtons["指定时间"]
+    XCTAssertTrue(scheduled.waitForExistence(timeout: 4))
+    scheduled.click()
+    app.buttons["confirmManual"].click()
+    let cancel = app.buttons["cancelReservation"]
+    XCTAssertTrue(cancel.waitForExistence(timeout: 4))
+    cancel.click()
+    XCTAssertTrue(launch.waitForExistence(timeout: 4))
+    XCTAssertTrue(launch.isEnabled)
+  }
+
+  func testManualWithoutCalendar() throws {
+    let dual = ProcessInfo.processInfo.environment["YTIV_TEST_DUAL"] == "1"
+    let app = try launchIsolatedApp(manualMode: true, installation: dual)
+    if dual {
+      let edge = app.buttons["selectEdge"]
+      XCTAssertTrue(edge.waitForExistence(timeout: 4))
+      edge.click()
+      app.buttons["installIntegration"].click()
+      app.buttons["skipSetup"].click()
+    }
+    let launch = app.buttons["manualFocus"]
+    XCTAssertTrue(launch.waitForExistence(timeout: 4))
+    launch.click()
+    XCTAssertTrue(app.textFields["manualMinutes"].waitForExistence(timeout: 3))
+    app.buttons["confirmManual"].click()
+    XCTAssertTrue(app.staticTexts["currentMode"].waitForExistence(timeout: 3))
+    XCTAssertTrue(app.buttons["endSession"].isEnabled)
+    XCTAssertFalse(app.buttons["manualFocus"].isEnabled)
+    if dual {
+      app.buttons["scheduleSettings"].click()
+      XCTAssertTrue(app.staticTexts["edgeLastSync"].waitForExistence(timeout: 35))
+      XCTAssertTrue(app.staticTexts["chromeLastSync"].waitForExistence(timeout: 10))
+      XCTAssertEqual(app.staticTexts["edgeConnection"].value as? String, "已连接")
+      XCTAssertEqual(app.staticTexts["chromeConnection"].value as? String, "已连接")
+      let lost = XCTNSPredicateExpectation(
+        predicate: NSPredicate(format: "value == %@", "已断开"),
+        object: app.staticTexts["edgeConnection"])
+      XCTAssertEqual(XCTWaiter.wait(for: [lost], timeout: 24), .completed)
+      XCTAssertEqual(app.staticTexts["chromeConnection"].value as? String, "已连接")
+    }
+  }
+
   func testCalDAVSetupWithoutGoogleKeepsOriginalSourceOnCancel() throws {
     let app = try launchIsolatedApp()
     app.buttons["scheduleSettings"].click()
@@ -39,7 +87,8 @@ final class ProfileWindowTests: XCTestCase {
     let url = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Ytiv.app")
     let bundle = try XCTUnwrap(Bundle(url: url))
     let id = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "YtivGoogleClientID") as? String)
-    let secret = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "YtivGoogleClientSecret") as? String)
+    let secret = try XCTUnwrap(
+      bundle.object(forInfoDictionaryKey: "YtivGoogleClientSecret") as? String)
     let configured = !id.isEmpty && !secret.isEmpty
     let app = try launchIsolatedApp(useBundledClient: true)
     app.buttons["scheduleSettings"].click()
@@ -58,7 +107,8 @@ final class ProfileWindowTests: XCTestCase {
 
   private func launchIsolatedApp(
     withSchedule: Bool = false, blockSite: Bool = false,
-    calendars: [String]? = nil, useBundledClient: Bool = false
+    calendars: [String]? = nil, useBundledClient: Bool = false, manualMode: Bool = false,
+    installation: Bool = false
   ) throws
     -> XCUIApplication
   {
@@ -70,21 +120,22 @@ final class ProfileWindowTests: XCTestCase {
       try FileManager.default.removeItem(at: folder)
     }
     app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
+    if installation { app.launchEnvironment["YTIV_UI_TEST_INSTALLATION"] = "1" }
     if !useBundledClient { app.launchEnvironment["YTIV_UI_TEST_NO_CALENDAR_CLIENTS"] = "1" }
     if let calendars {
       app.launchEnvironment["YTIV_UI_TEST_CALENDARS"] = String(
         decoding: try JSONEncoder().encode(calendars), as: UTF8.self)
     }
-    if withSchedule {
+    if withSchedule || manualMode {
       let json = """
         {"temporaryAccessMinutes":3,"profiles":[{
           "id":"E713344D-D2F9-475A-8522-8001A25704C7","name":"面试练习",
           "tags":["#jp"],"calendars":[],"isEnabled":true,
-          "applicationMode":"allow","websiteMode":"\(blockSite ? "block" : "allow")",
+          "applicationMode":"\(manualMode ? "unrestricted" : "allow")","websiteMode":"\(blockSite ? "block" : "allow")",
           "appIDs":["com.google.Chrome"],"domains":["chatgpt.com"]}]}
         """
       try Data(json.utf8).write(to: folder.appendingPathComponent("settings.json"))
-      app.launchEnvironment["YTIV_UI_TEST_EVENT"] = "模拟问答 #jp"
+      if withSchedule { app.launchEnvironment["YTIV_UI_TEST_EVENT"] = "模拟问答 #jp" }
     }
     app.launch()
     continueAfterFailure = false
@@ -446,6 +497,17 @@ final class ProfileWindowTests: XCTestCase {
       NSPredicate(format: "value CONTAINS %@", "加载未打包的扩展程序"))
     XCTAssertTrue(instructions.firstMatch.exists)
     XCTAssertTrue(app.buttons["showChromeFolder"].isEnabled)
+    let edge = app.buttons["selectEdge"]
+    XCTAssertTrue(edge.exists)
+    edge.click()
+    app.buttons["installIntegration"].click()
+    XCTAssertTrue(app.staticTexts["edgeConnection"].waitForExistence(timeout: 3))
+    XCTAssertTrue(
+      FileManager.default.fileExists(
+        atPath: folder.appendingPathComponent(
+          "Microsoft Edge/NativeMessagingHosts/local.ytiv.mac.edge.json"
+        ).path))
+    app.buttons["selectChrome"].click()
     later.click()
     XCTAssertTrue(later.waitForNonExistence(timeout: 2))
     app.terminate()

@@ -8,6 +8,29 @@ namespace Ytiv.Desktop.Browser;
 
 public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> validUntil, string? instance = null)
 {
+    public sealed class Connection(bool enabled)
+    {
+        internal readonly Dictionary<string, TimeSpan> Monitoring = [];
+        public TimeSpan? LastSync { get; internal set; }
+        public bool Probed { get; internal set; }
+        public bool Incognito { get; internal set; }
+        public bool Enabled { get; private set; } = enabled;
+        public void Enable(bool value)
+        {
+            Enabled = value;
+            if (value) return;
+            Monitoring.Clear();
+            LastSync = null;
+            Probed = Incognito = false;
+        }
+
+        public bool Connected(TimeSpan now) => LastSync is { } last && now - last <= Grace;
+        public bool Restricts(string id, TimeSpan now) => Monitoring.TryGetValue(id, out var since) &&
+            !Connected(now) && now - since > Grace;
+    }
+
+    public Connection Chrome { get; } = new(true);
+    public Connection Edge { get; } = new(false);
     private readonly string client = instance ?? Guid.NewGuid().ToString("N");
     private static readonly JsonSerializerOptions SnapshotOptions = new()
     {
@@ -16,9 +39,8 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
     private int revision;
     private string? previous;
     private DateTimeOffset? epoch;
-    public TimeSpan? LastSync { get; private set; }
-    public bool Probed { get; private set; }
-    public bool Incognito { get; private set; }
+    public TimeSpan? LastSync => Chrome.LastSync;
+    public bool Incognito => Chrome.Incognito;
 
     public event Action<AccessTarget>? RequestAccess;
 
@@ -30,9 +52,17 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
         if (request.ValueKind != JsonValueKind.Object || !request.TryGetProperty("type", out var type) ||
             type.ValueKind != JsonValueKind.String) return null;
         var fields = request.EnumerateObject().Count();
+        var link = Chrome;
+        if (request.TryGetProperty("browser", out var browser))
+        {
+            if (browser.ValueKind != JsonValueKind.String || browser.GetString() != "edge") return null;
+            link = Edge;
+            fields--;
+        }
+        if (!link.Enabled) return null;
         if (type.GetString() == "ping" && fields == 1)
         {
-            Probed = true;
+            link.Probed = true;
             return JsonSerializer.SerializeToUtf8Bytes(new { type = "pong", client = "Ytiv" });
         }
         if (!request.TryGetProperty("v", out var v) || v.ValueKind != JsonValueKind.Number ||
@@ -54,8 +84,8 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
         }
         if (type.GetString() != "sync" || fields != 3 || !request.TryGetProperty("incognito", out var flag) ||
             flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
-        LastSync = session.Clock.Elapsed;
-        Incognito = flag.GetBoolean();
+        link.LastSync = session.Clock.Elapsed;
+        link.Incognito = flag.GetBoolean();
         return Snapshot();
     }
 
@@ -69,7 +99,7 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
             epoch = now - elapsed;
         var focus = session.Decision.Current;
         var end = session.Decision.NextChange ?? focus?.Event.End ?? now;
-        if (validUntil() is { } expiry && epoch.Value + expiry < end) end = epoch.Value + expiry;
+        if (!session.IsManual && validUntil() is { } expiry && epoch.Value + expiry < end) end = epoch.Value + expiry;
         if (focus == null || focus.Profile.WebsiteMode == ListMode.Unrestricted || now >= end ||
             now < focus.Event.Start)
         {
@@ -99,15 +129,17 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
         previous = rules;
     }
 
-    private readonly Dictionary<string, TimeSpan> monitoring = [];
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(10);
-    public bool Connected => LastSync is { } last && session.Clock.Elapsed - last <= Grace;
-    public bool Fallback => monitoring.Keys.Any(Restricts);
+    public bool Fallback => Chrome.Monitoring.Keys.Any(Restricts) || Edge.Monitoring.Keys.Any(Restricts);
 
-    public void Observe(IEnumerable<string> running)
+    public void Observe(IEnumerable<string> running) => Observe(Chrome, running);
+    public void ObserveEdge(IEnumerable<string> running) => Observe(Edge, running);
+
+    private void Observe(Connection link, IEnumerable<string> running)
     {
+        var monitoring = link.Monitoring;
         var profile = session.Decision.Current?.Profile;
-        if (profile == null || profile.WebsiteMode == ListMode.Unrestricted ||
+        if (!link.Enabled || profile == null || profile.WebsiteMode == ListMode.Unrestricted ||
             profile.WebsiteMode == ListMode.Block && profile.Domains.Length == 0)
         {
             monitoring.Clear();
@@ -119,6 +151,6 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
         foreach (var id in allowed) monitoring.TryAdd(id, session.Clock.Elapsed);
     }
 
-    public bool Restricts(string id) => monitoring.TryGetValue(id, out var since) &&
-        !Connected && session.Clock.Elapsed - since > Grace;
+    public bool Restricts(string id) => Chrome.Restricts(id, session.Clock.Elapsed) ||
+        Edge.Restricts(id, session.Clock.Elapsed);
 }

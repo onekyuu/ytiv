@@ -10,6 +10,7 @@ struct ProfileWindow: View {
   let bridgeReady: Bool
   let loadCalendarNames: () async throws -> [String]
   @State private var openCalendarAfterWelcome = false
+  @State private var showManual = false
   @State private var showConnection = false
   private enum RequestSheet: Identifiable, Hashable {
     case access(AccessTarget?)
@@ -111,6 +112,7 @@ struct ProfileWindow: View {
               }
             }
           }
+          Section { manualControls }
           rules(session.profile)
         }.formStyle(.grouped)
       } else {
@@ -119,15 +121,22 @@ struct ProfileWindow: View {
         } description: {
           Text(idleMessage)
         } actions: {
+          manualControls
           if monitor.access != .granted || monitor.readFailed {
-            Button("设置日历") { showConnection = true }.buttonStyle(.borderedProminent)
+            Button("设置日历") { showConnection = true }
           }
           Button("创建模式", action: library.create)
         }
       }
     }
-    .onChange(of: library.profiles) { monitor.requestRefresh() }
+    .onChange(of: library.profiles) { monitor.profilesChanged() }
     .frame(minWidth: 730, minHeight: 500)
+    .sheet(isPresented: $showManual) {
+      let choices = library.profiles.filter(\.isEnabled)
+      if let first = choices.first {
+        ManualFocusSheet(monitor: monitor, profiles: choices, initial: first.id)
+      }
+    }
     .sheet(item: $library.draft) { draft in
       ProfileEditor(
         library: library, profile: draft, editingActive: monitor.current?.profile.id == draft.id,
@@ -197,7 +206,40 @@ struct ProfileWindow: View {
     }
   }
 
+  @ViewBuilder private var manualControls: some View {
+    if let plan = monitor.manual, !monitor.isManual {
+      VStack(alignment: .leading, spacing: 6) {
+        Text(
+          "\(plan.profile.name) · \(plan.event.start.formatted(date: .abbreviated, time: .shortened)) – \(plan.event.end.formatted(date: .abbreviated, time: .shortened))"
+        )
+        Text(monitor.current == nil ? "已预约手动专注" : "日历专注优先，手动专注等待空档。")
+          .foregroundStyle(.secondary)
+        if !monitor.manualStarted {
+          Button("取消预约", action: monitor.cancelManualReservation)
+            .accessibilityIdentifier("cancelReservation")
+        }
+      }
+    } else {
+      Button {
+        showManual = true
+      } label: {
+        Label("手动专注…", systemImage: "timer")
+      }
+      .buttonStyle(.borderedProminent)
+      .accessibilityIdentifier("manualFocus")
+      .disabled(monitor.current != nil || !library.profiles.contains(where: \.isEnabled))
+      if monitor.current != nil && !monitor.isManual {
+        Text("日历专注进行中，结束后可新建手动专注。").foregroundStyle(.secondary)
+      }
+    }
+  }
+
   private var idleMessage: String {
+    if let notice = monitor.manualNotice { return notice }
+    if monitor.manual != nil { return "请保持 Ytiv 运行，退出后预约将取消。" }
+    if monitor.access == .disabled && !library.profiles.contains(where: \.isEnabled) {
+      return "请先创建或启用一个专注模式。"
+    }
     if monitor.readFailed {
       return monitor.needsReconnect ? monitor.refreshSummary : "日历读取失败，稍后将自动重试。"
     }
@@ -218,8 +260,8 @@ struct ProfileWindow: View {
           Text("\(app.name) 暂时受限")
             .font(.headline).accessibilityIdentifier("interceptedApplication")
         }
-        if app.id == FocusMonitor.chromeID && monitor.chromeDisconnected {
-          Text("Chrome 扩展已超过 10 秒未同步，网站限制可能失效。")
+        if monitor.browserRestricted(app.id) {
+          Text("\(app.name) 扩展已超过 10 秒未同步，网站限制可能失效。")
             .accessibilityIdentifier("interceptionReason")
           Button("检查连接与修复方法") { showConnection = true }
             .accessibilityIdentifier("repairChrome")

@@ -1,4 +1,4 @@
-import { nativeHost } from "./platform.js";
+import { browserFields, nativeHost } from "./platform.js";
 import { readSnapshot, validSnapshot, type Snapshot } from "./protocol.js";
 
 const heartbeatMs = 1000;
@@ -40,7 +40,7 @@ export async function connect(apply: (snapshot: Snapshot) => void) {
     chrome.extension.isAllowedIncognitoAccess((incognito) => {
       if (current !== port) return;
       try {
-        port.postMessage({ type: "sync", v: 1, incognito });
+        port.postMessage({ type: "sync", v: 1, incognito, ...browserFields() });
       } catch {
         disconnect();
       }
@@ -106,6 +106,7 @@ export function requestUnlock(
       port.postMessage({
         v: 1,
         type: "unlock",
+        ...browserFields(),
         instance: snapshot.instance,
         revision: snapshot.revision,
         host,

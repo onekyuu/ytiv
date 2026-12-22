@@ -5,22 +5,22 @@ using Ytiv.Desktop.Applications;
 
 namespace Ytiv.Desktop.Browser;
 
-internal static class ChromeProcesses
+internal sealed class ChromeProcesses(string processName, string installation)
 {
-    private static readonly HashSet<string> Installed = Locations().Select(path => AppCatalog.Identify(path))
+    private readonly HashSet<string> Installed = Locations(processName, installation).Select(path => AppCatalog.Identify(path))
         .OfType<string>().ToHashSet();
 
-    private static IEnumerable<string> Locations()
+    private static IEnumerable<string> Locations(string processName, string installation)
     {
         foreach (var root in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86,
             Environment.SpecialFolder.LocalApplicationData })
-            yield return Path.Combine(Environment.GetFolderPath(root), @"Google\Chrome\Application\chrome.exe");
+            yield return Path.Combine(Environment.GetFolderPath(root), installation, "Application", processName + ".exe");
         foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
         {
             string? path;
             try
             {
-                using var key = hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe");
+                using var key = hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\" + processName + ".exe");
                 path = (key?.GetValue("") as string)?.Trim('"');
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or
@@ -29,15 +29,15 @@ internal static class ChromeProcesses
         }
     }
 
-    internal static IEnumerable<string> Running()
+    internal IEnumerable<string> Running()
     {
         using var current = Process.GetCurrentProcess();
-        foreach (var process in Process.GetProcessesByName("chrome"))
+        foreach (var process in Process.GetProcessesByName(processName))
         {
             using (process)
             {
                 string? path;
-                try { path = process.SessionId == current.SessionId ? process.MainModule?.FileName : null; }
+                try { path = process.SessionId == current.SessionId && process.MainWindowHandle != IntPtr.Zero ? process.MainModule?.FileName : null; }
                 catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception
                     or NotSupportedException) { continue; }
                 if (path != null && AppCatalog.Identify(path) is { } id && Installed.Contains(id)) yield return id;

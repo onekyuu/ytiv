@@ -45,11 +45,15 @@ struct ForegroundApp {
     return Self(
       id: id, processID: app.processIdentifier, isHidden: app.isHidden,
       name: app.localizedName ?? id, policy: app.activationPolicy,
-      bundleURL: app.bundleURL, hide: {
+      bundleURL: app.bundleURL,
+      hide: {
         #if DEBUG
           let env = ProcessInfo.processInfo.environment
           if id == "local.ytiv.testpad", env["YTIV_UI_TEST_DIRECTORY"] != nil,
-            env["YTIV_UI_TEST_REFUSE_HIDE"] == "1" { return false }
+            env["YTIV_UI_TEST_REFUSE_HIDE"] == "1"
+          {
+            return false
+          }
         #endif
         return app.hide()
       },
@@ -138,6 +142,7 @@ final class ApplicationGuard {
     let occurrence: String?
     let profile: UUID?
     let chromeDisconnected: Bool
+    let edgeDisconnected: Bool
     let permittedApps: Set<String>
   }
 
@@ -146,7 +151,7 @@ final class ApplicationGuard {
     let policy = withObservationTracking {
       Policy(
         occurrence: monitor.current?.event.id, profile: monitor.current?.profile.id,
-        chromeDisconnected: monitor.chromeDisconnected,
+        chromeDisconnected: monitor.chromeDisconnected, edgeDisconnected: monitor.edge.restricted,
         permittedApps: Set(
           monitor.grants.keys.compactMap { target -> String? in
             guard case .application(let id) = target else { return nil }

@@ -1,18 +1,22 @@
-# Chrome 扩展
+# Chrome 和 Microsoft Edge 扩展
 
 Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受影响页面中的草稿。建议先用[临时 Chrome 配置](../../docs/macos-development.md#使用独立-chrome-配置验证连接)验证。
 
 ## Windows 与 Mac
 
-探测和长连接共用平台选择。Windows 使用 `local.ytiv.windows`，Mac 使用 `local.ytiv.mac`，其他平台不请求宿主。扩展 ID 与协议相同。探测成功只表示能通信，收到有效规则才表示当前配置正在同步。Windows 端从「Chrome」页启用或修复集成，在每个配置的 `chrome://extensions` 加载 `%LOCALAPPDATA%\Ytiv\ChromeExtension`，需要时另行授权无痕窗口。断线超过十秒，只在已识别的 Chrome 正在运行且应用允许、网站有限制时暂时切离它。重连获取新快照，桌面退出后按已知截止解除，原页面须手动返回。
+在「设置与连接 → 安装与修复浏览器扩展」分别选择 Chrome 或 Microsoft Edge。Mac 默认准备 Chrome 集成，Edge 需要手动启用。Windows 点「启用或修复集成」。在 `chrome://extensions` 或 `edge://extensions` 启用开发者模式，加载解压缩的扩展。Windows 路径为 `%LOCALAPPDATA%\Ytiv\ChromeExtension`，Mac 的路径见下节。两款浏览器共用一个目录，升级后分别重新加载。
+
+核对弹窗显示「当前配置正在同步」。每个配置都要单独加载，另行授予无痕或 InPrivate 访问权限。每个浏览器显示最近同步配置的状态。网站限制期间，已启用集成且应用规则允许的浏览器正在运行、连续超过十秒未同步时，仅临时限制掉线的浏览器。恢复同步后按当前规则执行。移除一端集成会保留另一端使用的文件。
+
+探测和持续同步使用相同宿主。Chrome 使用 `local.ytiv.mac` 或 `local.ytiv.windows`，Edge 使用 `local.ytiv.mac.edge` 或 `local.ytiv.windows.edge`。Edge 的 ping、sync 和 unlock 比原版 v1 多传 `"browser":"edge"`，Chrome 保持原消息。浏览器标识仅用于区分状态，宿主仍需校验扩展 ID。
 
 ## Mac 安装与检查
 
 1. 把 DMG 中的 Ytiv 拖到「应用程序」，推出磁盘映像后启动。应用把内置的 `Contents/Helpers/YtivHost` 注册到当前用户的 Google Chrome，并将扩展导出到 `~/Library/Application Support/Ytiv/ChromeExtension`。
-2. 在 Ytiv「设置与连接 → 安装与修复 Chrome 扩展」里点「复制文件夹路径」。在 Chrome 打开 `chrome://extensions`，启用开发者模式，点「加载未打包的扩展程序」。在文件选择窗口按 ⇧⌘G，粘贴路径并选中该文件夹。
-3. 扩展 ID 应为 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。每个配置文件都需单独加载。如需保护无痕窗口，请在扩展详情开启无痕访问。打开 Ytiv 的「设置与连接」，Chrome 扩展显示绿色「已连接」且最近同步时间持续更新时，说明至少有一个配置正在同步。无痕授权单独显示。
-4. 「未连接」表示本次启动尚未收到有效同步。「已断开」表示曾收到同步，随后连续超过 10 秒没有更新。打开 Chrome，在扩展管理页确认 Ytiv 已启用。覆盖升级后按提示重新加载扩展。若文件缺失，重启或点「修复连接」。若同名注册或扩展文件已被其他程序修改，Ytiv 会保留原内容，请先确认来源再备份处理。
-5. 在 Chrome 各配置移除扩展，然后在 Ytiv 选择「移除集成」。应用保留专注模式及停用记录，重新打开不会自动安装，可随时手动恢复。
+2. 在 Ytiv「设置与连接 → 安装与修复浏览器扩展」里点「复制文件夹路径」。选择浏览器并启用集成，在 Chrome 打开 `chrome://extensions` 或在 Edge 打开 `edge://extensions`，启用开发者模式，点「加载未打包的扩展程序」。在文件选择窗口按 ⇧⌘G，粘贴路径并选中该文件夹。
+3. 扩展 ID 应为 `kkjebfhpdhgdkgkfkbekpjmmgdfheonn`。每个配置文件都需单独加载。如需保护无痕窗口，请在扩展详情开启无痕访问。打开 Ytiv 的「设置与连接」，对应浏览器扩展显示绿色「已连接」且最近同步时间持续更新时，说明至少有一个配置正在同步。无痕授权单独显示。
+4. 「未连接」表示本次启动尚未收到有效同步。「已断开」表示曾收到同步，随后连续超过 10 秒没有更新。打开对应浏览器，在扩展管理页确认 Ytiv 已启用。覆盖升级后按提示重新加载扩展。若文件缺失，重启或点「修复连接」。若同名注册或扩展文件已被其他程序修改，Ytiv 会保留原内容，请先确认来源再备份处理。
+5. 在目标浏览器的各配置中移除扩展，然后在 Ytiv 选择「移除集成」。应用保留专注模式及停用记录，重新打开不会自动安装，可随时手动恢复。
 
 开发版仍可按[临时配置说明](../../docs/macos-development.md#使用独立-chrome-配置验证连接)使用脚本注册。早期版本若已手动注册，先在仓库根目录用 `node extensions/chrome/scripts/host.js remove "$host"` 移除原注册，`host` 须指向当时注册的绝对路径。此脚本不会移除新版应用管理的注册。
 
@@ -41,6 +45,8 @@ Ytiv 通过 Manifest V3 扩展执行网站限制。使用前请保存可能受�
 扩展忽略旧端口和同连接中的其他客户端实例、重复或乱序修订及畸形快照。断线期间沿用已知规则并自动重连，按本地截止时间处理到期。日历标题、备注、解锁理由和完整网址不经过本机协议。
 
 ## 测试
+
+在 Mac 的本目录运行 `npm run build`，指定 `CHROME_FOR_TESTING` 和 `YTIV_EDGE_EXE` 为两个浏览器的可执行文件路径，执行 `bash scripts/test-mac.sh dual`。该场景用临时配置启动手动专注，验证两边同步及关闭 Edge 后 Chrome 仍在线。
 
 在此目录执行 `npm ci`、`npm test`。Windows 使用 `npm.cmd`。下列浏览器联调脚本使用 Mac 的目录注册方式，不可直接用作 Windows 宿主验收。Windows 请使用一次性账号和独立浏览器配置，核对没有同名注册再启用，完成后仅移除本次创建的文件与注册。浏览器测试使用 Playwright Core 和 Chrome for Testing，可通过 `CHROME_FOR_TESTING` 指定本机可执行文件，或用 `npx playwright-core install chromium` 准备匹配版本。网站内容由测试本地提供。
 

@@ -9,12 +9,19 @@ final class ChromeSetup {
   }
 
   let installation: ChromeInstallation
+  private(set) var edgeSetup: ChromeSetup?
+  private weak var link: FocusMonitor.BrowserLink?
+
+  func attach(_ connection: FocusMonitor.BrowserLink) {
+    link = connection
+    if case .ready = status { connection.enabled = true } else { connection.enabled = false }
+  }
   private(set) var status: Status = .move
   var showWelcome = false
   private(set) var needsReload = false
 
-  init(app: URL, support: URL, canInstall: Bool) {
-    installation = ChromeInstallation(app: app, support: support)
+  init(app: URL, support: URL, canInstall: Bool, edge: Bool = false) {
+    installation = ChromeInstallation(app: app, support: support, edge: edge)
     guard canInstall else {
       showWelcome = true
       return
@@ -28,12 +35,18 @@ final class ChromeSetup {
       report(error)
       showWelcome = true
     }
+    if !edge {
+      let other = ChromeSetup(app: app, support: support, canInstall: true, edge: true)
+      edgeSetup = other
+      if other.showWelcome { showWelcome = true }
+    }
   }
 
   func install() {
     do {
       needsReload = try installation.install() == .updated
       status = .ready
+      link?.enabled = true
     } catch { report(error) }
   }
 
@@ -42,6 +55,7 @@ final class ChromeSetup {
       try installation.remove()
       needsReload = false
       status = .removed
+      link?.enabled = false
     } catch { report(error) }
   }
 
@@ -61,13 +75,16 @@ struct SetupGuide: View {
   var openCalendar: (() -> Void)?
   @Environment(\.dismiss) private var dismiss
   @State private var confirmRemoval = false
+  @State private var edge = false
+  private var selected: ChromeSetup { edge ? setup.edgeSetup ?? setup : setup }
+  private var browser: String { edge ? "Edge" : "Chrome" }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 14) {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
         VStack(alignment: .leading, spacing: 3) {
-          Text(openCalendar == nil ? "Chrome 安装与修复" : "欢迎使用 Ytiv").font(.title.bold())
+          Text(openCalendar == nil ? "浏览器安装与修复" : "欢迎使用 Ytiv").font(.title.bold())
           Text("Your Time Is Valuable").foregroundStyle(.secondary)
         }
       }.padding(20)
@@ -76,15 +93,27 @@ struct SetupGuide: View {
         VStack(alignment: .leading, spacing: 18) {
           if case .move = setup.status {
             Label("请先安装到「应用程序」", systemImage: "folder").font(.headline)
-            Text("退出 Ytiv，把 Ytiv.app 拖到「应用程序」，再从那里打开，以便 Chrome 始终可以找到本机宿主。")
+            Text("退出 Ytiv，把 Ytiv.app 拖到「应用程序」，再从那里打开，以便浏览器始终可以找到本机宿主。")
           } else {
             if let openCalendar {
               Label("用日历安排专注", systemImage: "calendar").font(.headline)
-              Text("到「设置与连接」开启日历联动并按提示授权。Ytiv 仅读取日程。新建模式后，日历名称或 #标签 命中时会自动开始专注。")
+              Text("可在「当前状态」直接开始或预约手动专注。也可以连接日历并开启联动，用日历名称或 #标签 自动触发专注。")
               Button("设置日历…", action: openCalendar).accessibilityIdentifier("setupCalendar")
               Divider()
             }
-            ChromeConnectionStatus(monitor: monitor, bridgeReady: bridgeReady)
+            HStack {
+              Button {
+                edge = false
+              } label: {
+                Label("Google Chrome", systemImage: edge ? "circle" : "largecircle.fill.circle")
+              }.accessibilityIdentifier("selectChrome")
+              Button {
+                edge = true
+              } label: {
+                Label("Microsoft Edge", systemImage: edge ? "largecircle.fill.circle" : "circle")
+              }.accessibilityIdentifier("selectEdge")
+            }
+            ChromeConnectionStatus(monitor: monitor, bridgeReady: bridgeReady, edge: edge)
             integration
           }
         }
@@ -100,25 +129,29 @@ struct SetupGuide: View {
       }.padding(16)
     }
     .frame(width: 550, height: 570)
-    .alert("移除 Chrome 集成？", isPresented: $confirmRemoval) {
+    .alert("移除 \(browser) 集成？", isPresented: $confirmRemoval) {
       Button("取消", role: .cancel) {}
-      Button("确认移除", role: .destructive) { setup.remove() }
+      Button("确认移除", role: .destructive) { selected.remove() }
         .accessibilityIdentifier("confirmRemoval")
     } message: {
-      Text("先在 Chrome 中移除 Ytiv 扩展。此操作移除本机宿主注册和导出的扩展文件，保留专注模式。")
+      Text("先在 \(browser) 中移除 Ytiv 扩展。保留专注模式及其他浏览器正在使用的文件。")
     }
   }
 
   @ViewBuilder private var integration: some View {
-    switch setup.status {
+    switch selected.status {
     case .move: EmptyView()
     case .ready:
-      if setup.needsReload {
-        Label("扩展已更新，请在 Chrome 扩展管理页重新加载 Ytiv。", systemImage: "arrow.clockwise")
+      if setup.needsReload || setup.edgeSetup?.needsReload == true {
+        Label("扩展已更新，请在各浏览器的扩展管理页重新加载 Ytiv。", systemImage: "arrow.clockwise")
           .foregroundStyle(.orange)
       }
-      Text("1. 在 Chrome 打开 chrome://extensions，开启「开发者模式」。").textSelection(.enabled)
-      Text("2. 选择「加载未打包的扩展程序」。复制下方路径，在选择窗口按 ⇧⌘G 粘贴并回车，选中 ChromeExtension 文件夹。")
+      Text(
+        edge
+          ? "1. 在 Edge 打开 edge://extensions，开启「开发人员模式」。"
+          : "1. 在 Chrome 打开 chrome://extensions，开启「开发者模式」。"
+      ).textSelection(.enabled)
+      Text("2. 选择「加载未打包的扩展程序」或「加载解压缩的扩展」。复制下方路径，在选择窗口按 ⇧⌘G 粘贴并回车，选中 ChromeExtension 文件夹。")
       HStack {
         Button("显示扩展文件夹") {
           NSWorkspace.shared.activateFileViewerSelecting([setup.installation.extensionDirectory])
@@ -129,18 +162,19 @@ struct SetupGuide: View {
             setup.installation.extensionDirectory.path, forType: .string)
         }
       }
-      Text("3. 每个 Chrome 配置文件都要单独加载。要保护无痕窗口，请在扩展详情开启无痕访问。启用网站限制后，断开超过 10 秒将临时限制 Chrome。")
+      Text("3. 每个配置文件都要单独加载。请在扩展详情中单独允许无痕或 InPrivate 访问。网站限制期间，超过 10 秒未同步将临时限制 \(browser)。")
       HStack {
-        Button("修复连接", action: setup.install)
+        Button("修复连接", action: selected.install)
         Button("移除集成…", role: .destructive) { confirmRemoval = true }
           .accessibilityIdentifier("removeIntegration")
       }
     case .removed:
-      Text("已移除 Chrome 集成。若要按网站限制访问，请重新安装。")
-      Button("安装 Chrome 集成", action: setup.install).accessibilityIdentifier("installIntegration")
+      Text("\(browser) 集成未启用。启用后请在浏览器中加载扩展。")
+      Button("安装 \(browser) 集成", action: selected.install).accessibilityIdentifier(
+        "installIntegration")
     case .failure(let message):
       Text(message).foregroundStyle(.red).textSelection(.enabled)
-      Button("修复连接", action: setup.install)
+      Button("修复连接", action: selected.install)
     }
   }
 }

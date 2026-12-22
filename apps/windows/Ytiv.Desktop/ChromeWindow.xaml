@@ -9,14 +9,18 @@
         <ui:Button DockPanel.Dock="Bottom" Content="完成" Appearance="Primary" Click="Dismiss" HorizontalAlignment="Right" Margin="20,12"/>
         <ScrollViewer Padding="22,0" VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <TextBlock Text="Chrome 安装与修复" Style="{StaticResource Heading}"/>
+                <TextBlock Text="浏览器安装与修复" Style="{StaticResource Heading}"/>
+                <ComboBox x:Name="Browser" AutomationProperties.Name="浏览器" SelectedIndex="0" Margin="0,12,0,0">
+                    <ComboBoxItem Content="Google Chrome"/>
+                    <ComboBoxItem Content="Microsoft Edge"/>
+                </ComboBox>
                 <TextBlock Text="1. 注册本机宿主" Style="{StaticResource Section}"/>
                 <WrapPanel>
                     <ui:Button x:Name="Repair" Icon="{ui:SymbolIcon Globe24}" Content="启用或修复集成" Click="InstallChrome"/>
                     <Button x:Name="RemoveIntegration" Margin="8,0" Content="移除集成…" Click="Remove"/>
                 </WrapPanel>
                 <StackPanel x:Name="Removal" Visibility="Collapsed">
-                    <TextBlock TextWrapping="Wrap" Margin="0,8" Text="将移除本机注册和导出文件，保留模式。请在每个 Chrome 配置中手动移除扩展。"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,8" Text="将移除此浏览器的本机注册，保留专注模式及其他浏览器使用的文件。请在各配置中手动移除扩展。"/>
                     <WrapPanel>
                         <Button x:Name="CancelRemoval" Content="取消" Click="Keep"/>
                         <ui:Button x:Name="ConfirmRemoval" Appearance="Danger" Content="确认移除" Click="InstallChrome" Margin="8,0"/>
@@ -24,13 +28,13 @@
                 </StackPanel>
                 <TextBlock x:Name="IntegrationMessage" Margin="0,8,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 <TextBlock Text="2. 加载扩展" Style="{StaticResource Section}"/>
-                <TextBlock TextWrapping="Wrap" Text="在 Chrome 打开 chrome://extensions，开启「开发者模式」。选择「加载未打包的扩展程序」，粘贴文件夹路径。更新后请重新加载 Ytiv。"/>
+                <TextBlock TextWrapping="Wrap" x:Name="Instructions"/>
                 <WrapPanel Margin="0,10">
                     <Button x:Name="ShowFolder" Content="显示扩展文件夹" Click="Folder"/>
                     <Button x:Name="CopyPath" Margin="8,0,0,0" Content="复制文件夹路径" Click="Folder"/>
                 </WrapPanel>
                 <TextBlock Text="3. 检查连接" Style="{StaticResource Section}"/>
-                <TextBlock TextWrapping="Wrap" Text="每个配置文件都要单独加载，在扩展详情中允许无痕访问。网站限制期间超过 10 秒未同步，Chrome 可能暂时受限。"/>
+                <TextBlock TextWrapping="Wrap" x:Name="CoverageHint"/>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

@@ -1,4 +1,5 @@
 {
+  "edgeSync": {"v":1,"type":"sync","browser":"edge","incognito":true},
   "sync": {"v":1,"type":"sync","incognito":false},
   "state": {
     "v":1,"type":"state","instance":"client-A","revision":1,

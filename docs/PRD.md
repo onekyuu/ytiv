@@ -10,6 +10,8 @@ Ytiv 根据 Apple 日历中的日程，在指定时段自动限制 Mac 应用和
 
 后续[原生 CalDAV](../openspec/changes/add-native-caldav/specs/native-caldav/spec.md)让 Mac 和 Windows 直接只读连接兼容服务。每台设备同时调度一个来源，用户可以切回已保存的连接。
 
+后续[手动专注](../openspec/changes/add-manual-focus/specs/manual-focus/spec.md)允许空闲时立即开始或预约一次，拒绝已知的日历专注冲突。创建后日历临时变化时，日历专注优先，原结束时间不变。[Edge 支持](../openspec/changes/add-edge-support/specs/edge-support/spec.md)使两端可以用同一份扩展保护 Chrome 和 Edge，分别显示同步状态和处理断线。
+
 ## 1. 核心使用场景
 
 以「日语面试」为例，用户可以这样配置一个专注模式。以下配置和日程时间均为示例。

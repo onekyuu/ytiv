@@ -13,7 +13,7 @@ struct EndSessionSheet: View {
     VStack(alignment: .leading, spacing: 16) {
       Label("提前结束本次专注", systemImage: "stop.circle").font(.title2.bold())
       Text(title).font(.headline).lineLimit(2)
-      Text("只跳过本次日程，不修改日历。若有其他匹配的日程，将自动切换。")
+      Text(monitor.isManual ? "只结束本次手动专注，不改变日历设置。" : "只跳过本次日程，不修改日历。其他匹配的日程或仍有效的手动专注会接替。")
         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       if waiting {
         ProgressView(

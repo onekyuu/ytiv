@@ -142,7 +142,7 @@ public partial class SettingsWindow : DesktopWindow
 
     private void Chrome(object sender, RoutedEventArgs e)
     {
-        var chrome = new ChromeWindow(main.Integration);
+        var chrome = new ChromeWindow(main.Integration, main.EdgeIntegration);
         Present(chrome, sender);
         chrome.Closed += (_, _) => Refresh();
     }

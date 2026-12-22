@@ -1,0 +1,36 @@
+<local:DesktopWindow x:Class="Ytiv.Desktop.ManualFocusWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:Ytiv.Desktop"
+    Title="Ytiv" Width="460" Height="475" MinWidth="380" MinHeight="300">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="Ytiv" Height="36"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20,12">
+            <Button Content="取消" Click="Dismiss" Margin="0,0,8,0"/>
+            <ui:Button x:Name="ConfirmManual" Appearance="Primary" IsDefault="True" Click="Confirm"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="22,0">
+            <StackPanel>
+                <TextBlock Text="手动专注" Style="{StaticResource Heading}"/>
+                <Label Target="{Binding ElementName=Mode}" Content="专注模式"/>
+                <ComboBox x:Name="Mode" DisplayMemberPath="Name" AutomationProperties.Name="专注模式"/>
+                <WrapPanel Margin="0,16,0,8">
+                    <RadioButton Content="立即开始" IsChecked="True" Margin="0,0,24,0"/>
+                    <RadioButton x:Name="Scheduled" Content="指定时间"/>
+                </WrapPanel>
+                <WrapPanel x:Name="When">
+                    <DatePicker x:Name="Day" Width="174" AutomationProperties.Name="开始日期"/>
+                    <ui:TextBox x:Name="StartTime" Width="110" Margin="8,0,0,0"
+                                PlaceholderText="HH:mm" AutomationProperties.Name="开始时间（24 小时制）"/>
+                </WrapPanel>
+                <Label Target="{Binding ElementName=Minutes}" Content="时长（分钟）"/>
+                <ui:TextBox x:Name="Minutes" Text="25" AutomationProperties.Name="时长（分钟）"/>
+                <TextBlock x:Name="EndPreview" Margin="0,14,0,4" FontWeight="SemiBold"/>
+                <TextBlock Style="{StaticResource Hint}" Text="请保持 Ytiv 运行。新出现的日历专注优先，手动专注不顺延。"/>
+                <TextBlock x:Name="Issue" Margin="0,8,0,0" TextWrapping="Wrap"
+                    Foreground="{DynamicResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Assertive"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</local:DesktopWindow>

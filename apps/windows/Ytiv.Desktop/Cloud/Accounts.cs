@@ -21,7 +21,7 @@ public sealed class Accounts
             (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })));
     }
 
-    public bool CanConnect(Source source) => source == Source.Google && google != null;
+    public bool CanConnect(Source source) => source == Source.CalDAV || source == Source.Google && google != null;
 
     public async Task<Access> Login(Source source, CancellationToken ct)
     {
@@ -32,6 +32,9 @@ public sealed class Accounts
 
     public Task<Access> Silent(Source source, byte[] cache, bool force, CancellationToken ct) => source switch
     {
+        Source.CalDAV when !force => Task.FromResult(new Access("", cache)),
+        Source.CalDAV => throw new ReconnectException(),
+        Source.Google when cache is [0, ..] => throw new ReconnectException(),
         Source.Google => (google ?? throw new MissingClientException()).Silent(cache, force, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(source))
     };

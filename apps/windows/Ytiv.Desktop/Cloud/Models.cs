@@ -28,7 +28,7 @@ internal static class Fields
             ? value.GetString() : null;
 }
 
-public enum Source { Google = 0 }
+public enum Source { Google = 0, CalDAV = 3 }
 public sealed record Resource(string Id, string Name);
 public sealed record Connection(Source Source, Guid Id, Resource[] Resources)
 {

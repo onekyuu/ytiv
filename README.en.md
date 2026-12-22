@@ -10,9 +10,9 @@ Ytiv is a desktop app for macOS and Windows that switches focus modes based on y
 > [!NOTE]
 > **Privacy**
 >
-> Ytiv matches events and restricts apps and websites locally, even when you're offline. It never uploads your personal information, calendar entries, browsing history, or reasons for requesting access to the developer.
+> Ytiv matches events and restricts apps and websites on your device. It never uploads your personal information, calendar entries, browsing history, or reasons for requesting access to the developer.
 >
-> If you connect Google Calendar, Ytiv contacts Google to authorize the connection and read your events. The Windows installer also asks for your permission before downloading the required .NET runtime.
+> If you connect Google Calendar, Ytiv contacts Google to authorize the connection and read your events. For CalDAV, Ytiv connects directly to the server you specify over HTTPS. The Windows installer also asks for your permission before downloading the required .NET runtime.
 
 ## Features
 
@@ -65,13 +65,25 @@ To restrict websites, [install the Chrome extension](extensions/chrome/README.md
 | Source | How to connect |
 | --- | --- |
 | Apple Calendar (macOS only) | Grant Full Calendar Access in macOS. Ytiv only reads events. |
-| Google Calendar | Open Google Calendar in Settings & Connections, authorize access in your browser, and select the calendars to read. |
+| Google Calendar | Choose Google under **Choose Calendar Source**, authorize access in your browser, select your calendars, and confirm. |
+| CalDAV | Connect directly with your provider’s HTTPS address, username, and app password. [See the WPS Calendar example](#connect-wps-calendar-via-caldav). |
 
 Starting with v0.6.1, official installers include the Google desktop client configuration for each platform. You don't need a developer account or a JSON file. If v0.6.0 returned HTTP 400 after sign-in, upgrade and authorize Google Calendar again. If you're building from source, see the [Mac configuration guide](apps/macos/README.md#云端日历开发配置) or [Windows configuration guide](docs/windows-development.md#6-接入云端日程).
 
-On Mac, you can switch between Apple Calendar and Google Calendar. Windows uses Google Calendar. If you were using a calendar source that has since been removed, automatic focus pauses after the upgrade. Select a supported calendar and turn automatic focus back on.
+Each device uses one source at a time. Switching sources preserves your other connections and calendar selections.
 
-Ytiv matches titles and notes locally and never sends them to Chrome. macOS stores cloud tokens in Keychain. Windows protects credentials with DPAPI under the current user account.
+Ytiv matches titles and notes locally and never sends them to Chrome. macOS stores calendar credentials in Keychain. Windows protects credentials with DPAPI under the current user account.
+
+### Connect WPS Calendar via CalDAV
+
+1. **Generate credentials.** Sign in to [WPS Calendar](https://365.kdocs.cn/rili/) on your computer. Open **… → Settings** (设置) in the upper right and scroll down to **CalDAV settings** (CalDAV 设置). Choose a device if prompted, then click **Generate** (生成). Keep the server address, username, and password on screen.
+2. **Connect Ytiv.** Go to **Settings & Connections → Choose Calendar Source → CalDAV** (设置与连接 → 选择日历来源 → CalDAV). Copy the three values into **Server** (服务器), **Username** (用户名), and **App password** (专用密码). Use the full HTTPS address shown by WPS, such as `https://caldav.wps.cn`. Never enter your WPS sign-in password.
+3. **Select calendars.** Click **测试连接并读取日历** on macOS or **连接并读取目录** on Windows to load the list. Select your calendars and click **确认使用** to confirm. In Settings, enable automatic focus with **按 CalDAV 自动专注** on macOS or **按日历自动专注** on Windows.
+4. **Test the connection.** Add the tag `#write` to an enabled mode. In one of the selected WPS calendars, create an event called “Write report #write” that starts soon and has an end time. Click **Refresh now** (立即刷新) in Ytiv. Check that the refresh succeeds and the mode starts when the event begins.
+
+Ytiv connects directly to WPS with read-only access. It fetches events in progress and those starting in the next seven days. You can skip Apple Calendar setup. Ytiv does not import past events. Recurring events require the server to return individual occurrences. See [CalDAV troubleshooting](docs/usage.md#直连-caldav-日历).
+
+With automatic focus enabled, Ytiv normally refreshes CalDAV events **every minute** and Google Calendar events **every 5 minutes**. It caches CalDAV calendar addresses in memory for up to 5 minutes. If you stay offline, expired calendar data cannot start a new session. An active session ends no later than ten minutes after the last successful refresh.
 
 The [macOS user guide](docs/usage.md) covers calendar refreshes, offline behavior, temporary access, and reconnecting a calendar.
 
@@ -97,7 +109,7 @@ The built app is at `apps/macos/build/Build/Products/Debug/Ytiv.app`. See the [m
 ## Project structure
 
 - The [macOS app](apps/macos/README.md) contains the SwiftUI interface, calendar integration, app restrictions, and Native Messaging host.
-- The [Windows app](apps/windows/) contains the WPF interface, focus rules, Google Calendar integration, and Native Messaging host.
+- The [Windows app](apps/windows/) contains the WPF interface, focus rules, Google Calendar and CalDAV integration, and Native Messaging host.
 - [FocusCore](packages/FocusCore/README.md) handles event matching, mode selection, and temporary access on macOS.
 - The [Chrome extension](extensions/chrome/README.md) restricts websites and communicates with the desktop app through Native Messaging.
 - [Test fixtures](fixtures/README.md) provide shared examples of calendar events, domains, and messages.

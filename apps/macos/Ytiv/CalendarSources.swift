@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum CalendarSource: String, Codable, CaseIterable {
-  case apple, google
+  case apple, google, caldav
 }
 
 struct CalendarConnection: Codable, Equatable {
@@ -32,7 +32,7 @@ final class CalendarSources {
       }
       for (name, connection) in connections {
         let ids = connection.resourceIDs
-        guard name == CalendarSource.google.rawValue,
+        guard name == CalendarSource.google.rawValue || name == CalendarSource.caldav.rawValue,
           !ids.isEmpty,
           ids.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
           Set(ids).count == ids.count
@@ -53,7 +53,7 @@ final class CalendarSources {
 
   var selectedSource: CalendarSource? { configuration.selectedSource.flatMap(CalendarSource.init) }
   var enabled: Bool { configuration.enabled }
-  var appleEnabled: Bool { selectedSource == .apple && enabled }
+  var activeSource: CalendarSource? { enabled ? selectedSource : nil }
 
   init(
     directory: URL, defaults: UserDefaults = .standard,
@@ -106,6 +106,16 @@ final class CalendarSources {
 
   func connection(for source: CalendarSource) -> CalendarConnection? {
     configuration.connections[source.rawValue]
+  }
+
+  func calDAVAccount() async throws -> CalDAVAccount {
+    guard let saved = connection(for: .caldav) else {
+      throw CalendarCredentialError.reconnectRequired
+    }
+    let account = try await credentials.calDAVAccount(for: saved.id)
+    try Task.checkCancellation()
+    guard saved == connection(for: .caldav) else { throw CalendarCredentialError.superseded }
+    return account
   }
 
   func accessToken(
@@ -170,8 +180,13 @@ final class CalendarSources {
     _ source: CalendarSource, token: CalendarToken, resourceIDs: [String]
   ) async throws {
     guard staging == nil else { throw AuthorizationFailure.busy }
-    guard source == .google, token.expiresAt != nil, token.refreshToken?.isEmpty == false
-    else {
+    let google =
+      source == .google && token.calDAV == nil && token.expiresAt != nil
+      && token.refreshToken?.isEmpty == false
+    let dav =
+      source == .caldav && token.calDAV != nil && token.accessToken.isEmpty
+      && token.refreshToken == nil
+    guard google || dav else {
       throw CalendarCredentialError.reconnectRequired
     }
     let originalRevision = revision

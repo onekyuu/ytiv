@@ -8,6 +8,8 @@ Ytiv 根据 Apple 日历中的日程，在指定时段自动限制 Mac 应用和
 
 本文描述第一版的目标行为和验收场景。
 
+后续[原生 CalDAV](../openspec/changes/add-native-caldav/specs/native-caldav/spec.md)让 Mac 和 Windows 直接只读连接兼容服务。每台设备同时调度一个来源，用户可以切回已保存的连接。
+
 ## 1. 核心使用场景
 
 以「日语面试」为例，用户可以这样配置一个专注模式。以下配置和日程时间均为示例。

@@ -16,7 +16,7 @@ import Observation
   private(set) var issue: String?
 
   var access: CalendarAccess {
-    guard sources.enabled, let source = sources.selectedSource else { return .disabled }
+    guard let source = sources.activeSource else { return .disabled }
     if source == .apple { return .system }
     return sources.connection(for: source) == nil ? .disabled : .granted
   }
@@ -29,7 +29,7 @@ import Observation
   }
 
   func events(at now: Date) async throws -> [FocusEvent] {
-    guard sources.enabled, let source = sources.selectedSource else { return [] }
+    guard let source = sources.activeSource else { return [] }
     let revision = sources.revision
     do {
       let result: [FocusEvent]
@@ -53,5 +53,8 @@ import Observation
     }
   }
 
-  func reset() { issue = nil }
+  func reset() {
+    issue = nil
+    cloud.clearDirectory()
+  }
 }

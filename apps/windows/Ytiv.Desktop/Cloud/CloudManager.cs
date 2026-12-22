@@ -9,6 +9,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
 {
     private CancellationTokenSource? pending;
     private TimeSpan next;
+    private (Guid Id, TimeSpan Until, CalDavClient.DirectorySnapshot Directory)? davCache;
     private readonly Dictionary<Guid, TimeSpan> waits = [];
     private TimeSpan Retry => Current is { } c ? waits.GetValueOrDefault(c.Id) : default;
     private TimeSpan? expires;
@@ -46,6 +47,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
 
     private void Reset()
     {
+        davCache = null;
         var old = pending;
         pending = null;
         old?.Cancel();
@@ -86,10 +88,30 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
             var all = new List<FocusEvent>();
             var replayed = false;
             var unavailable = false;
-            foreach (var resource in choice.Resources)
+            using var dav = choice.Source == Source.CalDAV ? reader.OpenCalDav(access) : null;
+            var selected = choice.Resources;
+            var directoryUntil = Clock.Elapsed.Add(TimeSpan.FromMinutes(5));
+            if (dav != null)
+            {
+                if (davCache is { } cached && cached.Id == choice.Id && Clock.Elapsed < cached.Until)
+                {
+                    dav.Directory = cached.Directory;
+                    directoryUntil = cached.Until;
+                }
+                var calendars = await dav.Calendars(ct);
+                var ids = selected.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+                selected = calendars.Where(r => ids.Contains(r.Id)).ToArray();
+                unavailable = selected.Length != ids.Count;
+            }
+            foreach (var resource in selected)
             {
                 try
                 {
+                    if (dav != null)
+                    {
+                        all.AddRange(await dav.Events(resource, choice.Id, from, ct));
+                        continue;
+                    }
                     try { all.AddRange(await reader.Read(choice, resource, access.Token, from, ct)); }
                     catch (ReconnectException) when (!replayed)
                     {
@@ -102,6 +124,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
             }
             if (ct.IsCancellationRequested || choice != Current || !session.Settings.LinkEnabled) return;
             if (unavailable && all.Count == 0) throw new ReselectException();
+            davCache = !unavailable && dav?.Directory is { } directory ? (choice.Id, directoryUntil, directory) : null;
             LastSuccess = Clock.UtcNow;
             expires = Clock.Elapsed.Add(TimeSpan.FromMinutes(10));
             waits.Remove(choice.Id);
@@ -113,6 +136,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
         catch (Exception ex)
         {
             if (ct.IsCancellationRequested) return;
+            davCache = null;
             if (ex is MissingClientException or ReconnectException or FileNotFoundException or DirectoryNotFoundException or
                 System.Security.Cryptography.CryptographicException)
             {
@@ -147,7 +171,8 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
         {
             if (pending == request)
             {
-                next = Retry > Clock.Elapsed ? Retry : Clock.Elapsed.Add(TimeSpan.FromMinutes(5));
+                var interval = TimeSpan.FromMinutes(choice.Source == Source.CalDAV ? 1 : 5);
+                next = Retry > Clock.Elapsed ? Retry : Clock.Elapsed.Add(interval);
                 pending = null;
             }
         }
@@ -239,6 +264,7 @@ public sealed partial class CloudManager(DesktopSession session, CredentialVault
         if (old != null && old.Id != choice.Id) waits.Remove(old.Id);
         if (started && reselecting)
         {
+            davCache = null;
             revoked = false;
             Wake();
         }

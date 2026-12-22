@@ -11,6 +11,7 @@ public partial class SourceWindow : DesktopWindow
     private readonly Func<Source, CancellationToken, Task<Access>>? signIn;
     private CancellationTokenSource? editing;
     private Draft? draft;
+    private Source Selected => (Source)Provider.SelectedItem;
 
     internal SourceWindow(CloudManager? manager, Func<Source, CancellationToken, Task<Access>>? login,
         Func<Source, bool>? canConnect)
@@ -20,12 +21,16 @@ public partial class SourceWindow : DesktopWindow
         signIn = login;
         InitializeComponent();
         Title = "Ytiv";
-        Current.Text = cloud?.Current == null ? "尚未连接 Google 日历。" : "确认使用前，当前选择继续生效。";
+        Provider.ItemsSource = Enum.GetValues<Source>();
+        Provider.SelectedItem = cloud?.Current?.Source ?? Source.Google;
+        Provider.SelectionChanged += (_, _) => ResetEditor();
+        Current.Text = cloud?.Current == null ? "尚未连接日历。" : $"确认使用前，当前来源 {cloud.Current.Source} 继续生效。";
         Closed += (_, _) =>
         {
             editing?.Cancel();
             editing?.Dispose();
             draft = null;
+            DavPassword.Clear();
         };
         ResetEditor();
     }
@@ -33,10 +38,12 @@ public partial class SourceWindow : DesktopWindow
     private void CheckConnection()
     {
         LoadCatalog.IsEnabled = cloud != null &&
-            (cloud.Find(Source.Google) != null || canConnect?.Invoke(Source.Google) != false);
+            (Selected == Source.CalDAV || cloud.Find(Selected) != null || canConnect?.Invoke(Selected) != false);
     }
 
-    private void ResetEditor()
+    private void Replace(object sender, RoutedEventArgs e) => ResetEditor(replace: true);
+
+    private void ResetEditor(bool replace = false)
     {
         editing?.Cancel();
         editing?.Dispose();
@@ -46,12 +53,18 @@ public partial class SourceWindow : DesktopWindow
         Catalog.Visibility = Visibility.Collapsed;
         ResourcesList.ItemsSource = null;
         ApplySource.IsEnabled = false;
-        var old = cloud?.Find(Source.Google);
+        var old = cloud?.Find(Selected);
+        DavPassword.Clear();
+        var dav = Selected == Source.CalDAV;
+        DavInterval.Visibility = dav ? Visibility.Visible : Visibility.Collapsed;
+        DavForm.IsEnabled = true;
+        DavForm.Visibility = dav && (old == null || replace) ? Visibility.Visible : Visibility.Collapsed;
+        ReplaceCredentials.Visibility = dav && old != null && !replace ? Visibility.Visible : Visibility.Collapsed;
         CheckConnection();
         DisconnectSource.IsEnabled = old != null;
-        LoadCatalog.Content = old == null ? "连接并读取目录" : "复用授权并修改选择";
-        SourceNotice.Text = old == null ? "仅申请读取权限。" : "将核对目录并勾选已保存的日历。";
-        if (!LoadCatalog.IsEnabled)
+        LoadCatalog.Content = old == null || replace ? "连接并读取目录" : "复用授权并修改选择";
+        SourceNotice.Text = old == null || replace ? "只读访问。确认后在本机保护凭据。" : "将核对目录并勾选已保存的日历。";
+        if (!dav && !LoadCatalog.IsEnabled)
             SourceNotice.Text = "Google 客户端授权配置不完整，请检查本机覆盖设置或安装已配置的版本。";
     }
 
@@ -67,7 +80,10 @@ public partial class SourceWindow : DesktopWindow
             {
                 MissingClientException => error.Message,
                 OperationCanceledException => "操作取消或超时，原选择保留。",
+                ReconnectException when Selected == Source.CalDAV => "请重新填写 CalDAV 地址、用户名和专用密码。",
                 ReconnectException => "请重新连接 Google 日历。",
+                ArgumentException when Selected == Source.CalDAV => "请检查 HTTPS 服务器地址、用户名和专用密码。",
+                InvalidOperationException when Selected == Source.CalDAV => "CalDAV 响应不完整，请检查地址和服务兼容性。",
                 ReselectException => "请检查访问权限和所选日历。",
                 System.IO.IOException or UnauthorizedAccessException => "请检查配置目录、文件占用及凭据权限。",
                 _ => "操作未完成，请检查网络及日历授权后重试。"
@@ -78,14 +94,33 @@ public partial class SourceWindow : DesktopWindow
     private async void LoadSource(object sender, RoutedEventArgs e)
     {
         if (cloud == null) return;
-        ResetEditor();
+        var source = Selected;
         var request = editing;
+        var entering = DavForm.Visibility == Visibility.Visible;
+        draft = null;
+        ApplySource.IsEnabled = false;
+        Catalog.Visibility = Visibility.Collapsed;
+        DisconnectPrompt.Visibility = Visibility.Collapsed;
         await Edit(async ct =>
         {
             LoadCatalog.IsEnabled = false;
+            DavForm.IsEnabled = false;
             SourceNotice.Text = "正在验证连接并读取目录…";
-            var result = await cloud.Prepare(Source.Google, token => signIn!(Source.Google, token), ct);
+            Task<Access> Login(CancellationToken token)
+            {
+                if (source == Source.Google) return signIn!(source, token);
+                if (!entering) throw new ReconnectException();
+                var account = new CalDavAccount(DavServer.Text, DavUsername.Text, DavPassword.Password);
+                return Task.FromResult(account.Authorize());
+            }
+            var result = await cloud.Prepare(source, Login, ct, replace: entering);
             ct.ThrowIfCancellationRequested();
+            if (source == Source.CalDAV)
+            {
+                DavPassword.Clear();
+                DavForm.Visibility = Visibility.Collapsed;
+                ReplaceCredentials.Visibility = Visibility.Visible;
+            }
             draft = result;
             Catalog.Visibility = Visibility.Visible;
             ResourcesList.ItemsSource = result.Available;
@@ -94,7 +129,11 @@ public partial class SourceWindow : DesktopWindow
             foreach (var resource in result.Available.Where(r => result.Previous?.Resources.Any(p => p.Id == r.Id) == true))
                 ResourcesList.SelectedItems.Add(resource);
         });
-        if (IsVisible && editing == request) CheckConnection();
+        if (IsVisible && editing == request)
+        {
+            DavForm.IsEnabled = true;
+            if (draft == null || source == Source.Google) CheckConnection();
+        }
     }
 
     private void ResourceChanged(object sender, SelectionChangedEventArgs e) =>
@@ -118,14 +157,15 @@ public partial class SourceWindow : DesktopWindow
         ResetEditor();
         if (sender == DisconnectSource)
         {
-            DisconnectWarning.Text = "断开 Google 日历将移除本机授权和选择，并关闭自动专注。";
+            DisconnectWarning.Text = $"断开 {Selected} 将移除本机授权和选择。" +
+                (cloud?.Current?.Source == Selected ? "自动专注也将关闭。" : "");
             DisconnectPrompt.Visibility = Visibility.Visible;
             KeepSource.Focus();
             return;
         }
         await Edit(_ =>
         {
-            cloud!.Disconnect(Source.Google);
+            cloud!.Disconnect(Selected);
             Close();
             return Task.CompletedTask;
         });

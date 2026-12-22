@@ -337,7 +337,7 @@ public partial class MainWindow : DesktopWindow
             var settings = session.Settings;
             var message = "当前没有匹配的日程。可用日历名称或 #标签 设置触发条件。";
             if (!settings.LinkEnabled) message = "开启日历联动，让日程自动切换专注模式。";
-            else if (settings.Calendars?.Active == null) message = "请先连接 Google 日历。";
+            else if (settings.Calendars?.Active == null) message = "请先连接日历。";
             else if (cloud is { LastSuccess: null } || cloud?.HasIssue == true) message = cloud.Status;
             IdleMessage.Text = message;
             IdleSettings.Visibility = !settings.LinkEnabled || settings.Calendars?.Active == null ||

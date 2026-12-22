@@ -1,11 +1,32 @@
 import FocusCore
 import Foundation
 
+private protocol CloudCalendar {
+  func calendars() async throws -> [CalendarResource]
+  func events(in resource: CalendarResource, connectionID: UUID, window: CalendarWindow)
+    async throws -> [FocusEvent]
+}
+
+extension CalendarAPI: CloudCalendar {
+  func calendars() async throws -> [CalendarResource] {
+    try await GoogleCalendar(api: self).calendars()
+  }
+
+  func events(in resource: CalendarResource, connectionID: UUID, window: CalendarWindow)
+    async throws -> [FocusEvent]
+  {
+    let scoped = CalendarAPI(http: http, token: token)
+    return try await GoogleCalendar(api: scoped).events(
+      in: resource, connectionID: connectionID, window: window)
+  }
+}
+extension CalDAVClient: CloudCalendar {}
+
 @MainActor
 final class CloudCalendarFeed {
   struct Selection {
     let source: CalendarSource
-    fileprivate let token: CalendarToken
+    fileprivate let token: CalendarToken?
     let resources: [CalendarResource]
     fileprivate var existing: CalendarConnection?
   }
@@ -13,14 +34,29 @@ final class CloudCalendarFeed {
   private let sources: CalendarSources
   private let http: any CalendarTransport
   private let client: CalendarOAuth.Client?
+  private let davProtocol: URLProtocol.Type?
+  private static let directoryLifetime: TimeInterval = 5 * 60
+  private var davCache: (revision: Int, fetched: Date, directory: CalDAVClient.Directory)?
+
+  func clearDirectory() { davCache = nil }
 
   init(
     sources: CalendarSources, http: any CalendarTransport = CalendarHTTP(),
-    client: CalendarOAuth.Client? = CalendarOAuth.configuredClient
+    client: CalendarOAuth.Client? = CalendarOAuth.configuredClient,
+    davProtocol: URLProtocol.Type? = nil
   ) {
     self.sources = sources
     self.http = http
     self.client = client
+    self.davProtocol = davProtocol
+  }
+
+  func prepareCalDAV(_ account: CalDAVAccount) async throws -> Selection {
+    let provider = CalDAVClient(account: account, protocolClass: davProtocol)
+    let resources = try await provider.calendars()
+    try Task.checkCancellation()
+    return Selection(
+      source: .caldav, token: CalendarToken(accessToken: "", calDAV: account), resources: resources)
   }
 
   private let session = CalendarAuthorization()
@@ -45,11 +81,9 @@ final class CloudCalendarFeed {
     guard let saved = sources.connection(for: source) else {
       throw CalendarAPIError.missingResource
     }
-    return try await readSaved(source) { api in
-      let choices = try await GoogleCalendar(api: api).calendars()
-      return Selection(
-        source: source, token: CalendarToken(accessToken: api.token), resources: choices,
-        existing: saved)
+    return try await readSaved(source) { provider in
+      let choices = try await provider.calendars()
+      return Selection(source: source, token: nil, resources: choices, existing: saved)
     }
   }
 
@@ -60,8 +94,10 @@ final class CloudCalendarFeed {
     try Task.checkCancellation()
     if let existing = candidate.existing {
       try sources.update(candidate.source, existing: existing, resourceIDs: resourceIDs)
+    } else if let token = candidate.token {
+      try await sources.connect(candidate.source, token: token, resourceIDs: resourceIDs)
     } else {
-      try await sources.connect(candidate.source, token: candidate.token, resourceIDs: resourceIDs)
+      throw CalendarCredentialError.superseded
     }
     if let confirmed = sources.connection(for: candidate.source) {
       sources.remember(candidate.resources, for: candidate.source, connection: confirmed)
@@ -81,7 +117,7 @@ final class CloudCalendarFeed {
 
   // A catalog lookup or a quick switch back must respect the same server wait as polling.
   private func readSaved<T>(
-    _ source: CalendarSource, operation: @MainActor (CalendarAPI) async throws -> T
+    _ source: CalendarSource, operation: @MainActor (any CloudCalendar) async throws -> T
   ) async throws -> T {
     guard let connection = sources.connection(for: source) else {
       throw CalendarAPIError.missingResource
@@ -102,18 +138,24 @@ final class CloudCalendarFeed {
   }
 
   private func authenticatedRead<T>(
-    _ source: CalendarSource, operation: @MainActor (CalendarAPI) async throws -> T
+    _ source: CalendarSource, operation: @MainActor (any CloudCalendar) async throws -> T
   ) async throws -> T {
     let revision = sources.revision
-    let api = try await savedAPI(source)
     let value: T
-    do {
-      value = try await operation(api)
-    } catch CalendarCredentialError.reconnectRequired {
-      try Task.checkCancellation()
+    if source == .caldav {
+      let account = try await sources.calDAVAccount()
       guard revision == sources.revision else { throw CalendarCredentialError.superseded }
-      let fresh = try await savedAPI(source, rejecting: api.token)
-      value = try await operation(fresh)
+      value = try await operation(CalDAVClient(account: account, protocolClass: davProtocol))
+    } else {
+      let api = try await savedAPI(source)
+      do {
+        value = try await operation(api)
+      } catch CalendarCredentialError.reconnectRequired {
+        try Task.checkCancellation()
+        guard revision == sources.revision else { throw CalendarCredentialError.superseded }
+        let fresh = try await savedAPI(source, rejecting: api.token)
+        value = try await operation(fresh)
+      }
     }
     try Task.checkCancellation()
     guard revision == sources.revision else { throw CalendarCredentialError.superseded }
@@ -124,8 +166,8 @@ final class CloudCalendarFeed {
     guard let connection = sources.connection(for: source) else {
       throw CalendarAPIError.missingResource
     }
-    return try await readSaved(source) { api in
-      let all = try await GoogleCalendar(api: api).calendars()
+    return try await readSaved(source) { provider in
+      let all = try await provider.calendars()
       let selected = all.filter { connection.resourceIDs.contains($0.id) }
       guard !selected.isEmpty else { throw CalendarAPIError.missingResource }
       return selected
@@ -153,30 +195,44 @@ final class CloudCalendarFeed {
   }
 
   func events(at now: Date) async throws -> [FocusEvent] {
-    guard sources.enabled, let source = sources.selectedSource, source != .apple,
+    guard let source = sources.activeSource, source != .apple,
       let connection = sources.connection(for: source)
     else { return [] }
     let revision = sources.revision
     let window = CalendarWindow(start: now)
+    let cached = davCache.flatMap { entry in
+      let age = now.timeIntervalSince(entry.fetched)
+      return entry.revision == revision && (0..<Self.directoryLifetime).contains(age) ? entry : nil
+    }
+    // Restore the directory only after a complete read, keeping its original discovery time.
+    davCache = nil
+    var discovered: CalDAVClient.Directory?
     let result: (resources: [CalendarResource], events: [FocusEvent]) = try await readSaved(source)
-    { api in
-      let resources = try await GoogleCalendar(api: api).calendars()
+    { provider in
+      let dav = provider as? CalDAVClient
+      dav?.directory = cached?.directory
+      let resources = try await provider.calendars()
+      discovered = dav?.directory
       var readable: [CalendarResource] = []
       var events: [FocusEvent] = []
       for resource in resources where connection.resourceIDs.contains(resource.id) {
         try Task.checkCancellation()
         guard revision == sources.revision else { throw CalendarCredentialError.superseded }
-        let scoped = CalendarAPI(http: http, token: api.token)
         do {
-          events += try await GoogleCalendar(api: scoped).events(
+          events += try await provider.events(
             in: resource, connectionID: connection.id, window: window)
           readable.append(resource)
-        } catch CalendarAPIError.missingResource { continue } catch CalendarAPIError.http(403) {
+        } catch CalendarAPIError.missingResource { continue } catch CalendarAPIError.http(let code)
+          where [403, 404, 410].contains(code)
+        {
           continue
         }
       }
       guard !readable.isEmpty else { throw CalendarAPIError.missingResource }
       return (readable, events)
+    }
+    if let discovered, result.resources.count == connection.resourceIDs.count {
+      davCache = (revision, cached?.fetched ?? now, discovered)
     }
     sources.remember(result.resources, for: source, connection: connection)
     resourceWarning =

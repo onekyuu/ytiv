@@ -79,7 +79,7 @@ struct SetupGuide: View {
             Text("退出 Ytiv，把 Ytiv.app 拖到「应用程序」，再从那里打开，以便 Chrome 始终可以找到本机宿主。")
           } else {
             if let openCalendar {
-              Label("用 Apple 日历安排专注", systemImage: "calendar").font(.headline)
+              Label("用日历安排专注", systemImage: "calendar").font(.headline)
               Text("到「设置与连接」开启日历联动并按提示授权。Ytiv 仅读取日程。新建模式后，日历名称或 #标签 命中时会自动开始专注。")
               Button("设置日历…", action: openCalendar).accessibilityIdentifier("setupCalendar")
               Divider()

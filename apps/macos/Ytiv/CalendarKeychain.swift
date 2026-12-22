@@ -6,6 +6,7 @@ struct CalendarToken: Codable, Equatable, Sendable {
   var refreshToken: String?
   var expiresAt: Date?
   var requiresAuthorization = false
+  var calDAV: CalDAVAccount?
 }
 
 protocol CalendarSecretStore: Sendable {

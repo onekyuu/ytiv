@@ -5,6 +5,7 @@ extension CalendarSource {
     switch self {
     case .apple: return "Apple 日历"
     case .google: return "Google Calendar"
+    case .caldav: return "CalDAV"
     }
   }
 }
@@ -18,12 +19,15 @@ struct CalendarSourceSetup: View {
   @State private var errorMessage: String?
   @State private var work: Task<Void, Never>?
   @State private var disconnecting = false
+  @State private var davServer = ""
+  @State private var davUsername = ""
+  @State private var davPassword = ""
 
   private func available(_ choice: CalendarSource) -> Bool {
     if input.sources.connection(for: choice) != nil { return true }
     switch choice {
     case .google: return CalendarOAuth.configuredClient != nil
-    case .apple: return true
+    case .apple, .caldav: return true
     }
   }
 
@@ -37,6 +41,7 @@ struct CalendarSourceSetup: View {
             source = choice
             candidate = nil
             selected = []
+            davPassword = ""
             errorMessage = nil
           } label: {
             Label(choice.name, systemImage: choice == source ? "largecircle.fill.circle" : "circle")
@@ -47,8 +52,12 @@ struct CalendarSourceSetup: View {
           .accessibilityIdentifier("source-" + choice.rawValue)
         }
       }.disabled(work != nil)
-      if !available(.google) {
-        Text("此版本的 Google 授权配置不完整，仍可使用 Apple 日历。").font(.caption).foregroundStyle(.secondary)
+      if source == .caldav {
+        Text("开启自动专注后，CalDAV 日程通常每 1 分钟刷新一次。")
+          .font(.caption).foregroundStyle(.secondary)
+      } else if !available(.google) {
+        Text("此版本的 Google 授权配置不完整，仍可使用 Apple 日历或 CalDAV。").font(.caption).foregroundStyle(
+          .secondary)
       }
       Divider()
       ScrollView {
@@ -139,7 +148,41 @@ struct CalendarSourceSetup: View {
         }
         Divider()
       }
-      if CalendarOAuth.configuredClient == nil {
+      if source == .caldav {
+        Text("填写日历服务提供的 HTTPS 地址、用户名和专用密码。WPS 用户可在日历设置中生成。")
+          .font(.callout).foregroundStyle(.secondary)
+        Grid(alignment: .leading, verticalSpacing: 8) {
+          GridRow {
+            Text("服务器")
+            TextField("服务器", text: $davServer, prompt: Text("https://caldav.wps.cn"))
+              .accessibilityIdentifier("davServer")
+          }
+          GridRow {
+            Text("用户名")
+            TextField("CalDAV 用户名", text: $davUsername).accessibilityIdentifier("davUsername")
+          }
+          GridRow {
+            Text("专用密码")
+            SecureField("CalDAV 专用密码", text: $davPassword).accessibilityIdentifier("davPassword")
+          }
+        }
+        Button("测试连接并读取日历") {
+          guard
+            let account = try? CalDAVAccount(
+              server: davServer, username: davUsername, password: davPassword)
+          else {
+            errorMessage = "请检查 HTTPS 服务器地址、用户名和专用密码。"
+            return
+          }
+          run {
+            candidate = try await input.cloud.prepareCalDAV(account)
+            davPassword = ""
+          }
+        }
+        .disabled(davServer.isEmpty || davUsername.isEmpty || davPassword.isEmpty)
+        .accessibilityIdentifier("connectDAV")
+        Text("只读访问。确认使用后，凭据保存在本机钥匙串中。").font(.caption).foregroundStyle(.secondary)
+      } else if CalendarOAuth.configuredClient == nil {
         Text("此版本的 Google 授权配置不完整，请安装已配置的版本。")
       } else {
         Button("在浏览器中授权 \(source.name)") {

@@ -265,18 +265,33 @@ public class DesktopTests
     });
 
     [InteractiveFact]
-    public Task CalendarControlsOfferSingleSourceAndNameSuggestions() => InWindow((window, store) =>
+    public Task CalendarControlsOfferCalDavAndNameSuggestions() => InWindow((window, store) =>
     {
         var picker = Child(Child(window, "CreateProfile"), "PickCalendars");
         Assert.Empty(Control<Panel>(picker, "Choices").Children);
         picker.Close();
         window.OwnedWindows[0].Close();
         var source = Child(Child(window, "Settings"), "ChooseSource");
-        Assert.Null(source.FindName("Provider"));
+        var provider = Control<ComboBox>(source, "Provider");
         Assert.Null(source.FindName("NotionToken"));
-        Assert.Single(Enum.GetValues<Source>());
+        Assert.Equal(2, provider.Items.Count);
+        provider.SelectedValue = Source.CalDAV;
+        var interval = Control<TextBlock>(source, "DavInterval");
+        Assert.True(interval.IsVisible);
+        Assert.Contains("每 1 分钟", interval.Text);
+        Assert.True(Control<TextBox>(source, "DavServer").IsVisible);
+        Assert.True(Control<TextBox>(source, "DavUsername").IsVisible);
+        var secret = Control<PasswordBox>(source, "DavPassword");
+        Assert.True(secret.IsVisible);
+        secret.Password = "synthetic";
+        provider.SelectedValue = Source.Google;
+        Assert.False(interval.IsVisible);
+        Assert.Empty(secret.Password);
+        Assert.False(secret.IsVisible);
         Assert.Equal(SelectionMode.Multiple, Control<ListBox>(source, "ResourcesList").SelectionMode);
         Assert.False(Control<Button>(source, "ApplySource").IsEnabled);
+        Click(source, "CancelSource");
+        Assert.Null(store.Load().Calendars);
     });
 
     private sealed class DirectoryResponse : HttpMessageHandler

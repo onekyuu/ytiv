@@ -68,7 +68,8 @@ final class FocusMonitor {
   }
 
   private(set) var access: CalendarAccess
-  var usesEventKit: () -> Bool = { true }
+  var calendarSource: () -> CalendarSource? = { .apple }
+  private func usesEventKit() -> Bool { calendarSource() == .apple }
   private let authorization: () -> CalendarAccess
   private let requestAccess: () async throws -> Bool
   private let profiles: () -> [FocusProfile]
@@ -177,7 +178,8 @@ final class FocusMonitor {
     cloudPolicy.failed(error, at: time, tick: uptime())
     nextRefresh =
       needsReconnect || retryAt != nil
-      ? .distantFuture : time.addingTimeInterval(CloudRefreshPolicy.pollInterval)
+      ? .distantFuture
+      : time.addingTimeInterval(CloudRefreshPolicy.pollInterval(for: calendarSource()))
     // Only the occurrence that was actually active may survive a failed read.
     if retryAt != nil, let current, cloudPolicy.validUntil != nil, current.event.start <= time,
       current.event.end > time
@@ -238,7 +240,7 @@ final class FocusMonitor {
       knownEvents = events
       readFailed = false
       evaluateKnown(at: time)
-      nextRefresh = time.addingTimeInterval(CloudRefreshPolicy.pollInterval)
+      nextRefresh = time.addingTimeInterval(CloudRefreshPolicy.pollInterval(for: calendarSource()))
       if !cloud { nextRefresh = min(nextBoundary, nextRefresh) }
     } catch {
       guard !Task.isCancelled, request == revision, checkAccess() else { return }

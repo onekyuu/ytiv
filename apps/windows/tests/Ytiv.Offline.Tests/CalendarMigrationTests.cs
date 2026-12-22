@@ -38,7 +38,8 @@ public class CalendarMigrationTests
             Assert.Equal(google, Assert.Single(store.Load().Calendars!.Saved).Id);
             store.Save(settings);
             Assert.Equal(retired, store.Load().Calendars!.PendingCleanup);
-            Assert.Equal(Source.Google, Assert.Single(Enum.GetValues<Source>()));
+            Assert.Equal<Source>([Source.Google, Source.CalDAV], Enum.GetValues<Source>());
+            Assert.Equal(3, (int)Source.CalDAV);
         }
         finally { folder.Delete(true); }
     }

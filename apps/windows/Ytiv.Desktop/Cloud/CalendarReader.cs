@@ -6,9 +6,19 @@ using Ytiv.Core;
 
 namespace Ytiv.Desktop.Cloud;
 
-public sealed partial class CalendarReader(HttpClient http)
+public sealed partial class CalendarReader(HttpClient http, Func<HttpMessageHandler>? davHandler = null)
 {
     private const string Google = "https://www.googleapis.com/calendar/v3/";
+
+    internal CalDavClient OpenCalDav(Access access) => new(CalDavAccount.Restore(access.Cache), davHandler?.Invoke());
+
+    internal async Task<Resource[]> Catalog(Source source, Access access, CancellationToken ct)
+    {
+        if (source != Source.CalDAV) return await Catalog(source, access.Token, ct);
+        using var dav = OpenCalDav(access);
+        return await dav.Calendars(ct);
+    }
+
     public async Task<Resource[]> Catalog(Source source, string token, CancellationToken ct = default)
     {
         if (source != Source.Google) throw new NotSupportedException();

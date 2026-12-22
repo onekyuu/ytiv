@@ -12,10 +12,10 @@ public sealed record Draft(Source Source, Connection? Previous, Resource[] Avail
 public sealed partial class CloudManager
 {
     public async Task<Draft> Prepare(Source source, Func<CancellationToken, Task<Access>> login,
-        CancellationToken ct)
+        CancellationToken ct, bool replace = false)
     {
         ct.ThrowIfCancellationRequested();
-        var previous = Find(source);
+        var previous = replace ? null : Find(source);
         if (previous != null)
         {
             var remaining = waits.GetValueOrDefault(previous.Id) - Clock.Elapsed;
@@ -24,11 +24,11 @@ public sealed partial class CloudManager
             {
                 var existing = await Renew(previous, false, ct);
                 Resource[] available;
-                try { available = await reader!.Catalog(source, existing.Token, ct); }
-                catch (ReconnectException)
+                try { available = await reader!.Catalog(source, existing, ct); }
+                catch (ReconnectException) when (source == Source.Google)
                 {
                     existing = await Renew(previous, true, ct);
-                    available = await reader!.Catalog(source, existing.Token, ct);
+                    available = await reader!.Catalog(source, existing, ct);
                 }
                 ct.ThrowIfCancellationRequested();
                 return new(source, previous, available, existing);
@@ -45,7 +45,7 @@ public sealed partial class CloudManager
             }
         }
         var access = await login(ct);
-        var items = await reader!.Catalog(source, access.Token, ct);
+        var items = await reader!.Catalog(source, access, ct);
         ct.ThrowIfCancellationRequested();
         return new(source, null, items, access);
     }

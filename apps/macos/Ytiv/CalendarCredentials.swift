@@ -18,10 +18,18 @@ actor CalendarCredentials {
   }
 
   func save(_ token: CalendarToken, for id: UUID) throws {
-    guard !token.accessToken.isEmpty, !token.requiresAuthorization else {
+    guard !token.requiresAuthorization, token.calDAV != nil || !token.accessToken.isEmpty else {
       throw CalendarCredentialError.reconnectRequired
     }
     try store.write(token, for: id)
+  }
+
+  func calDAVAccount(for id: UUID) throws -> CalDAVAccount {
+    guard let token = try store.read(id), !token.requiresAuthorization, let account = token.calDAV
+    else {
+      throw CalendarCredentialError.reconnectRequired
+    }
+    return account
   }
 
   func remove(_ id: UUID) throws {
@@ -34,7 +42,7 @@ actor CalendarCredentials {
   {
     try Task.checkCancellation()
     if let task = refreshing[id] { return try await task.value }
-    guard let token = try store.read(id), !token.requiresAuthorization else {
+    guard let token = try store.read(id), token.calDAV == nil, !token.requiresAuthorization else {
       throw CalendarCredentialError.reconnectRequired
     }
     if token.accessToken != rejected, token.expiresAt.map({ $0 > Date() }) ?? true {

@@ -247,7 +247,7 @@ final class ProviderTests: XCTestCase {
     profile.domains = ["video.test"]
     let monitor = FocusMonitor(
       profiles: { [profile] }, now: { self.window.start }, read: input.events)
-    monitor.usesEventKit = { false }
+    monitor.calendarSource = { .google }
     await monitor.refresh()
     XCTAssertEqual(monitor.current?.event.title, secret)
     let sync = Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8)
@@ -478,7 +478,7 @@ final class ProviderTests: XCTestCase {
     let monitor = FocusMonitor(
       profiles: { library.profiles }, now: { self.window.start },
       access: { input.access }, read: { _ in again })
-    monitor.usesEventKit = { sources.appleEnabled }
+    monitor.calendarSource = { sources.activeSource }
     await monitor.refresh()
     XCTAssertEqual(monitor.current?.profile.id, profile.id)
     let sync = Data(#"{"type":"sync","v":1,"incognito":false}"#.utf8)

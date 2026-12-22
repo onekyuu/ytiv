@@ -5,7 +5,7 @@ import XCTest
 final class CalendarCredentialTests: XCTestCase {
   @MainActor
   func testRetiredSourcesPauseWithoutLosingGoogleOrApple() async throws {
-    XCTAssertEqual(CalendarSource.allCases, [.apple, .google])
+    XCTAssertEqual(CalendarSource.allCases, [.apple, .google, .caldav])
     for selected in ["outlook", "notion", "google", "apple"] {
       let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

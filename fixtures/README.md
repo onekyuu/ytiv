@@ -7,6 +7,7 @@
 - [页面样例](allowed-pages.json)由 Swift、.NET 和 Chrome 扩展共用，验证普通网页、BV 视频、YouTube 和无效输入。通信样例中的 `pageState` 按顺序对应标准化后的 `https://www.bilibili.com/video/BV1AbC2De3Fg`、`https://www.youtube.com/watch?v=aBcdEFg_1-2` 和 `https://example.org/Docs?id=12`。
 - [通信样例](chrome-protocol.json)提供同步、规则、解除和放行请求以及无效数据。Mac 与 Chrome 测试由此核对同一份[通信协议](../extensions/chrome/README.md#本机协议)。
 - [云端日历样例](calendars/)提供 Google Calendar 的合成响应。以 [expected.json](calendars/expected.json) 为共同的独立预期，样例时段为 UTC 00:00–01:00。实例 ID 使用简写，仅供测试。
+- [CalDAV 样例](calendars/caldav.json)由两端使用，覆盖发现、集合筛选、部分失权、七天 REPORT 和未展开的重复系列。以 2026-12-20 00:00 UTC 为起点，三个有效实例的开始偏移分别是 1800、86400、−1800 秒。
 
 预期结果依据需求规格独立写出。使用虚构数据，避免提交个人日程、浏览记录或解锁理由。
 

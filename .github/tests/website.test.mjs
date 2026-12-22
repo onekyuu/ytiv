@@ -18,6 +18,7 @@ test("Ytiv home pages explain calendar access and offer both desktop releases", 
     for (const text of [
       "Ytiv",
       "Google",
+      "CalDAV",
       "Apple",
       "Chrome",
       "-macOS.dmg",
@@ -56,6 +57,7 @@ test("Each home links to local privacy disclosures and terms", () => {
     for (const text of [
       "calendar.calendarlist.readonly",
       "calendar.events.readonly",
+      "CalDAV",
       "Limited Use",
       "https://myaccount.google.com/connections",
     ]) {

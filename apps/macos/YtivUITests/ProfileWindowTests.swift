@@ -2,6 +2,22 @@ import XCTest
 
 @MainActor
 final class ProfileWindowTests: XCTestCase {
+  func testCalDAVSetupWithoutGoogleKeepsOriginalSourceOnCancel() throws {
+    let app = try launchIsolatedApp()
+    app.buttons["scheduleSettings"].click()
+    app.buttons["chooseCalendarSource"].click()
+    app.buttons["source-caldav"].click()
+    XCTAssertTrue(app.textFields["davServer"].waitForExistence(timeout: 2))
+    XCTAssertTrue(app.staticTexts["开启自动专注后，CalDAV 日程通常每 1 分钟刷新一次。"].exists)
+    XCTAssertTrue(app.textFields["davUsername"].exists)
+    XCTAssertTrue(app.secureTextFields["davPassword"].exists)
+    XCTAssertFalse(app.buttons["connectDAV"].isEnabled)
+    app.buttons["cancelCalendarSetup"].click()
+    XCTAssertTrue(app.switches["calendarScheduling"].waitForExistence(timeout: 2))
+    app.buttons["chooseCalendarSource"].click()
+    XCTAssertTrue(app.buttons["使用 Apple 日历"].waitForExistence(timeout: 2))
+  }
+
   func testCloudSetupDoesNotChangeSourceOnCancel() throws {
     let app = try launchIsolatedApp()
     app.buttons["scheduleSettings"].click()

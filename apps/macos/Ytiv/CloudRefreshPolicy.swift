@@ -2,7 +2,11 @@ import Foundation
 
 /// The wall deadline is sent to Chrome. The continuous clock also bounds it across sleep and clock changes.
 struct CloudRefreshPolicy {
-  static let pollInterval: TimeInterval = 5 * 60
+  static func pollInterval(for source: CalendarSource?) -> TimeInterval {
+    source == .caldav ? 60 : 5 * 60
+  }
+
+  private static let maximumRetry: TimeInterval = 5 * 60
   static let firstRetry: TimeInterval = 30
   private static let lifetime: TimeInterval = 10 * 60
 
@@ -66,8 +70,8 @@ struct CloudRefreshPolicy {
       expirationTick = nil
       return
     }
-    let delay = requestedDelay ?? min(Self.pollInterval, retryDelay * Double.random(in: 1...1.1))
-    retryDelay = min(retryDelay * 2, Self.pollInterval)
+    let delay = requestedDelay ?? min(Self.maximumRetry, retryDelay * Double.random(in: 1...1.1))
+    retryDelay = min(retryDelay * 2, Self.maximumRetry)
     retryTick = tick + delay
     retryAt = time.addingTimeInterval(delay)
   }

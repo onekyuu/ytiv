@@ -3,11 +3,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:local="clr-namespace:Ytiv.Desktop"
-    Title="Google 日历" Width="600" Height="535" MinWidth="400" MinHeight="300">
+    Title="日历来源" Width="600" Height="535" MinWidth="400" MinHeight="300">
     <DockPanel>
         <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Height="36"/>
         <StackPanel DockPanel.Dock="Top" Margin="20,4,20,10">
-            <TextBlock Text="Google Calendar" Style="{StaticResource Heading}"/>
+            <TextBlock Text="日历来源" Style="{StaticResource Heading}"/>
+            <ComboBox x:Name="Provider" AutomationProperties.Name="日历来源" Margin="0,8,0,0"/>
+            <TextBlock x:Name="DavInterval" Style="{StaticResource Hint}" Margin="0,6,0,0"
+                       Text="开启自动专注后，CalDAV 日程通常每 1 分钟刷新一次。" Visibility="Collapsed"/>
             <TextBlock x:Name="Current" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="20,12,20,18">
@@ -16,8 +19,18 @@
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,0">
             <StackPanel>
+                <StackPanel x:Name="DavForm" Visibility="Collapsed">
+                    <TextBlock Text="填写日历服务提供的连接信息。WPS 用户可在日历设置中生成专用密码。" Style="{StaticResource Hint}"/>
+                    <Label Target="{Binding ElementName=DavServer}" Content="服务器（HTTPS）"/>
+                    <ui:TextBox x:Name="DavServer" PlaceholderText="https://caldav.wps.cn" AutomationProperties.Name="CalDAV 服务器"/>
+                    <Label Target="{Binding ElementName=DavUsername}" Content="用户名"/>
+                    <ui:TextBox x:Name="DavUsername" AutomationProperties.Name="CalDAV 用户名"/>
+                    <Label Target="{Binding ElementName=DavPassword}" Content="专用密码"/>
+                    <PasswordBox x:Name="DavPassword" AutomationProperties.Name="CalDAV 专用密码"/>
+                </StackPanel>
                 <WrapPanel>
                     <Button x:Name="LoadCatalog" Content="连接并读取目录" Margin="0,6,8,6" Click="LoadSource"/>
+                    <Button x:Name="ReplaceCredentials" Content="重新填写凭据…" Margin="0,6,8,6" Click="Replace"/>
                     <Button x:Name="DisconnectSource" Content="断开连接…" Click="Disconnect" Margin="0,6"/>
                 </WrapPanel>
                 <StackPanel x:Name="DisconnectPrompt" Visibility="Collapsed">

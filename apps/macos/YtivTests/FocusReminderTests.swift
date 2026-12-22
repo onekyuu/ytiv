@@ -76,7 +76,7 @@ final class FocusReminderTests: XCTestCase {
     item.end = start.addingTimeInterval(660)
     var time = start
     let monitor = FocusMonitor(profiles: { modes }, now: { time }, read: { _ in [item] })
-    monitor.usesEventKit = { false }
+    monitor.calendarSource = { .google }
     monitor.onFocusEnd = { _, _ in XCTFail("过期缓存不能触发完成") }
     await monitor.refresh()
     time = item.end.addingTimeInterval(1)

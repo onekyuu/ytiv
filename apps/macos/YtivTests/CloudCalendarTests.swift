@@ -73,7 +73,7 @@ final class CloudCalendarTests: XCTestCase {
     sources.setEnabled(true)
     let restored = CalendarSources(directory: dir)
     XCTAssertEqual(restored.selectedSource, .google)
-    XCTAssertFalse(restored.appleEnabled)
+    XCTAssertEqual(restored.activeSource, .google)
     XCTAssertEqual(restored.connection(for: .google), selected)
   }
 

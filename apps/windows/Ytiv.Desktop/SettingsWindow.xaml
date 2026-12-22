@@ -17,14 +17,14 @@
                 <TextBlock Text="日历与自动专注" Style="{StaticResource Section}" Margin="0,4,0,7"/>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <ui:Button x:Name="ChooseSource" Content="Google 日历…" Icon="{ui:SymbolIcon CalendarLtr24}" Click="Sources"/>
+                        <ui:Button x:Name="ChooseSource" Content="选择日历来源…" Icon="{ui:SymbolIcon CalendarLtr24}" Click="Sources"/>
                         <ui:ToggleSwitch x:Name="LinkEnabled" Content="按日历自动专注" Margin="0,10,0,6" Click="Preference"/>
                         <TextBlock x:Name="CloudStatus" TextWrapping="Wrap"/>
                         <WrapPanel>
                             <Button x:Name="ManualRefresh" Content="立即刷新" Click="RefreshCloud" Margin="0,8,8,0"/>
                             <Button x:Name="RetryCleanup" Content="重试清理旧凭据" Click="RetryCredentials" Margin="0,8,0,0"/>
                         </WrapPanel>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="仅以只读方式访问你选择的 Google 日历。"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="只读访问所选的 Google 或 CalDAV 日历，每次只启用一个来源。"/>
                     </StackPanel>
                 </Border>
                 <TextBlock Text="Chrome" Style="{StaticResource Section}"/>

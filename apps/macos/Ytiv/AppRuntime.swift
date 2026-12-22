@@ -52,7 +52,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     monitor.onFocusEnd = { [notifications] ended, next in
       Task { await notifications.notify(ended: ended, next: next) }
     }
-    monitor.usesEventKit = { [calendarSources] in calendarSources.appleEnabled }
+    monitor.calendarSource = { [calendarSources] in calendarSources.activeSource }
     calendarSources.selectionChanged = { [weak monitor, weak calendarInput] in
       calendarInput?.reset()
       monitor?.sourceChanged()

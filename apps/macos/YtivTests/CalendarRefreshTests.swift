@@ -17,7 +17,7 @@ final class CalendarRefreshTests: XCTestCase {
     let event = item("one", -1800)
     let monitor = FocusMonitor(
       profiles: { [mode] }, now: { wall }, uptime: { tick }, read: { _ in [event] })
-    monitor.usesEventKit = { false }
+    monitor.calendarSource = { .google }
     await monitor.refresh()
     wall = base.addingTimeInterval(-120)
     tick = 500
@@ -178,6 +178,30 @@ final class CalendarRefreshTests: XCTestCase {
     XCTAssertTrue(monitor.isAllowed(.application("video")))
     monitor.stop()
   }
+  func testPollIntervalBySource() async {
+    for (source, interval) in [(CalendarSource.caldav, 60.0), (.google, 300.0)] {
+      elapsed = 0
+      reads = 0
+      let polled = expectation(description: source.rawValue)
+      let monitor = monitor { _ in
+        self.reads += 1
+        if self.reads == 2 { polled.fulfill() }
+        return []
+      }
+      monitor.calendarSource = { source }
+      await monitor.refresh()
+      elapsed = interval - 1
+      monitor.tick()
+      await Task.yield()
+      XCTAssertEqual(reads, 1)
+      elapsed = interval
+      monitor.tick()
+      await fulfillment(of: [polled], timeout: 2)
+      XCTAssertEqual(reads, 2)
+      monitor.stop()
+    }
+  }
+
   func testCloudBoundaryDuringSlowReadUsesKnownEventsWithoutRestartingIO() async throws {
     let initial = [item("first", 0, 310), item("next", 310, 420), item("later", 450, 520)]
     var resume: CheckedContinuation<[FocusEvent], Never>?
@@ -239,7 +263,7 @@ final class CalendarRefreshTests: XCTestCase {
         if let failure = self.failure { throw failure }
         return self.events
       })
-    monitor.usesEventKit = { false }
+    monitor.calendarSource = { .google }
     return monitor
   }
 
@@ -253,7 +277,7 @@ final class CalendarRefreshTests: XCTestCase {
     sources.setEnabled(false)
     sources.setEnabled(true)
     XCTAssertEqual(changes, 2)
-    XCTAssertTrue(CalendarSources(directory: dir).appleEnabled)
+    XCTAssertEqual(CalendarSources(directory: dir).activeSource, .apple)
   }
 
   func testCloudIgnoresEventKitNoticesButRespondsToWake() async {

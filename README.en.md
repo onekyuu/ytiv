@@ -17,7 +17,8 @@ Ytiv is a desktop app for macOS and Windows that switches focus modes based on y
 ## Features
 
 - Match a mode by **calendar name** or by a **tag** in an event's title or notes. Tags take priority. Only one mode runs at a time.
-- Set separate allowlists or blocklists for **desktop apps** and **websites in Chrome**. Ytiv tries to hide a restricted app when it comes to the foreground, keeping it running with your unsaved work intact.
+- Set separate allowlists or blocklists for **desktop apps** and **websites in Chrome**. When a restricted app comes to the foreground, Ytiv tries to hide it on macOS or minimize its window on Windows. The app keeps running with your unsaved work intact.
+- You can [allow a specific page or video](docs/usage.md#只允许指定网页或视频). To allow just one Bilibili video, paste its full URL into **Allowed Pages** (允许的页面) and remove any site-wide Bilibili entries from the allowlist.
 - Grant **temporary access** to one app or website for three minutes by default. You can also **end a session early** without affecting future occurrences of a recurring event.
 - Chrome checks only the focused tab. Background tabs keep running, including audio and video playback. Ytiv checks them when you switch back.
 - Get a system notification when a session ends as scheduled or the next event begins. You can turn off notifications or sounds in Settings.
@@ -27,7 +28,7 @@ Ytiv is a desktop app for macOS and Windows that switches focus modes based on y
 ### macOS 14 or later (Apple silicon and Intel)
 
 1. Download the file ending in `-macOS.dmg` and its matching `.sha256` file from [GitHub Releases](https://github.com/onekyuu/ytiv/releases/latest).
-2. Save both files in the same folder. Open Terminal in that folder and verify the SHA-256 checksum. For example, for version 0.4.0, run `shasum -a 256 -c Ytiv-0.4.0-macOS.dmg.sha256` and check that the result is `OK`.
+2. Put both files in an empty folder. Open Terminal in that folder, run `shasum -a 256 -c Ytiv-*-macOS.dmg.sha256`, and check that the installer shows `OK`.
 3. Open the DMG and drag Ytiv into Applications. Eject the disk image, then double-click Ytiv in Applications.
 
 #### What if macOS blocks Ytiv the first time I open it?
@@ -52,7 +53,7 @@ Download the lightweight installer ending in `-win-x64.exe` and its matching `.s
 
 Here's how to block Messages on your Mac while you write each morning. For Windows, see [Getting started on Windows](docs/windows-desktop.md).
 
-1. In Ytiv, go to **Settings & Connections → Choose Calendar Source** (设置与连接 → 选择日历来源). Select Apple Calendar, enable automatic focus, and grant calendar access when prompted.
+1. In Ytiv, go to **Settings & Connections → Choose Calendar Source** (设置与连接 → 选择日历来源). Select Apple Calendar, click **Use Apple Calendar** (使用 Apple 日历), then enable automatic focus and grant access when prompted.
 2. Press ⌘N to create a mode called “Writing.” Enter `#write` in **Event Tags** (日程标签), add Messages to the app blocklist, and save.
 3. In Apple Calendar, create a daily event from 09:00 to 10:00 titled “Write report #write.”
 
@@ -68,7 +69,7 @@ To restrict websites, [install the Chrome extension](extensions/chrome/README.md
 | Google Calendar | Choose Google under **Choose Calendar Source**, authorize access in your browser, select your calendars, and confirm. |
 | CalDAV | Connect directly with your provider’s HTTPS address, username, and app password. [See the WPS Calendar example](#connect-wps-calendar-via-caldav). |
 
-Starting with v0.6.1, official installers include the Google desktop client configuration for each platform. You don't need a developer account or a JSON file. If v0.6.0 returned HTTP 400 after sign-in, upgrade and authorize Google Calendar again. If you're building from source, see the [Mac configuration guide](apps/macos/README.md#云端日历开发配置) or [Windows configuration guide](docs/windows-development.md#6-接入云端日程).
+Official installers include the Google Calendar client configuration. You don't need a developer account or a JSON file. If you're building from source, see the [Mac configuration guide](apps/macos/README.md#云端日历开发配置) or [Windows configuration guide](docs/windows-development.md#6-接入云端日程).
 
 Each device uses one source at a time. Switching sources preserves your other connections and calendar selections.
 

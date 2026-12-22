@@ -17,7 +17,8 @@ public class SharedFixtureTests(ITestOutputHelper output)
             Assert.Equal(type, protocol.GetProperty(type).GetProperty("type").GetString());
             messages++;
         }
-        messages += protocol.GetProperty("invalidRequests").GetArrayLength()
+        Assert.Equal("state", protocol.GetProperty("pageState").GetProperty("type").GetString());
+        messages += 1 + protocol.GetProperty("invalidRequests").GetArrayLength()
             + protocol.GetProperty("invalidReplies").GetArrayLength();
 
         var steps = 0;
@@ -51,7 +52,7 @@ public class SharedFixtureTests(ITestOutputHelper output)
         }
         var counts = (timelines.GetArrayLength(), steps, domains.GetArrayLength(), messages);
         output.WriteLine($"timelines, steps, domains, protocol = {counts}");
-        Assert.Equal((7, 25, 9, 11), counts);
+        Assert.Equal((7, 25, 9, 12), counts);
     }
 
     private static string[] Ids(JsonElement items) =>

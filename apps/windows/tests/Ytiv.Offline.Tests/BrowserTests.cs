@@ -26,6 +26,31 @@ public class BrowserTests
     }
 
     [Fact]
+    public void OnlyAllowSnapshotSendsPageHashes()
+    {
+        using var env = new OfflineEnvironment();
+        var session = new DesktopSession(new(env.Config.FullName), env.Clock);
+        var profile = new FocusProfile("read", "阅读")
+        {
+            Tags = ["#read"], WebsiteMode = ListMode.Allow, Domains = ["work.test"],
+            AllowedPages = ["https://www.bilibili.com/video/BV1AbC2De3Fg",
+                "https://www.youtube.com/watch?v=aBcdEFg_1-2", "https://example.org/Docs?id=12"]
+        };
+        session.Save(new([profile], LinkEnabled: true));
+        var browser = new BrowserSession(session, () => null, "client-A");
+        var item = new FocusEvent("one", env.Clock.UtcNow, env.Clock.UtcNow.AddSeconds(2000), Title: "#read");
+        session.Publish([item]);
+        JsonNode Snapshot() => JsonNode.Parse(browser.Reply(Message("sync"))!)!;
+        Assert.True(JsonNode.DeepEquals(Example["pageState"], Snapshot()));
+        session.Save(new([profile with { WebsiteMode = ListMode.Block }], LinkEnabled: true));
+        Assert.True(JsonNode.DeepEquals(Example["pageState"], Snapshot()));
+        session.Publish([item with { Id = "two" }]);
+        var state = Snapshot();
+        Assert.Equal("block", state["mode"]!.GetValue<string>());
+        Assert.False(state.AsObject().ContainsKey("pageHashes"));
+    }
+
+    [Fact]
     public void SnapshotUsesSharedProtocolAndSafeDeadline()
     {
         using var env = new OfflineEnvironment();

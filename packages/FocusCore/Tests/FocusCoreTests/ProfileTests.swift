@@ -2,6 +2,20 @@ import FocusCore
 import XCTest
 
 final class ProfileTests: XCTestCase {
+  func testSharedAllowedPages() throws {
+    struct Example: Decodable {
+      let url: String
+      let expected: String?
+    }
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .appendingPathComponent("../../../../fixtures/allowed-pages.json")
+    let examples = try JSONDecoder().decode([Example].self, from: Data(contentsOf: file))
+    XCTAssertFalse(examples.isEmpty)
+    for example in examples {
+      XCTAssertEqual(FocusProfile.allowedPage(example.url), example.expected, example.url)
+    }
+  }
+
   func testCanKeepProfileWithoutTriggers() {
     var settings = FocusSettings()
     let profile = FocusProfile(name: "未配置")

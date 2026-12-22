@@ -115,6 +115,40 @@ final class HostTests: XCTestCase {
   }
 
   @MainActor
+  func testOnlyAllowSnapshotSendsPageHashes() async throws {
+    let file = try XCTUnwrap(
+      Bundle(for: Self.self).url(forResource: "chrome-protocol", withExtension: "json"))
+    let samples = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+    let sync = try JSONSerialization.data(withJSONObject: XCTUnwrap(samples["sync"]))
+    let now = Date(timeIntervalSince1970: 1000)
+    let item = FocusEvent(
+      id: "private", title: "#read", notes: "", calendarName: "test",
+      start: now, end: Date(timeIntervalSince1970: 2000), isAllDay: false, isCancelled: false)
+    for policy in [ListMode.allow, .block] {
+      var mode = FocusProfile(name: "阅读")
+      mode.websiteMode = policy
+      mode.tags = ["#read"]
+      mode.domains = ["work.test"]
+      mode.allowedPages = [
+        "https://www.bilibili.com/video/BV1AbC2De3Fg",
+        "https://www.youtube.com/watch?v=aBcdEFg_1-2",
+        "https://example.org/Docs?id=12",
+      ]
+      let monitor = FocusMonitor(profiles: { [mode] }, now: { now }, read: { _ in [item] })
+      let session = ChromeSession(monitor: monitor, instance: "client-A")
+      await monitor.refresh()
+      let data = try XCTUnwrap(session.reply(to: sync))
+      let state = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? NSDictionary)
+      if policy == .allow {
+        XCTAssertEqual(state, samples["pageState"] as? NSDictionary)
+      } else {
+        XCTAssertNil(state["pageHashes"])
+      }
+    }
+  }
+
+  @MainActor
   func testSharedProtocolReplacesRulesAndClearsAtEnd() async throws {
     let file = try XCTUnwrap(
       Bundle(for: Self.self).url(forResource: "chrome-protocol", withExtension: "json"))

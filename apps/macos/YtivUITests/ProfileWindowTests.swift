@@ -265,6 +265,25 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["redirectNotice"].exists)
   }
 
+  func testAllowListPageEditor() throws {
+    let app = try launchIsolatedApp(withSchedule: true)
+    let row = app.staticTexts.matching(
+      NSPredicate(format: "value == %@ AND identifier != %@", "面试练习", "currentMode")
+    ).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 4))
+    row.click()
+    app.buttons["editProfile"].click()
+    let pages = app.textViews["allowedPages"]
+    XCTAssertTrue(pages.waitForExistence(timeout: 3))
+    pages.click()
+    let url = "https://www.bilibili.com/video/BV1AbC2De3Fg"
+    pages.typeText(url + "/?trackid=demo")
+    app.buttons["saveProfile"].click()
+    XCTAssertTrue(app.staticTexts[url].waitForExistence(timeout: 3))
+    app.buttons["editProfile"].click()
+    XCTAssertEqual(pages.value as? String, url)
+  }
+
   func testSettingsExposeSchedulingPermissionChromeAndLoginControls() throws {
     let app = try launchIsolatedApp()
     let settings = app.buttons["scheduleSettings"]

@@ -7,12 +7,15 @@ final class SharedFixtureTests: XCTestCase {
     let timelines = try read("focus-timelines", as: [Timeline].self)
     let domains = try read("domain-rules", as: [Domain].self)
     let protocolData = try read("chrome-protocol", as: ProtocolCases.self)
-    let valid = [protocolData.sync, protocolData.state, protocolData.clear, protocolData.unlock]
-    XCTAssertEqual(valid.map(\.type), ["sync", "state", "clear", "unlock"])
+    let valid = [
+      protocolData.sync, protocolData.state, protocolData.pageState, protocolData.clear,
+      protocolData.unlock,
+    ]
+    XCTAssertEqual(valid.map(\.type), ["sync", "state", "state", "clear", "unlock"])
     let messages = valid.count + protocolData.invalidRequests.count + protocolData.invalidReplies.count
     let steps = timelines.reduce(0) { $0 + $1.steps.count }
     print("timelines, steps, domains, protocol = \(timelines.count), \(steps), \(domains.count), \(messages)")
-    XCTAssertEqual([timelines.count, steps, domains.count, messages], [7, 25, 9, 11])
+    XCTAssertEqual([timelines.count, steps, domains.count, messages], [7, 25, 9, 12])
     XCTAssertEqual(Set(timelines.map(\.id)).count, timelines.count)
     for timeline in timelines {
       XCTAssertFalse(timeline.steps.isEmpty)
@@ -45,7 +48,7 @@ final class SharedFixtureTests: XCTestCase {
 
   private struct ProtocolCases: Decodable {
     struct Message: Decodable { let type: String }
-    let sync, state, clear, unlock: Message
+    let sync, state, pageState, clear, unlock: Message
     let invalidRequests, invalidReplies: [Message?]
   }
 

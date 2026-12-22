@@ -9,6 +9,7 @@ interface WebsiteRules extends Header {
   name: string;
   mode: "allow" | "block";
   domains: string[];
+  pageHashes?: string[];
   endMs: number;
   grants: Record<string, number>;
 }
@@ -19,7 +20,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function domain(value: unknown): value is string {
+export function domain(value: unknown): value is string {
   return (
     typeof value === "string" &&
     value.length <= 253 &&
@@ -50,7 +51,7 @@ export function validSnapshot(value: unknown): value is Snapshot {
     value.revision < 0
   )
     return false;
-  if (value.type === "clear") return true;
+  if (value.type === "clear") return value.pageHashes === undefined;
   return (
     value.type === "state" &&
     typeof value.name === "string" &&
@@ -58,6 +59,12 @@ export function validSnapshot(value: unknown): value is Snapshot {
     (value.mode === "allow" || value.mode === "block") &&
     Array.isArray(value.domains) &&
     value.domains.every(domain) &&
+    (value.pageHashes === undefined ||
+      (value.mode === "allow" &&
+        Array.isArray(value.pageHashes) &&
+        value.pageHashes.every(
+          (hash) => typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash),
+        ))) &&
     deadline(value.endMs) &&
     record(value.grants) &&
     Object.entries(value.grants).every(

@@ -101,6 +101,17 @@ struct ProfileEditor: View {
           policy("网站限制", selection: $fields.profile.websiteMode)
           TextField("域名", text: $fields.domainText, prompt: Text("chatgpt.com, youtube.com"))
             .accessibilityIdentifier("domains")
+          if profile.websiteMode == .allow {
+            VStack(alignment: .leading, spacing: 6) {
+              Text("允许的页面（每行一个完整网址）")
+              TextEditor(text: $fields.pageText)
+                .frame(minHeight: 60, maxHeight: 100)
+                .accessibilityLabel("允许的页面")
+                .accessibilityIdentifier("allowedPages")
+              Text("只看单个视频时，请粘贴视频链接，不要在域名栏添加整站。")
+                .font(.caption).foregroundStyle(.secondary)
+            }
+          }
         } footer: {
           Text("域名包含子域名。启用网站限制后，受限标签页会重定向，未提交的内容可能丢失。")
             .accessibilityIdentifier("redirectNotice")

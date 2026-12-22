@@ -16,11 +16,14 @@ public class SettingsTests
     {
         using var env = new OfflineEnvironment();
         var folder = env.Config.FullName;
-        var copy = Study with { Id = "copy", IsEnabled = false };
+        const string url = "https://www.bilibili.com/video/BV1AbC2De3Fg";
+        var copy = Study with { Id = "copy", IsEnabled = false, AllowedPages = [url] };
         new SettingsStore(folder).Save(new([copy, Study], 7, true));
         var loaded = new SettingsStore(folder).Load();
         Assert.Equal(["copy", "study"], loaded.Profiles.Select(p => p.Id));
         Assert.False(loaded.Profiles[0].IsEnabled);
+        Assert.Equal(url, Assert.Single(loaded.Profiles[0].AllowedPages));
+        Assert.Empty(loaded.Profiles[1].AllowedPages);
         var profile = loaded.Profiles[1];
         Assert.Equal("pad", Assert.Single(profile.AppIds));
         Assert.Equal("example.org", Assert.Single(profile.Domains));

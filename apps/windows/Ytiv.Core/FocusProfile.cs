@@ -14,6 +14,7 @@ public sealed record FocusProfile(string Id, string Name)
     public ListMode ApplicationMode { get; init; }
     public ListMode WebsiteMode { get; init; }
     public ImmutableArray<string> Domains { get; init; } = [];
+    public ImmutableArray<string> AllowedPages { get; init; } = [];
 
     internal static bool IsTagSeparator(char c) =>
         char.IsWhiteSpace(c) || "，、。；：！？（）【】「」『』,;!?()[]".Contains(c);
@@ -26,7 +27,8 @@ public sealed record FocusProfile(string Id, string Name)
         Unique(Calendars) && !Tags.IsDefault && !Tags.Any(string.IsNullOrWhiteSpace) &&
         Tags.DistinctBy(tag => tag.Normalize(), StringComparer.OrdinalIgnoreCase).Count() == Tags.Length &&
         Enum.IsDefined(ApplicationMode) && Enum.IsDefined(WebsiteMode) &&
-        Unique(AppIds) && Unique(Domains) &&
+        Unique(AppIds) && Unique(Domains) && Unique(AllowedPages) &&
+        AllowedPages.All(page => AllowedPage.Normalize(page) == page) &&
         Domains.All(IsCanonicalDomain) &&
         Tags.All(tag => tag.Length > 1 && tag[0] == '#' &&
             !tag.Skip(1).Any(c => c == '#' || char.IsWhiteSpace(c)));

@@ -630,6 +630,30 @@ public class DesktopTests
     }, store => store.Save(new([], Calendars: Calendars(), GuideDismissed: true)));
 
     [InteractiveFact]
+    public Task PagesOnlyEditableInWebsiteAllowList() => InWindow((main, store) =>
+    {
+        var editor = Child(main, "CreateProfile");
+        Control<TextBox>(editor, "ProfileName").Text = "写作";
+        var policy = Control<ListBox>(editor, "SitePolicy");
+        var pages = Control<TextBox>(editor, "AllowedPages");
+        Assert.False(pages.IsVisible);
+        policy.SelectedIndex = 1;
+        Assert.True(pages.IsVisible);
+        const string url = "https://www.bilibili.com/video/BV1AbC2De3Fg";
+        pages.Text = url + "/?trackid=demo\n" + url + "?p=2";
+        Assert.False(Control<Button>(editor, "SaveProfile").IsEnabled);
+        policy.SelectedIndex = 2;
+        Assert.False(pages.IsVisible);
+        Assert.True(Control<Button>(editor, "SaveProfile").IsEnabled);
+        policy.SelectedIndex = 1;
+        pages.Text = url + "/?p=2\nhttps://example.net/A?x=a,b";
+        Click(editor, "SaveProfile");
+        var profile = Assert.Single(store.Load().Profiles);
+        Assert.Equal<string>([url, "https://example.net/A?x=a,b"], profile.AllowedPages);
+        Assert.Empty(profile.Domains);
+    });
+
+    [InteractiveFact]
     public Task BatchInputRejectsDuplicates() => InWindow((main, store) =>
     {
         var editor = Child(main, "CreateProfile");

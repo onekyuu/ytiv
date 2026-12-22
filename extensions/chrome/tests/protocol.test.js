@@ -7,6 +7,29 @@ const samples = JSON.parse(
   await readFile("../../fixtures/chrome-protocol.json"),
 );
 
+test("page hashes are optional and exclusive to allow snapshots", () => {
+  const { pageState, state } = samples;
+  assert.deepEqual(readSnapshot(pageState), pageState);
+  assert.equal(
+    readSnapshot({ ...samples.clear, pageHashes: pageState.pageHashes }),
+    null,
+  );
+  for (const pageHashes of [
+    null,
+    {},
+    ["https://example.org/"],
+    [1],
+    ["g".repeat(64)],
+    ["a".repeat(63)],
+  ]) {
+    assert.equal(readSnapshot({ ...pageState, pageHashes }), null);
+  }
+  assert.equal(
+    readSnapshot({ ...state, pageHashes: pageState.pageHashes }),
+    null,
+  );
+});
+
 test("a connection accepts full state then rejects malformed, stale and foreign snapshots", () => {
   const { state, clear, invalidReplies } = samples;
   assert.deepEqual(readSnapshot(state), state);

@@ -5,11 +5,13 @@ struct ProfileFields {
   var profile: FocusProfile
   var tagText: String
   var domainText: String
+  var pageText: String
 
   init(profile: FocusProfile) {
     self.profile = profile
     tagText = profile.tags.joined(separator: " ")
     domainText = profile.domains.joined(separator: "，")
+    pageText = (profile.allowedPages ?? []).joined(separator: "\n")
   }
 
   var value: FocusProfile {
@@ -17,6 +19,13 @@ struct ProfileFields {
     edited.name = edited.name.trimmingCharacters(in: .whitespacesAndNewlines)
     edited.tags = entries(tagText)
     edited.domains = entries(domainText).map { FocusProfile.domain($0) ?? $0 }
+    if edited.websiteMode == .allow {
+      let pages = pageText.components(separatedBy: .newlines)
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+        .map { FocusProfile.allowedPage($0) ?? $0 }
+      edited.allowedPages = pages.isEmpty ? nil : pages
+    }
     return edited
   }
 

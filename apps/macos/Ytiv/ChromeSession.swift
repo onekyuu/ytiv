@@ -1,3 +1,4 @@
+import CryptoKit
 import FocusCore
 import Foundation
 
@@ -68,6 +69,12 @@ final class ChromeSession {
       response["name"] = rules.profile.name
       response["mode"] = rules.profile.websiteMode.rawValue
       response["domains"] = rules.profile.domains
+      if rules.profile.websiteMode == .allow, let pages = rules.profile.allowedPages, !pages.isEmpty
+      {
+        response["pageHashes"] = pages.map { page in
+          SHA256.hash(data: Data(page.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+      }
       response["endMs"] = Int64(rules.end.timeIntervalSince1970 * 1000)
       response["grants"] = rules.grants
     }

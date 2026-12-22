@@ -34,13 +34,20 @@ async function redirectIfNeeded(id: number) {
   const tab = await focusedTab();
   if (tab?.id !== id) return;
   const address = tab.pendingUrl || tab.url;
-  if (!address || !isRestricted(state, address, Date.now())) return;
+  const snapshot = state;
+  if (
+    !address ||
+    snapshot?.type !== "state" ||
+    !(await isRestricted(snapshot, address, Date.now()))
+  )
+    return;
   await chrome.storage.session.set({ [tabKey(id)]: address });
   const current = await focusedTab();
   if (
     current?.id !== id ||
     (current.pendingUrl || current.url) !== address ||
-    !isRestricted(state, address, Date.now())
+    snapshot !== state ||
+    snapshot.endMs <= Date.now()
   )
     return;
   await chrome.tabs.update(id, { url: blockedPage });
@@ -154,15 +161,20 @@ async function handlePage(id: number, action: string) {
   const address: unknown = (await chrome.storage.session.get(key))[key];
   if (typeof address !== "string") return null;
   const host = websiteHost(address);
+  const snapshot = state;
+  const restricted = await isRestricted(snapshot, address, Date.now());
   const tab = await chrome.tabs.get(id);
-  if (!host || (tab.pendingUrl || tab.url) !== blockedPage) return null;
-  const restricted = isRestricted(state, address, Date.now());
+  if (
+    !host ||
+    (tab.pendingUrl || tab.url) !== blockedPage ||
+    snapshot !== state
+  )
+    return null;
   if (action === "return" && !restricted) {
     await chrome.tabs.update(id, { url: address });
     return { returned: true };
   }
-  if (restricted && state?.type === "state") {
-    const snapshot = state;
+  if (restricted && snapshot?.type === "state") {
     const accepted =
       action === "unlock" && (await requestUnlock(host, snapshot));
     return {

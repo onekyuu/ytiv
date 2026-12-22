@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Ytiv.Core;
 
 namespace Ytiv.Desktop.Browser;
@@ -6,6 +9,10 @@ namespace Ytiv.Desktop.Browser;
 public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> validUntil, string? instance = null)
 {
     private readonly string client = instance ?? Guid.NewGuid().ToString("N");
+    private static readonly JsonSerializerOptions SnapshotOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
     private int revision;
     private string? previous;
     private DateTimeOffset? epoch;
@@ -71,15 +78,18 @@ public sealed class BrowserSession(DesktopSession session, Func<TimeSpan?> valid
         }
         var profile = focus.Profile;
         var mode = profile.WebsiteMode == ListMode.Block ? "block" : "allow";
+        var pageHashes = profile.WebsiteMode == ListMode.Allow && !profile.AllowedPages.IsEmpty
+            ? profile.AllowedPages.Select(page => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(page)))).ToArray()
+            : null;
         var endMs = end.ToUnixTimeMilliseconds();
         var grants = new SortedDictionary<string, long>(StringComparer.Ordinal);
         foreach (var target in session.ActiveGrants)
             if (target.Kind == TargetKind.Website && session.GrantDeadline(target) is { } deadline)
                 grants[target.Value] = Math.Min(endMs, (epoch.Value + deadline).ToUnixTimeMilliseconds());
         Revise(JsonSerializer.Serialize(new { focus.Event.Id, Profile = profile.Id, profile.Name, mode, profile.Domains,
-            endMs, grants }));
+            pageHashes, endMs, grants }));
         return JsonSerializer.SerializeToUtf8Bytes(new { v = 1, type = "state", instance = client, revision,
-            name = profile.Name, mode, domains = profile.Domains, endMs, grants });
+            name = profile.Name, mode, domains = profile.Domains, pageHashes, endMs, grants }, SnapshotOptions);
     }
 
     private void Revise(string? rules)

@@ -92,6 +92,28 @@ final class ProfileLibraryTests: XCTestCase {
     XCTAssertEqual(saved.name, "日语面试")
   }
 
+  func testPageFieldOnlyEditsAllowList() throws {
+    let url = try location()
+    let library = ProfileLibrary(url: url)
+    var fields = ProfileFields(profile: FocusProfile(name: "写作"))
+    fields.profile.websiteMode = .allow
+    fields.domainText = "Example.org"
+    let page = "https://www.bilibili.com/video/BV1AbC2De3Fg"
+    fields.pageText = page + "/?trackid=demo\n" + page + "?p=2"
+    XCTAssertNotNil(fields.value.validationIssue)
+    fields.pageText = page + "/?p=2\nhttps://example.net/A?x=a,b"
+    library.save(fields.value)
+    let saved = try XCTUnwrap(ProfileLibrary(url: url).selected)
+    XCTAssertEqual(saved.domains, ["example.org"])
+    XCTAssertEqual(saved.allowedPages, [page, "https://example.net/A?x=a,b"])
+    var editor = ProfileFields(profile: saved)
+    XCTAssertEqual(editor.pageText, page + "\nhttps://example.net/A?x=a,b")
+    editor.profile.websiteMode = .block
+    XCTAssertEqual(editor.value.allowedPages, saved.allowedPages)
+    editor.domainText = page
+    XCTAssertNotNil(editor.value.validationIssue)
+  }
+
   func testPickedApplicationsUseBundleIDsAndRejectInvalidURLs() throws {
     var fields = ProfileFields(profile: FocusProfile(name: "应用"))
     let app = Bundle.main.bundleURL

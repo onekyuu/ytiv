@@ -299,6 +299,9 @@ struct ProfileWindow: View {
       if !profile.domains.isEmpty {
         Text(profile.domains.joined(separator: "、")).textSelection(.enabled)
       }
+      if profile.websiteMode == .allow, let pages = profile.allowedPages, !pages.isEmpty {
+        Text(verbatim: pages.joined(separator: "\n")).textSelection(.enabled)
+      }
     }
   }
 }

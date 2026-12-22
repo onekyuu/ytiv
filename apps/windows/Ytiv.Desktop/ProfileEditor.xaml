@@ -58,6 +58,12 @@
                         <ListBox x:Name="SitePolicy" AutomationProperties.Name="网站策略" Style="{StaticResource Segments}"/>
                         <ui:TextBox x:Name="Domains" AutomationProperties.Name="域名" PlaceholderText="域名，例如 example.org" Margin="0,10,0,8"
                                     AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <StackPanel x:Name="PageRules">
+                            <ui:TextBox x:Name="AllowedPages" AutomationProperties.Name="允许的页面"
+                                        PlaceholderText="允许的页面，每行一个完整网址" AcceptsReturn="True"
+                                        MinLines="2" MaxLines="4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="只看单个视频时，请粘贴视频链接，不要在域名栏添加整站。"/>
+                        </StackPanel>
                         <TextBlock Style="{StaticResource Hint}" Text="域名包含子域名。受限标签页会重定向，未提交的内容可能丢失。"/>
                     </StackPanel>
                 </Border>

@@ -7,6 +7,17 @@ public class ProfileTests
     private static readonly FocusProfile Profile = new("study", "学习") { AppIds = ["chrome"] };
 
     [Fact]
+    public void SharedAllowedPages()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "allowed-pages.json");
+        using var data = JsonDocument.Parse(File.ReadAllBytes(path));
+        Assert.NotEmpty(data.RootElement.EnumerateArray());
+        foreach (var example in data.RootElement.EnumerateArray())
+            Assert.Equal(example.GetProperty("expected").GetString(),
+                AllowedPage.Normalize(example.GetProperty("url").GetString()!));
+    }
+
+    [Fact]
     public void ApplicationPolicyControlsListedAndUnlistedApps()
     {
         Assert.True(Profile.Permits("chrome"));
@@ -46,6 +57,20 @@ public class ProfileTests
         };
         Assert.True(profile.PermitsWebsite("example.org"));
         Assert.False(profile.Permits("chrome", "example.org"));
+    }
+
+    [Fact]
+    public void PageRulesAreCanonicalAndDoNotGrantTheHost()
+    {
+        const string page = "https://example.org/Docs?id=12";
+        var profile = Profile with { WebsiteMode = ListMode.Allow, AllowedPages = [page] };
+        Assert.True(profile.IsValid);
+        Assert.False(profile.PermitsWebsite("example.org"));
+        Assert.False((profile with { AllowedPages = [page, page] }).IsReadable);
+        Assert.False((profile with { AllowedPages = ["example.org"] }).IsValid);
+        Assert.False((profile with { AllowedPages = [page + "&trackid=x"] }).IsValid);
+        Assert.True((profile with { WebsiteMode = ListMode.Block }).IsValid);
+        Assert.Empty(JsonSerializer.Deserialize<FocusProfile>("""{"Id":"legacy","Name":"Study"}""")!.AllowedPages);
     }
 
     [Fact]

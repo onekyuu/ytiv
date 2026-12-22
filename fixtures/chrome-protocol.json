@@ -4,6 +4,15 @@
     "v":1,"type":"state","instance":"client-A","revision":1,
     "name":"面试","mode":"block","domains":["youtube.com"],"endMs":2000000,"grants":{}
   },
+  "pageState": {
+    "v":1,"type":"state","instance":"client-A","revision":1,
+    "name":"阅读","mode":"allow","domains":["work.test"],"endMs":2000000,"grants":{},
+    "pageHashes":[
+      "9990cf4ab1290e4bace581cc742c10eda534f69004485d74ad932acb26e0c43b",
+      "b00023faab5f0db37dedb9360094f87f10da9abc83f51beab2a02c8b872e726b",
+      "0b8fec47658ffc656002a0ac9be604c70adefce244cf51133033b61a3f829aa2"
+    ]
+  },
   "clear": {"v":1,"type":"clear","instance":"client-A","revision":2},
   "unlock": {"v":1,"type":"unlock","instance":"client-A","revision":1,"host":"www.youtube.com"},
   "invalidRequests": [null,{"v":1,"type":"sync"},{"type":"sync","v":2,"incognito":true},{"type":"sync","v":1,"incognito":"yes"}],

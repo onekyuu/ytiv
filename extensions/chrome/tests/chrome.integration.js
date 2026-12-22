@@ -18,7 +18,7 @@ import { chromium } from "playwright-core";
 
 const extension = "chrome-extension://kkjebfhpdhgdkgkfkbekpjmmgdfheonn/";
 const blocked = extension + "blocked.html";
-const { state, clear } = JSON.parse(
+const { state, clear, pageState } = JSON.parse(
   await readFile("../../fixtures/chrome-protocol.json"),
 );
 const address = "https://www.youtube.com/watch?v=123#part";
@@ -97,6 +97,26 @@ async function setup(t, initial = state, nativeHost) {
   const page = context.pages()[0];
   return { context, page, profile, publish };
 }
+
+test("page allowlist rechecks same-tab navigation and manual return", async (t) => {
+  const { page, publish } = await setup(t, pageState);
+  const lesson = "https://www.bilibili.com/video/BV1AbC2De3Fg/?trackid=demo";
+  await page.goto("https://www.bilibili.com/");
+  await page.waitForURL(blocked);
+  await page.goto(lesson);
+  await page.getByRole("link", { name: "video" }).waitFor();
+  await page.evaluate(() => history.pushState({}, "", "?p=2"));
+  await delay(350);
+  assert.equal(page.url(), lesson.replace("trackid=demo", "p=2"));
+  await page.evaluate(() => history.pushState({}, "", "/video/BV1AbC2De3Fh/"));
+  await page.waitForURL(blocked);
+  await publish({ ...pageState, domains: ["bilibili.com"], revision: 2 });
+  const back = page.getByRole("button", { name: "返回原网站" });
+  await back.waitFor();
+  assert.equal(page.url(), blocked);
+  await back.click();
+  await page.waitForURL("https://www.bilibili.com/video/BV1AbC2De3Fh/");
+});
 
 test("top-level visits and external links are redirected without breaking embeds", async (t) => {
   const { page } = await setup(t);

@@ -28,6 +28,29 @@ final class SettingsFileTests: XCTestCase {
     XCTAssertEqual(try SettingsFile(url: url).load(), settings)
   }
 
+  func testAllowedPagesSurviveReloadWithoutGrantingWholeHost() throws {
+    let url = try temporaryFile()
+    let file = SettingsFile(url: url)
+    var settings = FocusSettings()
+    var profile = FocusProfile(name: "阅读")
+    profile.websiteMode = .allow
+    settings.profiles = [profile]
+    try file.save(settings)
+    XCTAssertNil(try file.load().profiles[0].allowedPages)
+    let page = "https://example.org/Docs?id=12"
+    profile.allowedPages = [page]
+    settings.profiles = [profile]
+    try file.save(settings)
+    let loaded = try file.load().profiles[0]
+    XCTAssertEqual(loaded.duplicate().allowedPages, [page])
+    XCTAssertFalse(loaded.permitsWebsite("example.org"))
+    for invalid in [[page, page], ["example.org"], [page + "&trackid=x"]] {
+      settings.profiles[0].allowedPages = invalid
+      XCTAssertThrowsError(try file.save(settings))
+    }
+    XCTAssertEqual(try file.load().profiles, [loaded])
+  }
+
   func testCorruptionBlocksOverwrite() throws {
     let url = try temporaryFile()
     let file = SettingsFile(url: url)

@@ -142,7 +142,8 @@ public partial class MainWindow : DesktopWindow
         view.Tag = profile;
         var apps = profile.AppIds.Select(AppPresentation.Name).ToArray();
         var labels = apps.Distinct().Count() == apps.Length ? apps : profile.AppIds.ToArray();
-        view.Text = $"应用 · {Describe(profile.ApplicationMode, labels)}\n网站 · {Describe(profile.WebsiteMode, profile.Domains)}";
+        var sites = profile.WebsiteMode == ListMode.Allow ? profile.Domains.Concat(profile.AllowedPages) : profile.Domains;
+        view.Text = $"应用 · {Describe(profile.ApplicationMode, labels)}\n网站 · {Describe(profile.WebsiteMode, sites)}";
         view.ToolTip = profile.AppIds.IsEmpty ? null : string.Join("\n", profile.AppIds);
     }
 

@@ -36,6 +36,7 @@ public struct FocusProfile: Identifiable, Equatable, Codable, Sendable {
   public var isEnabled = true
   public var appIDs: [String] = []
   public var domains: [String] = []
+  public var allowedPages: [String]?
   public var applicationMode: ListMode = .unrestricted
   public var websiteMode: ListMode = .unrestricted
   public var name: String
@@ -63,7 +64,10 @@ public struct FocusProfile: Identifiable, Equatable, Codable, Sendable {
     if !domains.allSatisfy({ Self.domain($0) == $0 }) {
       return "请输入完整域名，例如 youtube.com，不含协议或路径。"
     }
-    for items in [appIDs, calendars, domains, tags.map({ $0.lowercased() })] {
+    if let allowedPages, !allowedPages.allSatisfy({ Self.allowedPage($0) == $0 }) {
+      return "允许的页面请每行填写一个有效的 HTTP 或 HTTPS 网址，不含登录凭据。"
+    }
+    for items in [appIDs, calendars, domains, allowedPages ?? [], tags.map({ $0.lowercased() })] {
       if Set(items).count != items.count
         || items.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
       {

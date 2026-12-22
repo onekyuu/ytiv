@@ -28,10 +28,12 @@ public partial class ProfileEditor : DesktopWindow
         ProfileName.Text = profile.Name;
         Tags.Text = string.Join(" ", profile.Tags);
         Domains.Text = string.Join(", ", profile.Domains);
+        AllowedPages.Text = string.Join(Environment.NewLine, profile.AllowedPages);
         calendars = [.. profile.Calendars];
         apps = [.. profile.AppIds];
         SetPolicy(AppPolicy, profile.ApplicationMode);
         SetPolicy(SitePolicy, profile.WebsiteMode);
+        SitePolicy.SelectionChanged += (_, _) => ValidateDraft();
         RenderEntries();
         AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler((_, _) => ValidateDraft()));
         Loaded += (_, _) => ProfileName.Focus();
@@ -139,6 +141,8 @@ public partial class ProfileEditor : DesktopWindow
 
     private FocusProfile? ValidateDraft()
     {
+        var policy = (ListMode)SitePolicy.SelectedValue;
+        PageRules.Visibility = policy == ListMode.Allow ? Visibility.Visible : Visibility.Collapsed;
         var draft = profile with
         {
             Name = ProfileName.Text.Trim(),
@@ -146,16 +150,21 @@ public partial class ProfileEditor : DesktopWindow
             Calendars = [.. calendars],
             Tags = Tags.Text == string.Join(" ", profile.Tags) ? profile.Tags : [.. Split(Tags.Text)],
             Domains = [.. Split(Domains.Text.ToLowerInvariant())],
+            AllowedPages = policy == ListMode.Allow
+                ? [.. AllowedPages.Text.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .Select(page => AllowedPage.Normalize(page) ?? page)]
+                : profile.AllowedPages,
             AppIds = [.. apps, .. Applications.Text.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)],
             ApplicationMode = (ListMode)AppPolicy.SelectedValue,
-            WebsiteMode = (ListMode)SitePolicy.SelectedValue
+            WebsiteMode = policy
         };
         var missing = draft.AppIds.Any(id => id.StartsWith("exe:") && !File.Exists(id[4..]));
         AppWarning.Text = missing ? "路径失效，请移除旧标识并重选应用。" : "";
         var valid = draft.IsValid;
         SaveProfile.IsEnabled = valid;
         Issue.Text = valid ? "" : draft.Name.Length == 0 ? "请输入模式名称。" :
-            "请检查重复项、标签和域名。标签以 # 开头，域名不能包含协议或路径。";
+            "请检查重复项、标签和域名。标签以 # 开头，域名不能包含协议或路径。" +
+            (policy == ListMode.Allow ? "允许的页面请每行填写一个有效的 HTTP 或 HTTPS 网址，不含登录凭据。" : "");
         return valid ? draft : null;
     }
 

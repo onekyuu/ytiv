@@ -14,7 +14,12 @@ targets:
   Ytiv:
     type: application
     platform: macOS
-    sources: [Ytiv, Shared]
+    sources:
+      - Ytiv
+      - Shared
+      - path: Confetti
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: FocusCore
       - target: YtivHost

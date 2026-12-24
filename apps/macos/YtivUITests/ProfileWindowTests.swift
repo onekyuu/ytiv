@@ -360,6 +360,8 @@ final class ProfileWindowTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["calendarPermission"].exists)
     XCTAssertEqual(app.staticTexts["chromeConnection"].value as? String, "未连接")
     XCTAssertTrue(app.staticTexts["chromeCoverage"].exists)
+    XCTAssertTrue(app.switches["focusEndConfetti"].exists)
+    XCTAssertTrue(app.buttons["previewConfetti"].exists)
     XCTAssertTrue(app.switches["launchAtLogin"].exists)
     app.buttons["doneSettings"].click()
     XCTAssertTrue(app.buttons["createProfile"].isEnabled)

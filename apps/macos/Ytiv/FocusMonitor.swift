@@ -128,8 +128,10 @@ final class FocusMonitor {
   private var skipped: [String: Date] = [:]
   private let read: (Date) async throws -> [FocusEvent]
   var onFocusEnd: ((String, String?) -> Void)?
+  var onCelebrate: (() -> Void)?
   private var notifiedOccurrences = Set<String>()
   private static let reminderGrace: TimeInterval = 5 * 60
+  private static let celebrationGrace: TimeInterval = 5
   private var schedule = FocusSchedule()
   private var knownEvents: [FocusEvent] = []
   private var nextBoundary = Date.distantFuture
@@ -288,6 +290,9 @@ final class FocusMonitor {
       notifiedOccurrences.insert(previous.event.id).inserted
     else { return }
     onFocusEnd?(previous.profile.name, current?.profile.name)
+    if current == nil, time.timeIntervalSince(previous.event.end) <= Self.celebrationGrace {
+      onCelebrate?()
+    }
   }
 
   func refresh() async {

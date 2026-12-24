@@ -1,5 +1,6 @@
 import FocusCore
 import UserNotifications
+import WebKit
 import XCTest
 
 @testable import Ytiv
@@ -22,6 +23,22 @@ final class FocusReminderTests: XCTestCase {
       isAllDay: false, isCancelled: false)
   }
 
+  func testCelebrateOnlyFreshIdleCompletion() async {
+    let modes = profiles
+    for (delay, expected) in [(0.0, 1), (5.0, 1), (5.1, 0), (300.0, 0)] {
+      var time = start
+      let item = event("学习")
+      let monitor = FocusMonitor(profiles: { modes }, now: { time }, read: { _ in [item] })
+      var celebrations = 0
+      monitor.onCelebrate = { celebrations += 1 }
+      await monitor.refresh()
+      time = item.end.addingTimeInterval(delay)
+      await monitor.refresh()
+      await monitor.refresh()
+      XCTAssertEqual(celebrations, expected, "延迟 \(delay) 秒")
+    }
+  }
+
   func testSharedReminderTimeline() async throws {
     struct Case: Decodable {
       let id: String
@@ -40,6 +57,8 @@ final class FocusReminderTests: XCTestCase {
       let modes = profiles
       let monitor = FocusMonitor(profiles: { modes }, now: { time }, read: { _ in items })
       var notices: [String] = []
+      var celebrations = 0
+      monitor.onCelebrate = { celebrations += 1 }
       monitor.onFocusEnd = { name, next in notices += [name, next].compactMap { $0 } }
       await monitor.refresh()
       XCTAssertTrue(notices.isEmpty)
@@ -47,6 +66,7 @@ final class FocusReminderTests: XCTestCase {
       await monitor.refresh()
       await monitor.refresh()
       XCTAssertEqual(notices, sample.expected, sample.id)
+      XCTAssertEqual(celebrations, sample.id == "end" ? 1 : 0, sample.id)
     }
   }
 
@@ -94,6 +114,7 @@ final class FocusReminderTests: XCTestCase {
       profiles: { modes }, now: { time }, uptime: { tick },
       access: { access }, read: { _ in [item] })
     monitor.onFocusEnd = { _, _ in XCTFail("非自然结束") }
+    monitor.onCelebrate = { XCTFail("非自然结束不应撒花") }
     await monitor.refresh()
     item.isCancelled = true
     await monitor.refresh()
@@ -111,6 +132,64 @@ final class FocusReminderTests: XCTestCase {
     XCTAssertNil(monitor.current)
     time = item.end
     await monitor.refresh()
+  }
+
+  func testCelebrationPreferencesAreIndependentOfNotifications() throws {
+    let suite = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    func settings() -> FocusNotifications {
+      FocusNotifications(defaults: defaults, authorize: { false }, deliver: { _ in XCTFail() })
+    }
+    let reminders = settings()
+    reminders.enabled = false
+    XCTAssertTrue(reminders.shouldCelebrate(reduceMotion: false))
+    XCTAssertFalse(reminders.shouldCelebrate(reduceMotion: true))
+    reminders.confettiEnabled = false
+    XCTAssertFalse(settings().shouldCelebrate(reduceMotion: false))
+  }
+
+  func testConfettiPreviewDrawsAndDismisses() async throws {
+    try XCTSkipUnless(ProcessInfo.processInfo.environment["YTIV_CONFETTI_TEST"] == "1")
+    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    let keyWindow = NSApp.keyWindow
+    let settings = FocusNotifications.forApplication()
+    settings.confettiEnabled = false
+    settings.celebration.play()
+    defer { settings.celebration.stop() }
+    let panel = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.contentView is WKWebView })
+    XCTAssertEqual(panel.frame, panel.screen?.frame)
+    XCTAssertTrue(panel.ignoresMouseEvents)
+    XCTAssertFalse(panel.isOpaque)
+    XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+    XCTAssertTrue(NSApp.keyWindow === keyWindow)
+    let view = try XCTUnwrap(panel.contentView as? WKWebView)
+    let deadline = ContinuousClock.now + .seconds(3)
+    while view.isLoading && ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    let painted = try await view.callAsyncJavaScript(
+      """
+      const canvas = document.querySelector("canvas");
+      if (!canvas || canvas.width !== innerWidth || canvas.height !== innerHeight) return false;
+      for (let frame = 0; frame < 18; frame++) await new Promise(requestAnimationFrame);
+      const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      return pixels.data.some(value => value > 0);
+      """, contentWorld: .page)
+    XCTAssertEqual(painted as? Bool, true)
+    let configuration = WKSnapshotConfiguration()
+    configuration.snapshotWidth = 480
+    let snapshot = try await view.takeSnapshot(configuration: configuration)
+    let bitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(snapshot.tiffRepresentation)))
+    XCTAssertEqual(bitmap.colorAt(x: 0, y: 0)?.alphaComponent, 0)
+    let attachment = XCTAttachment(image: snapshot)
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    let end = ContinuousClock.now + .seconds(7)
+    while panel.isVisible && ContinuousClock.now < end {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    XCTAssertFalse(panel.isVisible)
   }
 
   func testNotificationPreferencesAndContent() async throws {

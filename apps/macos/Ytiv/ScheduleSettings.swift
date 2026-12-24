@@ -9,6 +9,7 @@ struct ScheduleSettings: View {
   let setup: ChromeSetup?
   @State private var showSetup = false
   @Environment(FocusNotifications.self) private var notifications
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(CalendarSources.self) private var sources
   @Environment(CalendarInput.self) private var input
   @State private var showSources = false
@@ -132,6 +133,12 @@ struct ScheduleSettings: View {
             .disabled(!notifications.enabled)
           Button("发送测试通知") { Task { await notifications.sendTest() } }
           if let issue = notifications.issue { Text(issue).foregroundStyle(.orange) }
+          Toggle("专注完成时撒花", isOn: $reminders.confettiEnabled)
+            .accessibilityIdentifier("focusEndConfetti")
+          Button("预览撒花") { notifications.celebration.play() }
+            .accessibilityIdentifier("previewConfetti")
+            .disabled(reduceMotion)
+          if reduceMotion { Text("已开启系统「减少动态效果」，暂停撒花。").foregroundStyle(.secondary) }
         }
         Section("启动") {
           Toggle(

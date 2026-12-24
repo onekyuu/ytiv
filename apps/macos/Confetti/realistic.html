@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline'"
+    />
+    <title>Ytiv · 专注完成</title>
+  </head>
+  <body>
+    <script src="confetti.browser.js"></script>
+    <script>
+      // https://www.kirilv.com/canvas-confetti/#realistic
+      const fire = confetti.create(null, {
+        resize: true,
+        disableForReducedMotion: true,
+      });
+      const bursts = [
+        { particleCount: 50, spread: 26, startVelocity: 55 },
+        { particleCount: 40, spread: 60 },
+        { particleCount: 70, spread: 100, decay: 0.91, scalar: 0.8 },
+        {
+          particleCount: 20,
+          spread: 120,
+          startVelocity: 25,
+          decay: 0.92,
+          scalar: 1.2,
+        },
+        { particleCount: 20, spread: 120, startVelocity: 45 },
+      ];
+      Promise.all(
+        bursts.map((burst) => fire({ ...burst, origin: { y: 0.7 } })),
+      ).finally(() =>
+        window.webkit?.messageHandlers?.finished.postMessage(null),
+      );
+    </script>
+  </body>
+</html>

@@ -6,6 +6,8 @@
 
 `FocusMonitor` 以实际时间计算剩余秒数，按下一次状态变化、日历通知和唤醒事件重算，并定期刷新查询窗口。权限丢失时清空当前会话和规则快照，旧请求的结果不会覆盖新状态。日历只读检查与自动联动分开控制。
 
+在「设置与连接 → 专注提醒」可关闭「专注完成时撒花」或点击「预览撒花」。日历或手动专注自然完成并进入空闲后，鼠标所在屏幕会飘落短彩片。连续专注、提前结束和延迟超过五秒的提醒不撒花。开启系统「减少动态效果」后暂停播放。动画使用随包的 [canvas-confetti 1.9.4](Confetti/confetti.browser.js)（[ISC 许可](Confetti/LICENSE)），[Realistic Look](Confetti/realistic.html) 可直接在本地浏览器打开预览。
+
 客户端通过本地消息端口响应 [Chrome 扩展](../../extensions/chrome/README.md)的连接检查和同步。`ChromeSession` 在主线程读取专注快照，验证网站放行请求并打开已有的长按界面。`FocusMonitor` 负责同步超时与临时许可，`ApplicationGuard` 按当前判定切离 Chrome 或 Edge。协议及运行步骤见[扩展说明](../../extensions/chrome/README.md)。登录启动使用系统的 `SMAppService.mainApp`，测试用隔离的注册状态替代真实登录项。
 
 临时放行和提前结束共用调度器中的单次专注状态。日历起止使用系统时间，长按、等待与放行到期使用单调时钟。提前结束只从本地调度输入中排除当前实例，其他重叠日程立即重新参与匹配。许可和跳过记录仅保留在内存中。

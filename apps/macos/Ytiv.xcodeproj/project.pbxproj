@@ -54,12 +54,14 @@
 		A4E89760C018E884951B9859 /* CalendarProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */; };
 		A7AB84EDB09E639DFCA2859A /* FocusNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6314E27CBCF58516753C9863 /* FocusNotifications.swift */; };
 		A826552A100B07A8931A8C31 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478D0D2A1416387F9305EBC5 /* Bridge.swift */; };
+		A86452EFA1CFEA91FC12EA33 /* FocusCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86E1E0EB6B06271EE108849D /* FocusCelebration.swift */; };
 		B211EB7C9701CF7682A43EC8 /* CalendarInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E0BEEF763E3EA683560C55 /* CalendarInput.swift */; };
 		B4D128DF3C8584FBFA768038 /* CalendarProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486ACECCE369730BD6F5E4AF /* CalendarProbe.swift */; };
 		B7C64449F05EECE2BDB37D26 /* CalendarFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6990BF3DB4E912186362C9 /* CalendarFeed.swift */; };
 		BA0BBC5D42340031215AD176 /* AccessSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1229E844F528EC0EE5B7A308 /* AccessSheet.swift */; };
 		BBB59C9358D031FA2815DFE8 /* GoogleCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C6E5E3936E1C8F362E2FC39 /* GoogleCalendar.swift */; };
 		BCA2A2C977896E29878B2E34 /* ApplicationGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7DE8F71B78CB6C24BEB4EE /* ApplicationGuard.swift */; };
+		C0C99DA2F2AD3019BCA6FEB5 /* Confetti in Resources */ = {isa = PBXBuildFile; fileRef = 92DF75D3303A8BA807E5EDCE /* Confetti */; };
 		C7935A588839E1379778B1FC /* ProfileWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C755900A0CB7752EE346D0F /* ProfileWindow.swift */; };
 		C82FA844DE27114DB4C254E4 /* LiveCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D6B31D5D01B4C90086BC73 /* LiveCalendarTests.swift */; };
 		C9E3F3BC26660CA9128A2521 /* CalDAVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D55842AFB78998E0E27FD89 /* CalDAVTests.swift */; };
@@ -149,6 +151,7 @@
 		7BE417C0E16AC4A4CAE8E088 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		7C3517D18E47450075E4043C /* YtivHost */ = {isa = PBXFileReference; includeInIndex = 0; path = YtivHost; sourceTree = BUILT_PRODUCTS_DIR; };
 		8478947D75E7026FFCC6AC41 /* CloudRefreshPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudRefreshPolicy.swift; sourceTree = "<group>"; };
+		86E1E0EB6B06271EE108849D /* FocusCelebration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusCelebration.swift; sourceTree = "<group>"; };
 		8754953E8C51A2BD5B4B75C0 /* AppRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRuntime.swift; sourceTree = "<group>"; };
 		89EA30F71984B77B2175DA10 /* ChromeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeSession.swift; sourceTree = "<group>"; };
 		8A606FB4C5728876D2C707FA /* CalendarProbeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarProbeTests.swift; sourceTree = "<group>"; };
@@ -156,6 +159,7 @@
 		8CFDCAA4E9E20717391F39B4 /* CalendarSourceSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSourceSetup.swift; sourceTree = "<group>"; };
 		8D55842AFB78998E0E27FD89 /* CalDAVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalDAVTests.swift; sourceTree = "<group>"; };
 		8E1E288E43C1B7A10BC20FB4 /* CalendarRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarRefreshTests.swift; sourceTree = "<group>"; };
+		92DF75D3303A8BA807E5EDCE /* Confetti */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Confetti; sourceTree = SOURCE_ROOT; };
 		9402433730CC2CE49AEE63E1 /* CalendarHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarHTTP.swift; sourceTree = "<group>"; };
 		95A266DCB3F4AD6E49B0E9D4 /* ProfileLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileLibraryTests.swift; sourceTree = "<group>"; };
 		975FAE79380ECF1102127C51 /* CalendarCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarCredentials.swift; sourceTree = "<group>"; };
@@ -227,6 +231,7 @@
 			isa = PBXGroup;
 			children = (
 				5B09C1B4DC25CA89DEF2DBA6 /* calendars */,
+				92DF75D3303A8BA807E5EDCE /* Confetti */,
 				1E4C1E27984ED610953AFD46 /* fixtures */,
 				2F86A3283DC17E3273996F39 /* NativeMessagingHost */,
 				D9F5C39B00E5A287096D414C /* Packages */,
@@ -297,6 +302,7 @@
 				A8C07EBFEC25F97A2C1C2D36 /* CloudCalendarFeed.swift */,
 				8478947D75E7026FFCC6AC41 /* CloudRefreshPolicy.swift */,
 				FB10BC80E6F041AED62EE1D2 /* EndSessionSheet.swift */,
+				86E1E0EB6B06271EE108849D /* FocusCelebration.swift */,
 				CF1CD829D281237DE87D90D1 /* FocusMonitor.swift */,
 				6314E27CBCF58516753C9863 /* FocusNotifications.swift */,
 				4C6E5E3936E1C8F362E2FC39 /* GoogleCalendar.swift */,
@@ -504,6 +510,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0C99DA2F2AD3019BCA6FEB5 /* Confetti in Resources */,
 				49306D354F5962ED4340B086 /* Ytiv.icns in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -626,6 +633,7 @@
 				421DE1FDC5312C15A73D998C /* CloudCalendarFeed.swift in Sources */,
 				042579CAACF46B40EBBF28F9 /* CloudRefreshPolicy.swift in Sources */,
 				895399CD4D66EB9065C4976A /* EndSessionSheet.swift in Sources */,
+				A86452EFA1CFEA91FC12EA33 /* FocusCelebration.swift in Sources */,
 				13128C5D870E20FD32E2D4CF /* FocusMonitor.swift in Sources */,
 				A7AB84EDB09E639DFCA2859A /* FocusNotifications.swift in Sources */,
 				BBB59C9358D031FA2815DFE8 /* GoogleCalendar.swift in Sources */,

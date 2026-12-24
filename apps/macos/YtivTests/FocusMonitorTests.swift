@@ -66,6 +66,8 @@ final class FocusMonitorTests: XCTestCase {
       }
     }
     var notices = 0
+    var celebrations = 0
+    monitor.onCelebrate = { celebrations += 1 }
     monitor.onFocusEnd = { _, _ in notices += 1 }
     await monitor.refresh()
     XCTAssertNil(monitor.planManual(mode, start: nil, minutes: 25))
@@ -95,6 +97,7 @@ final class FocusMonitorTests: XCTestCase {
     XCTAssertEqual(monitor.remaining, 1380)
     try assertDeadline(1500)
     XCTAssertEqual(notices, 1)
+    XCTAssertEqual(celebrations, 0)
     tick = 700
     monitor.tick()
     XCTAssertTrue(monitor.isManual)
@@ -103,6 +106,7 @@ final class FocusMonitorTests: XCTestCase {
     monitor.tick()
     XCTAssertNil(monitor.current)
     XCTAssertEqual(notices, 2)
+    XCTAssertEqual(celebrations, 1)
     monitor.stop()
   }
 

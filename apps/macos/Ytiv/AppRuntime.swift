@@ -54,6 +54,12 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
     monitor.onFocusEnd = { [notifications] ended, next in
       Task { await notifications.notify(ended: ended, next: next) }
     }
+    monitor.onCelebrate = { [notifications] in
+      let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      if notifications.shouldCelebrate(reduceMotion: reduceMotion) {
+        notifications.celebration.play()
+      }
+    }
     monitor.calendarSource = { [calendarSources] in calendarSources.activeSource }
     calendarSources.selectionChanged = { [weak monitor, weak calendarInput] in
       calendarInput?.reset()
@@ -123,7 +129,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
           start: start, end: start.addingTimeInterval(180), isAllDay: false, isCancelled: false)
         if environment["YTIV_UI_TEST_FAST_HOLD"] == "1" {
           return FocusMonitor(
-            profiles: profiles, now: Date.init, uptime: { ProcessInfo.processInfo.systemUptime * 20 },
+            profiles: profiles, now: Date.init,
+            uptime: { ProcessInfo.processInfo.systemUptime * 20 },
             accessMinutes: accessMinutes, read: { _ in [event] })
         }
         return FocusMonitor(
@@ -165,6 +172,7 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     startup?.cancel()
+    notifications.celebration.stop()
     applicationGuard.stop()
     monitor.stop()
     if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }

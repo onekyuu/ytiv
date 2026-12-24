@@ -10,7 +10,10 @@ final class FocusNotifications: NSObject, UNUserNotificationCenterDelegate {
   var enabled: Bool { didSet { defaults.set(enabled, forKey: "focusEndNotifications") } }
   var sound: Bool { didSet { defaults.set(sound, forKey: "focusEndSound") } }
   var switches: Bool { didSet { defaults.set(switches, forKey: "focusSwitchNotifications") } }
+  var confettiEnabled: Bool { didSet { defaults.set(confettiEnabled, forKey: "focusEndConfetti") } }
   private(set) var issue: String?
+
+  let celebration = FocusCelebration()
 
   init(
     defaults: UserDefaults,
@@ -23,6 +26,7 @@ final class FocusNotifications: NSObject, UNUserNotificationCenterDelegate {
     enabled = defaults.object(forKey: "focusEndNotifications") as? Bool ?? true
     sound = defaults.object(forKey: "focusEndSound") as? Bool ?? true
     switches = defaults.object(forKey: "focusSwitchNotifications") as? Bool ?? true
+    confettiEnabled = defaults.object(forKey: "focusEndConfetti") as? Bool ?? true
   }
 
   static func forApplication() -> FocusNotifications {
@@ -55,6 +59,8 @@ final class FocusNotifications: NSObject, UNUserNotificationCenterDelegate {
       return false
     }
   }
+
+  func shouldCelebrate(reduceMotion: Bool) -> Bool { confettiEnabled && !reduceMotion }
 
   func notify(ended: String, next: String?) async {
     guard enabled else { return }

@@ -6,13 +6,17 @@ scripts=$(cd "$(dirname "$0")" && pwd)
 mount=$(mktemp -d)
 mounted=false
 cleanup() {
-  if [[ $mounted == true ]]; then hdiutil detach "$mount" -quiet; fi
+  if [[ $mounted == true ]]; then hdiutil detach "$mount"; fi
   rmdir "$mount"
 }
 trap cleanup EXIT
-hdiutil verify "$image" -quiet
-hdiutil attach "$image" -readonly -nobrowse -mountpoint "$mount" -quiet
+trap 'echo "verify-dmg.sh failed at line $LINENO" >&2' ERR
+echo "Verifying disk image checksum"
+hdiutil verify "$image"
+echo "Mounting disk image read-only"
+hdiutil attach "$image" -readonly -nobrowse -mountpoint "$mount"
 mounted=true
+echo "Checking mounted disk image contents"
 [[ -L "$mount/Applications" && $(readlink "$mount/Applications") == /Applications ]]
 app="$mount/Ytiv.app"
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")

@@ -14,6 +14,7 @@
 - [x] 2.1 先测缺少任一架构、宿主、扩展图标或校验文件时拒收，再由 macOS 执行器调用 package.sh，复验 DMG、签名状态和 SHA256（R02–R04）。
 - [x] 2.2 先测混入运行时、仅生成 StageOnly、宿主或扩展缺失时拒收，再由 Windows 执行器调用 build.ps1，核对 x64 精简安装器、扩展、签名状态和 SHA256（R02–R04）。
 - [x] 2.3 用同提交、跨提交、缺件和被改写的合成产物先测汇总，再实现 build.yml 手动及复用入口。复核最终文件名、内容和校验文件，手动构建不创建 Release（R02、R04）。
+- [x] 2.4 保留 macOS 磁盘镜像工具的错误输出，区分创建、校验、挂载和内容检查，验证无效镜像仍拒收。
 
 ## 3. 发布草稿和验收
 
@@ -54,6 +55,10 @@ npm --prefix extensions/chrome test
 | 3.3 | resume a partial upload 和 refuse moved tags 初次重复创建且未拒绝冲突。复验中断补传、并发串行配置、重复运行、提交变化、标签移动、已公开及同名附件冲突 |
 | 3.4 | 已在项目仓库运行 PR 和手动构建。尚未在授权测试仓库回放标签发布及上传失败重试，未创建真实发布 |
 | 3.5 | 已核对[发布说明](../../../docs/release.md)、本地打包入口、版本映射及待验收链接 |
+
+### macOS 磁盘镜像诊断
+
+用 `bash apps/macos/scripts/verify-dmg.sh "$image"` 校验非空的纯文本测试文件。原脚本退出码为 1，合并标准输出和错误输出后日志为空。去掉 `hdiutil` 的静默选项后，退出码仍为 1，日志包含 `hdiutil: verify failed` 和失败行号。用合成配置制作的有效镜像复验，校验、只读挂载、应用检查和卸载均通过。两个脚本通过 `bash -n` 和 ShellCheck，`npm --prefix .github test` 通过 28 项。
 
 ### Windows 首次托管打包回归
 

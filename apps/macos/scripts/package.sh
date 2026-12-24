@@ -30,7 +30,8 @@ cp scripts/安装说明.txt "$stage/"
 bash scripts/verify-release.sh "$app"
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 name="Ytiv-$version.dmg"
-hdiutil create -quiet -volname "Ytiv $version" -srcfolder "$stage" \
+echo "Creating Ytiv $version disk image"
+hdiutil create -volname "Ytiv $version" -srcfolder "$stage" \
   -fs HFS+ -format UDZO "$work/$name"
 bash scripts/verify-dmg.sh "$work/$name"
 mv -f "$work/$name" "$output/$name"

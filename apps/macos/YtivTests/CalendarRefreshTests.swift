@@ -52,6 +52,43 @@ final class CalendarRefreshTests: XCTestCase {
     XCTAssertNil(monitor.websiteSession)
   }
 
+  func testCalDAVFailureAcrossEndPreservesReminderAndCelebration() async {
+    let cases: [(error: Error, response: Double, reminders: Int, celebrations: Int)] = [
+      (CalendarAPIError.http(503), 61.1, 1, 1),
+      (URLError(.timedOut), 61.1, 1, 1),
+      (CalendarAPIError.incomplete, 61.1, 1, 1),
+      (CalendarAPIError.limited(120), 67, 1, 0),
+      (CalendarCredentialError.reconnectRequired, 61.1, 0, 0),
+      (CalendarAPIError.missingResource, 61.1, 0, 0),
+    ]
+    for sample in cases {
+      elapsed = 0
+      let monitor = monitor { _ in
+        if self.elapsed == 0 { return [self.item("first", 0, 61), self.item("later", 61, 120)] }
+        // The response arrives after the deadline but before the next timer tick.
+        self.elapsed = sample.response
+        throw sample.error
+      }
+      monitor.calendarSource = { .caldav }
+      var reminders = 0
+      var celebrations = 0
+      monitor.onFocusEnd = { _, next in
+        XCTAssertNil(next)
+        reminders += 1
+      }
+      monitor.onCelebrate = { celebrations += 1 }
+      await monitor.refresh()
+      XCTAssertEqual(monitor.current?.event.id, "first")
+      elapsed = 60.5
+      await monitor.refresh()
+      monitor.tick()
+      XCTAssertNil(monitor.current, "刷新失败不能启动旧快照中的下一项")
+      XCTAssertEqual(reminders, sample.reminders, String(describing: sample.error))
+      XCTAssertEqual(celebrations, sample.celebrations, String(describing: sample.error))
+      monitor.stop()
+    }
+  }
+
   func testExpiryDuringSlowPollStillReleasesAtOriginalEnd() async throws {
     events = [item("short", 0, 90), item("after", 90, 180)]
     let monitor = monitor()

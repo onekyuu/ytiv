@@ -259,16 +259,16 @@ final class FocusMonitor {
       needsReconnect || retryAt != nil
       ? .distantFuture
       : time.addingTimeInterval(CloudRefreshPolicy.pollInterval(for: calendarSource()))
-    // Only the occurrence that was actually active may survive a failed read.
-    if !isManual, retryAt != nil, let current, cloudPolicy.validUntil != nil,
-      current.event.start <= time,
-      current.event.end > time
+    // The active occurrence may have ended while the request was in flight.
+    let snapshotTrusted = retryAt != nil && cloudPolicy.validUntil != nil
+    if !isManual, snapshotTrusted, let current,
+      current.event.start <= time, current.event.end > time
     {
       knownEvents = [current.event]
     } else {
       knownEvents.removeAll()
     }
-    evaluateKnown(at: time, allowCompletion: false)
+    evaluateKnown(at: time, allowCompletion: snapshotTrusted)
   }
 
   private func evaluateKnown(at time: Date, allowCompletion: Bool = true) {

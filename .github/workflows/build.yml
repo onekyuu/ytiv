@@ -6,6 +6,10 @@ on:
         description: '测试版本，例如 v0.4.0-beta.1（不会创建标签或发布）'
         required: true
         type: string
+      windows_only:
+        description: '仅构建 Windows 安装包，macOS 在本地签名机验证和打包'
+        type: boolean
+        default: false
   workflow_call:
     secrets:
       YTIV_GOOGLE_MACOS_CLIENT_SECRET:
@@ -26,8 +30,11 @@ env:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
+    with:
+      windows_only: ${{ inputs.windows_only || false }}
 
   mac:
+    if: ${{ !inputs.windows_only }}
     needs: ci
     runs-on: macos-26
     env:

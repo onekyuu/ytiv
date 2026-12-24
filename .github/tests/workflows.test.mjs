@@ -20,7 +20,7 @@ test("branch pushes and PRs run read-only checks, tags use the release path", ()
   }
 });
 
-test("manual and called builds require CI and both native packages without write access", () => {
+test("default builds require CI and both native packages without write access", () => {
   const build = workflow("build");
   assert.deepEqual(Object.keys(build.on ?? {}).sort(), [
     "workflow_call",
@@ -33,6 +33,24 @@ test("manual and called builds require CI and both native packages without write
   assert.deepEqual(build.jobs.combine.needs, ["mac", "windows"]);
   assert.doesNotMatch(JSON.stringify(build), /contents: write|StageOnly/);
   assert.doesNotMatch(JSON.stringify([build.env, build.jobs.ci, build.jobs.combine]), /secrets\./);
+});
+
+test("manual Windows packaging keeps shared and Windows checks without a Mac signer", () => {
+  const build = workflow("build");
+  const ci = workflow("ci");
+  const option = build.on.workflow_dispatch.inputs.windows_only;
+  assert.equal(option?.type, "boolean");
+  assert.equal(option.default, false);
+  assert.equal(build.on.workflow_call.inputs.windows_only, undefined);
+  assert.equal(
+    build.jobs.ci.with.windows_only,
+    "${{ inputs.windows_only || false }}",
+  );
+  assert.equal(ci.on.workflow_call.inputs.windows_only.default, false);
+  for (const job of [ci.jobs.mac, build.jobs.mac])
+    assert.equal(job.if, "${{ !inputs.windows_only }}");
+  for (const job of [ci.jobs.checks, ci.jobs.windows, build.jobs.windows])
+    assert.equal(job.if, undefined);
 });
 
 test("only the protected tag draft job receives write permission", () => {

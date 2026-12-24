@@ -15,6 +15,8 @@
 - [x] 2.2 先测混入运行时、仅生成 StageOnly、宿主或扩展缺失时拒收，再由 Windows 执行器调用 build.ps1，核对 x64 精简安装器、扩展、签名状态和 SHA256（R02–R04）。
 - [x] 2.3 用同提交、跨提交、缺件和被改写的合成产物先测汇总，再实现 build.yml 手动及复用入口。复核最终文件名、内容和校验文件，手动构建不创建 Release（R02、R04）。
 
+- [x] 2.4 先用 `node --test .github/tests/workflows.test.mjs` 的 `manual Windows packaging keeps shared and Windows checks without a Mac signer` 验证手动 Windows 构建。首次缺少布尔输入。增加默认关闭的选项，保留通用和 Windows 检查，`npm --prefix .github test` 通过 29 项。
+
 ## 3. 发布草稿和验收
 
 - [x] 3.1 先用模拟发布接口验证单端失败、非版本事件和不可信标签均无写入，再接入 release.yml 的标签触发、检查依赖和最小写权限（R04、R05）。

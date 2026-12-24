@@ -8,6 +8,14 @@
 2. 在仓库的标签规则集中保护 `v*`，限制创建者，并禁止随意移动或删除发行标签。标签必须指向已审核的提交。工作流使用 `github.ref_protected` 检查，未受保护的标签会跳过发布。不要为测试放宽正式仓库规则。
 3. 确认仓库策略允许草稿任务使用 `GITHUB_TOKEN` 的 `contents: write`。CI 和构建只读，不需要个人访问令牌。禁止把日历凭据、真实测试账号、解锁理由或本机配置写入工作流。
 
+## macOS 签名
+
+Mac 打包机的钥匙串须有 [signing.sha1](../apps/macos/scripts/signing.sha1) 指定的代码签名身份及私钥。脚本按指纹选择证书，先签宿主，再签主程序，挂载后再次校验。普通 Xcode 调试和单元测试不需要分发私钥。
+
+GitHub 托管的 macOS 执行器默认没有这张证书，未预置该身份时 Mac 打包会失败。请使用已配置的 Mac 执行[本地打包](macos-development.md#构建与验证-dmg)。妥善保管加密备份，不要把私钥、证书导出文件或密码提交到仓库。切换证书可能要求用户重新授权。
+
+使用本地签名机时，在 **Build installers** 中选择正式标签，填写同名版本并勾选 `windows_only`。该选项只在手动构建时可用，保留通用检查、Windows 测试和安装器校验，生成带 `origin.json` 的 `native-windows`。Mac 端从同一标签干净检出，运行 Swift 和 Xcode 测试，按 `.github/scripts/version.mjs` 注入相同版本，再本机打包。手动核对两端来源提交、版本、签名、文件大小和 SHA-256 后再上传四个文件，发布说明分别标明两端来源。自动汇总仍要求同一次运行的产物。
+
 ## Google 日历客户端配置
 
 维护者在 Google Cloud 启用 Calendar API，配置同意屏幕、两项日历只读权限及测试用户。普通用户只需在系统浏览器中授权，无需申请开发者账号或导入 JSON。
@@ -63,7 +71,7 @@ if ((Get-FileHash $file -Algorithm SHA256).Hash -ne (Get-Content "$file.sha256")
 }
 ```
 
-核对草稿对应的标签、提交、预发布状态、实际安装包大小和变更说明。Mac 当前采用本地临时签名，未公证。Windows 精简版未签名，缺少系统依赖时使用[运行时引导](windows-installation.md)。公开前复核 [Windows 安装验收](../openspec/changes/reduce-windows-installer-size/tasks.md)、[专注提醒](../openspec/changes/add-focus-end-notifications/tasks.md)、[浏览器联调](../openspec/changes/refine-chrome-focused-tab-blocking/tasks.md)和[云端账号限制](../openspec/changes/add-cloud-calendar-sources/acceptance.md)，写清仍未覆盖的范围。确认无误后在 GitHub 手动公开。
+核对草稿对应的标签、提交、预发布状态、实际安装包大小和变更说明。Mac 使用固定自签名证书，未公证。Windows 精简版未签名，缺少系统依赖时使用[运行时引导](windows-installation.md)。公开前复核 [Windows 安装验收](../openspec/changes/reduce-windows-installer-size/tasks.md)、[专注提醒](../openspec/changes/add-focus-end-notifications/tasks.md)、[浏览器联调](../openspec/changes/refine-chrome-focused-tab-blocking/tasks.md)和[云端账号限制](../openspec/changes/add-cloud-calendar-sources/acceptance.md)，写清仍未覆盖的范围。确认无误后在 GitHub 手动公开。
 
 ## 失败处理
 

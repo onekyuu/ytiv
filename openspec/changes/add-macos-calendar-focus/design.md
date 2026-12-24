@@ -71,4 +71,4 @@ Chrome 通过 Native Messaging 宿主与常驻 Mac 客户端交换消息。宿�
 
 ### 6. 小范围分发
 
-构建时将 Universal 宿主嵌入 Contents/Helpers，编译的扩展作为 Resources/ChromeExtension 随包发布。DMG 使用本地 Ad Hoc 签名流程，未进行 Developer ID 公证、上架或自动更新。首次使用时提示先拖入 Applications，安装后注册当前用户的 Chrome Native Messaging，扩展导出到 Ytiv 的用户支持目录。Chrome 由用户在开发者模式手动加载。应用配置与分发资源分开管理，移除集成不删除专注模式。验收使用独立临时目录与浏览器，核对安装包内容、签名、升级保留和卸载。
+构建时将 Universal 宿主嵌入 Contents/Helpers，编译的扩展作为 Resources/ChromeExtension 随包发布。DMG 内的主程序与宿主使用同一张固定自签名证书和各自稳定的标识。打包时校验证书指纹，缺少签名身份时停止。未进行 Developer ID 签名、Apple 公证、上架或自动更新。首次使用时提示先拖入 Applications，安装后注册当前用户的 Chrome Native Messaging，扩展导出到 Ytiv 的用户支持目录。Chrome 由用户在开发者模式手动加载。应用配置与分发资源分开管理，移除集成不删除专注模式。验收使用独立临时目录与浏览器，核对安装包内容、签名、升级保留和卸载。

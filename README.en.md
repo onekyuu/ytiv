@@ -33,7 +33,7 @@ Ytiv is a desktop app for macOS and Windows that switches focus modes based on y
 
 #### What if macOS blocks Ytiv the first time I open it?
 
-Ytiv uses an ad hoc signature and hasn't been notarized by Apple. If macOS can't verify the developer or check Ytiv for malware, first confirm that you trust the download source and that the checksum matches. Then allow Ytiv to open individually.
+Ytiv packages use a persistent self-signed certificate and are not notarized by Apple. When upgrading from an ad hoc build (v0.8.0 or earlier), macOS may ask for Calendar or Keychain access again. If macOS can't verify the developer or check Ytiv for malware, first confirm that you trust the download source and that the checksum matches. Then allow Ytiv to open individually.
 
 1. Dismiss the alert and leave Ytiv in Applications.
 2. Open the Apple menu in the upper-left corner and choose **System Settings → Privacy & Security**.

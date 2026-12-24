@@ -7,7 +7,11 @@
 ## ADDED Requirements
 
 ### Requirement: 本地安装包
-系统 SHALL 生成带版本号的只读 DMG，包含 Applications 快捷方式及带图标的 Ytiv.app。主程序和内置宿主采用 Universal Binary 与本地临时签名。说明未公证及系统可能提示的风险。
+系统 SHALL 生成带版本号的只读 DMG，包含 Applications 快捷方式及带图标的 Ytiv.app。主程序和内置宿主采用 Universal Binary，使用同一张固定自签名证书，跨版本保留各自的签名标识。说明未公证及系统可能提示的风险。
+
+#### Scenario: 签名身份
+- **WHEN** 制作并挂载检查发行镜像
+- **THEN** 客户端和宿主的所有架构均须满足各自的标识及指定证书要求。签名缺失、身份不符或无法访问私钥时 MUST 停止打包，不回退到临时签名
 
 #### Scenario: 安装
 - **WHEN** 用户挂载 DMG 并将应用复制到应用程序目录

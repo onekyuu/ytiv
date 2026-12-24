@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+identity=$(cat scripts/signing.sha1)
+if ! security find-identity -p codesigning | grep -F " $identity " >/dev/null; then
+  echo "Missing Ytiv signing identity in Keychain. See docs/macos-development.md." >&2
+  exit 1
+fi
 node ../../.github/scripts/artifacts.mjs google mac
 chrome=../../extensions/chrome
 output="$PWD/build/distribution"
@@ -19,12 +24,15 @@ fi
 xcodebuild -quiet -project Ytiv.xcodeproj -scheme Ytiv -configuration Release \
   -destination "generic/platform=macOS" -derivedDataPath "$work/DerivedData" \
   "YTIV_GOOGLE_CLIENT_ID=${YTIV_GOOGLE_CLIENT_ID:-}" \
-  ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' CODE_SIGN_IDENTITY=- ${version_settings[@]+"${version_settings[@]}"} build
+  ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' CODE_SIGNING_ALLOWED=NO ${version_settings[@]+"${version_settings[@]}"} build
 
 stage="$work/image"
 app="$stage/Ytiv.app"
 mkdir "$stage"
 ditto --norsrc "$work/DerivedData/Build/Products/Release/Ytiv.app" "$app"
+codesign --force --timestamp=none --sign "$identity" --identifier local.ytiv.mac.host \
+  "$app/Contents/Helpers/YtivHost"
+codesign --force --timestamp=none --sign "$identity" "$app"
 ln -s /Applications "$stage/Applications"
 cp scripts/安装说明.txt "$stage/"
 bash scripts/verify-release.sh "$app"

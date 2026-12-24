@@ -264,6 +264,14 @@
 - [x] 9.5 先测首次安装引导、跳过及再次打开。再提供日历授权、手动加载、集成维护与覆盖说明。
 - [x] 9.6 先测 DMG 挂载后的应用和 Applications 快捷方式、版本和签名。再实现自动化构建与打包。
 - [x] 9.7 先测新装、覆盖升级、保留配置、卸载及实际浏览器连接。再补齐安装说明并在临时目录验收。
+- [x] 9.8 先验证旧校验器是否拒绝临时签名，再给分发包中的宿主和主程序使用固定自签名证书，交叉核验两个版本的身份要求。
+- [ ] 9.9 在隔离账号覆盖升级，确认钥匙串与日历权限的实际提示，区分旧临时签名迁移和两次同证书安装。
+
+**9.8 固定签名验证**
+
+- 对旧的临时签名产物运行 `bash apps/macos/scripts/verify-release.sh "$app"`，原脚本错误接受。改为校验固定证书指纹和各自的签名标识后，旧包因身份不匹配被拒绝。未改变系统信任设置。
+- 通过 `bash apps/macos/scripts/package.sh` 在隔离构建目录生成 0.8.1 的两个本地测试版本，构建号 1 和 2。各自通过扩展 17 项测试、镜像只读挂载及 SHA-256 校验。两份镜像的主程序和宿主代码哈希均已改变。用 `codesign -d -r-` 取得各自身份要求，再以 `codesign --verify --strict --all-architectures -R="$requirement"` 双向核验，两种架构均通过。使用其他证书指纹验证时被拒绝。
+- `node --test .github/tests/draft.test.mjs` 的 `create only a draft with four assets, correct channel and installation notes` 首次缺少固定自签名说明。更新草稿说明后 `npm --prefix .github test` 通过 28 项。未发布测试版本，未在托管执行器导入私钥。
 
 **Phase 9 验证记录**
 

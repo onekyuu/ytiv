@@ -75,6 +75,7 @@ test("create only a draft with four assets, correct channel and installation not
     assert.equal(draft.target_commitish, sha);
     assert.equal(draft.tag_name, ref);
     assert.match(draft.body, /Desktop Runtime/);
+    assert.match(draft.body, /固定自签名证书/);
     assert.match(draft.body, /未公证/);
     assert.match(draft.body, /未签名/);
     assert.deepEqual(

@@ -29,8 +29,11 @@ icon=$(read_plist CFBundleIconFile) || fail "missing app icon"
 host="$app/Contents/Helpers/YtivHost"
 [[ -x "$host" ]] || fail "missing executable YtivHost"
 verify_universal "$host"
-codesign --verify --strict "$host"
-codesign --verify --strict --deep "$app"
+identity=$(cat "$(dirname "$0")/signing.sha1")
+[[ $identity =~ ^[0-9A-F]{40}$ ]] || fail "invalid signing certificate fingerprint"
+requirement="certificate leaf = H\"$identity\""
+codesign --verify --strict --all-architectures -R="identifier local.ytiv.mac.host and $requirement" "$host"
+codesign --verify --strict --all-architectures --deep -R="identifier local.ytiv.mac and $requirement" "$app"
 if env -u YTIV_GOOGLE_CLIENT_SECRET "$host" chrome-extension://untrusted/ </dev/null; then fail "invalid origin accepted"; fi
 
 extension="$app/Contents/Resources/ChromeExtension"
@@ -40,7 +43,6 @@ done
 [[ $(plutil -extract manifest_version raw "$extension/manifest.json") == 3 ]] || fail "Chrome manifest"
 if [[ -n "${YTIV_RELEASE:-}" ]]; then
   node "$(dirname "$0")/../../../.github/scripts/artifacts.mjs" extension "$extension"
-  codesign -dv "$app" 2>&1 | grep '^Signature=adhoc$' || fail "unexpected signing identity"
   [[ $(read_plist CFBundleShortVersionString) == "${YTIV_BASE:?}" ]] || fail "release version"
   [[ $(read_plist CFBundleVersion) == "${YTIV_BUILD:?}" ]] || fail "release build number"
 fi

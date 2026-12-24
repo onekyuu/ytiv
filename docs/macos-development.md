@@ -119,13 +119,13 @@ git status --short
 
 ## 构建与验证 DMG
 
-在仓库根目录执行以下命令。打包需要 Xcode、Node.js 和 npm。脚本编译并测试扩展，干净构建 Release，验证主程序和宿主架构、签名、版本及扩展资源，再生成并挂载校验只读 DMG。
+在仓库根目录执行以下命令。打包需要 Xcode、Node.js、npm 和签名机钥匙串中与 [signing.sha1](../apps/macos/scripts/signing.sha1) 匹配的证书及私钥。指纹是 `codesign` 选择身份的公开标识。自签名证书可能不会出现在仅显示可信身份的列表中，可用 `security find-identity -p codesigning` 核对。无需把证书设为系统信任根。脚本编译并测试扩展，干净构建 Release，验证主程序和宿主架构、签名、版本及扩展资源，再生成并挂载校验只读 DMG。
 
 ```sh
 bash apps/macos/scripts/package.sh
 ```
 
-产物位于 `apps/macos/build/distribution/`，包括 `Ytiv-<版本>.dmg` 和对应的 `.sha256`。版本取自 `apps/macos/project.yml` 中的 `MARKETING_VERSION`，发布时同步调整 `extensions/chrome/manifest.json` 的版本，增加 `CURRENT_PROJECT_VERSION` 并重新生成 Xcode 工程。
+产物位于 `apps/macos/build/distribution/`，包括 `Ytiv-<版本>.dmg` 和对应的 `.sha256`。默认版本取自 `apps/macos/project.yml`，分发版本由[发布流程](release.md#标签和版本)注入。升级验收时对两份已挂载的应用分别用 `codesign -d -r-` 查看身份要求，用 `codesign --verify --strict -R` 交叉验证。首次从临时签名版升级可能再次请求授权。
 
 退出正在运行的 Ytiv，按[扩展测试说明](../extensions/chrome/README.md#测试)准备 Chrome for Testing。以下命令把镜像中的应用装入临时用户目录，验证首启、替换、修复、配置保留和真实宿主连接。
 

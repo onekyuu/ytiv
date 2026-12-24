@@ -38,7 +38,7 @@ export async function prepareDraft(
       body: [
         source,
         "## 安装说明",
-        "- macOS 14 及以上通用版（Apple 芯片和 Intel），本地临时签名，未公证。",
+        "- macOS 14 及以上通用版（Apple 芯片和 Intel），使用固定自签名证书，未公证。首次从临时签名版升级时，系统可能再次请求授权。",
         "- Windows 11 x64 精简版未签名，依赖 .NET 10 Desktop Runtime x64。缺失时可同意安装器从微软下载并验证，或手动安装后复检。",
         "- 请在安装前核对相应的 SHA256 文件。升级后在 Chrome 扩展管理页重新加载 Ytiv。",
         "",

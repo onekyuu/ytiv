@@ -130,6 +130,9 @@ final class CloudCalendarFeed {
     }
     do {
       return try await authenticatedRead(source, operation: operation)
+    } catch CalendarCredentialError.reconnectRequired where source == .caldav {
+      await sources.invalidateCalDAVAccount(for: connection.id)
+      throw CalendarCredentialError.reconnectRequired
     } catch CalendarAPIError.limited(let delay) {
       limitedUntil[connection.id] = ContinuousClock.now.advanced(
         by: .seconds(delay ?? CloudRefreshPolicy.firstRetry))

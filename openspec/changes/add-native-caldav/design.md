@@ -6,6 +6,8 @@
 
 ## Decisions
 
+- macOS 的 `CalendarCredentials` 按连接 UUID 在进程内复用成功读取或写入的 CalDAV 账号。首次读取在 actor 内同步完成，并发请求排队复用结果。断开时在删除前清理缓存，认证失败按原请求的连接 ID 失效，避免误清新连接。临时故障不清除凭据。目录和日程仍各自按原期限刷新。
+
 - Mac 增加 `caldav`，Windows 增加 `CalDAV = 3`。沿用单一生效来源和每来源一份已保存连接。仅确认后保存。服务地址和凭据由钥匙串或当前用户 DPAPI 保护，普通设置仅记选择标识和显示名称。
 - 使用系统 HTTP 客户端的 Basic / Digest 认证，禁止明文 HTTP、内嵌凭据、跨源发现和重定向转发。限制发现跳数，禁用 Cookie 和自动跳转。拒绝 DTD、不完整的多状态响应和损坏的事件体，避免当成空日程。
 - 按 [RFC 6764](https://www.rfc-editor.org/rfc/rfc6764) 和 [RFC 4791](https://www.rfc-editor.org/rfc/rfc4791) 查询入口、当前主体、日历主目录及日历集合。只对所选集合发出包含 UTC 时间范围和 expand 的 REPORT。使用集合地址摘要作为本地资源标识，每轮从受信任目录重新解析目标。

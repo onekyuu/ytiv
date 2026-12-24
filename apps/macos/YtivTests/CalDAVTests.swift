@@ -1,7 +1,30 @@
 import FocusCore
 import XCTest
+import os
 
 @testable import Ytiv
+
+private final class DAVSecretStore: CalendarSecretStore {
+  private let state = OSAllocatedUnfairLock(
+    initialState: (tokens: [UUID: CalendarToken](), reads: 0))
+
+  var reads: Int { state.withLock { $0.reads } }
+
+  func read(_ id: UUID) -> CalendarToken? {
+    state.withLock {
+      $0.reads += 1
+      return $0.tokens[id]
+    }
+  }
+
+  func write(_ token: CalendarToken, for id: UUID) {
+    state.withLock { $0.tokens[id] = token }
+  }
+
+  func delete(_ id: UUID) {
+    state.withLock { $0.tokens[id] = nil }
+  }
+}
 
 private final class DAVProtocol: URLProtocol {
   static var responses: [(Int, String)] = []
@@ -111,6 +134,82 @@ final class CalDAVTests: XCTestCase {
       DAVProtocol.requests.map(\.httpMethod), ["PROPFIND", "REPORT", "REPORT", "REPORT", "REPORT"])
     XCTAssertTrue(
       DAVProtocol.requests.allSatisfy { $0.url?.absoluteString == base + "/home/work/" })
+  }
+
+  func testConcurrentReadsReplacementAndRemoval() async throws {
+    let store = DAVSecretStore()
+    let credentials = CalendarCredentials(store: store)
+    let id = UUID()
+    let account = try CalDAVAccount(server: base, username: "first", password: "synthetic")
+    store.write(CalendarToken(accessToken: "", calDAV: account), for: id)
+    async let first = credentials.calDAVAccount(for: id)
+    async let second = credentials.calDAVAccount(for: id)
+    let accounts = try await [first, second]
+    XCTAssertTrue(accounts.allSatisfy { $0 == account })
+    XCTAssertEqual(store.reads, 1)
+
+    let replacement = try CalDAVAccount(server: base, username: "second", password: "synthetic")
+    try await credentials.save(CalendarToken(accessToken: "", calDAV: replacement), for: id)
+    let updated = try await credentials.calDAVAccount(for: id)
+    XCTAssertTrue(updated == replacement)
+    try await credentials.remove(id)
+    do {
+      _ = try await credentials.calDAVAccount(for: id)
+      XCTFail("删除连接后不得返回缓存凭据")
+    } catch { XCTAssertEqual(error as? CalendarCredentialError, .reconnectRequired) }
+  }
+
+  @MainActor
+  func testSavedSelectionAndPollsReadCredentialsOnce() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = DAVSecretStore()
+    let initial = CalendarSources(directory: folder, credentials: CalendarCredentials(store: store))
+    let account = try CalDAVAccount(
+      server: base + "/home/work/", username: "demo", password: "synthetic")
+    let first = CloudCalendarFeed(sources: initial, davProtocol: DAVProtocol.self)
+    DAVProtocol.responses = ["direct", "direct", "direct", "empty", "empty", "empty"].map {
+      (207, samples[$0]!)
+    }
+    let draft = try await first.prepareCalDAV(account)
+    try await first.confirm(draft, resourceIDs: draft.resources.map(\.id))
+    initial.setEnabled(true)
+    try initial.select(.apple)
+
+    let restored = CalendarSources(
+      directory: folder, credentials: CalendarCredentials(store: store))
+    let feed = CloudCalendarFeed(sources: restored, davProtocol: DAVProtocol.self)
+    try await feed.activate(.caldav)
+    for second in [0.0, 60, 120] {
+      _ = try await feed.events(at: Date(timeIntervalSince1970: 1_797_724_800 + second))
+    }
+    XCTAssertEqual(store.reads, 1)
+    XCTAssertTrue(DAVProtocol.responses.isEmpty)
+  }
+
+  @MainActor
+  func testOnlyAuthenticationRejectionForcesNewCredentialRead() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = DAVSecretStore()
+    let sources = CalendarSources(directory: folder, credentials: CalendarCredentials(store: store))
+    let feed = CloudCalendarFeed(sources: sources, davProtocol: DAVProtocol.self)
+    let account = try CalDAVAccount(
+      server: base + "/home/work/", username: "demo", password: "test")
+    try await sources.connect(
+      .caldav, token: CalendarToken(accessToken: "", calDAV: account), resourceIDs: ["work"])
+    DAVProtocol.responses = [(408, ""), (401, ""), (207, samples["direct"]!)]
+    do {
+      _ = try await feed.edit(.caldav)
+      XCTFail("服务器错误不能作为成功处理")
+    } catch { XCTAssertEqual(error as? CalendarAPIError, .http(408)) }
+    do {
+      _ = try await feed.edit(.caldav)
+      XCTFail("认证失败应提示重连")
+    } catch { XCTAssertEqual(error as? CalendarCredentialError, .reconnectRequired) }
+    XCTAssertEqual(store.reads, 0)
+    _ = try await feed.edit(.caldav)
+    XCTAssertEqual(store.reads, 1)
   }
 
   @MainActor

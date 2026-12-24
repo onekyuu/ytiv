@@ -11,6 +11,7 @@ enum CalendarCredentialError: LocalizedError, Equatable {
 actor CalendarCredentials {
   typealias Refresh = @Sendable (String) async throws -> CalendarToken
   private var refreshing: [UUID: Task<String, Error>] = [:]
+  private var calDAVAccounts: [UUID: CalDAVAccount] = [:]
   private let store: any CalendarSecretStore
 
   init(store: any CalendarSecretStore = CalendarKeychain()) {
@@ -22,18 +23,26 @@ actor CalendarCredentials {
       throw CalendarCredentialError.reconnectRequired
     }
     try store.write(token, for: id)
+    calDAVAccounts[id] = token.calDAV
   }
 
   func calDAVAccount(for id: UUID) throws -> CalDAVAccount {
+    if let account = calDAVAccounts[id] { return account }
     guard let token = try store.read(id), !token.requiresAuthorization, let account = token.calDAV
     else {
       throw CalendarCredentialError.reconnectRequired
     }
+    calDAVAccounts[id] = account
     return account
+  }
+
+  func invalidateCalDAVAccount(for id: UUID) {
+    calDAVAccounts[id] = nil
   }
 
   func remove(_ id: UUID) throws {
     refreshing[id]?.cancel()
+    invalidateCalDAVAccount(for: id)
     try store.delete(id)
   }
 

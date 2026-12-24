@@ -118,6 +118,10 @@ final class CalendarSources {
     return account
   }
 
+  func invalidateCalDAVAccount(for id: UUID) async {
+    await credentials.invalidateCalDAVAccount(for: id)
+  }
+
   func accessToken(
     for source: CalendarSource, rejecting rejected: String? = nil,
     refresh: @escaping CalendarCredentials.Refresh

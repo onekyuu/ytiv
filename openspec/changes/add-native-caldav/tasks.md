@@ -26,6 +26,11 @@
 - [x] 4.2 检查连续日程查询的请求序列、目录过期、地址失效和来源隔离。
 - [x] 4.3 在两端配置界面注明正常每 1 分钟刷新，更新三语 README 和相关说明，复跑回归。
 
+## 5. macOS 钥匙串读取
+
+- [x] 5.1 先统计已保存连接切回及轮询的读取次数，再按连接复用成功读取的凭据，复验并发读取、替换、删除及认证失败。
+- [ ] 5.2 在独立测试账号上用真实旧版钥匙串项目覆盖升级，检查实际提示次数和拒绝授权后的恢复。
+
 ## 本机验证记录
 
 使用 `fixtures/calendars/caldav.json` 的合成数据。Mac 测试类为 `CalDAVTests`，Windows 为 `CalDavTests`。下列同名用例在 Swift 中以 `test` 开头。
@@ -56,3 +61,12 @@
 - 4.3 配置提示文本在两端源文件中首次均缺失，更新后检查通过。Mac 使用上面的 YtivUI 命令复跑，首次自动化服务超时，重试后 2 项通过，包括刷新提示和取消。Windows `CalendarControlsOfferCalDavAndNameSuggestions` 增加切换来源时提示显示与隐藏的断言，仅完成交叉编译，实机验证保留在 3.2。
 - 复跑上述 Ytiv 命令，先用 `-only-testing:YtivTests/CalendarRefreshTests -only-testing:YtivTests/CalDAVTests` 通过 19 项。直接运行无宿主的 xctest 不能提供应用包资源，最终通过 Xcode 独立重试完整宿主测试，132 项通过、2 项 LiveCalendarTests 跳过。临时 .NET 工程在上面的筛选条件中增加 `|FullyQualifiedName~CloudTests.PollWakeManualAndLatePages|FullyQualifiedName~CloudTests.ThrottleOfflineAndMonotonicExpiry`，23 项通过。Windows 方案编译无警告或错误，核心及运行时测试分别通过 34、24 项。
 - 三语 README 的 63 处本地链接及锚点、两端间隔说明、`git diff --check`、新增文件和 `openspec validate --all --strict` 均检查通过。
+
+### 5.1 macOS 凭据复用
+
+通过内存凭据库和合成响应运行 `xcodebuild -project apps/macos/Ytiv.xcodeproj -scheme Ytiv -destination 'platform=macOS,arch=arm64' -derivedDataPath "$BUILD" test -only-testing:YtivTests/CalDAVTests`。首次分别按方法名筛选，修复后复跑。
+
+- `testSavedSelectionAndPollsReadCredentialsOnce` 首次读取 4 次，修复后 1 次，切回及三次日程查询的响应全部消费。
+- `testConcurrentReadsReplacementAndRemoval` 首次替换和删除后仍返回旧账号，修复后两次并发请求只读一次，替换及删除生效。
+- `testOnlyAuthenticationRejectionForcesNewCredentialRead` 用 HTTP 408 模拟临时故障，401 后首次未重读，修复后再查询时读取一次。初版样例的 503 携带 Retry-After，触发限流，未作为有效失败。
+- 追加 `CalendarCredentialTests`、`CalendarRefreshTests` 和 `ProviderTests` 后 55 项通过。去掉筛选共 146 项，143 项通过，跳过两项真实日历和一项需显式启用的撒花预览。

@@ -17,7 +17,7 @@ Ytiv is a desktop app for macOS and Windows that switches focus modes based on y
 ## Features
 
 - Match a mode by **calendar name** or by a **tag** in an event's title or notes. Tags take priority. Only one mode runs at a time.
-- Set separate allowlists or blocklists for **desktop apps** and **websites in Chrome and Edge**. When a restricted app comes to the foreground, Ytiv tries to hide it on macOS or minimize its window on Windows. The app keeps running with your unsaved work intact.
+- Set separate allowlists or blocklists for **desktop apps** and **websites in Chrome and Edge**. On macOS, Ytiv tries to hide restricted apps, including those with windows already visible in the background when focus starts. It covers restricted windows that remain visible. On Windows, it tries to minimize restricted foreground windows. Both keep apps running and preserve unsaved work.
 - You can [allow a specific page or video](docs/usage.md#只允许指定网页或视频). To allow just one Bilibili video, paste its full URL into **Allowed Pages** (允许的页面) and remove any site-wide Bilibili entries from the allowlist.
 - Grant **temporary access** to one app or website for three minutes by default. You can also **end a session early** without affecting future occurrences of a recurring event.
 - Chrome and Edge check only the focused tab. Background tabs keep running, including audio and video playback. Ytiv checks them when you switch back.

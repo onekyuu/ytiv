@@ -18,20 +18,45 @@ final class AppInterceptionTests: XCTestCase {
     }
   }
 
-  private func waitForInterception(_ pad: NSRunningApplication, timeout: Duration) async throws {
-    let client = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(
-      "Ytiv.app")
-    try await waitForState("Test pad must hide or yield focus to Ytiv", timeout: timeout) {
-      let foreground = NSWorkspace.shared.frontmostApplication
-      return pad.isHidden || (!pad.isActive && foreground?.bundleURL?.path == client.path)
+  private var target = CGRect.zero
+  private var client: pid_t = 0
+
+  private func coveringWindow(_ pad: NSRunningApplication) -> pid_t? {
+    let windows =
+      CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]]
+    for entry in windows ?? [] {
+      guard let owner = entry[kCGWindowOwnerPID as String] as? pid_t,
+        owner == client || owner == pad.processIdentifier,
+        entry[kCGWindowLayer as String] as? Int == 0,
+        let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
+        let rect = CGRect(dictionaryRepresentation: bounds)
+      else { continue }
+      // Match both bounds so a larger Ytiv settings window cannot count as a cover.
+      if rect.insetBy(dx: -4, dy: -4).contains(target)
+        && target.insetBy(dx: -4, dy: -4).contains(rect)
+      {
+        return owner
+      }
     }
-    XCTAssertFalse(pad.isTerminated)
-    XCTContext.runActivity(named: pad.isHidden ? "Test pad hidden" : "Ytiv took focus") { _ in }
+    return nil
   }
 
-  private func launchAndBlock(otherDisplay: Bool = false, fullScreen: Bool = false, manual: Bool = false) async throws -> (
-    XCUIApplication, XCUIApplication, NSRunningApplication
-  ) {
+  private func waitForReinterception(_ pad: NSRunningApplication) async throws {
+    try await waitForState("再次激活后文稿应被隐藏或遮挡", timeout: .seconds(3)) {
+      !pad.isActive && (pad.isHidden || coveringWindow(pad) == client)
+    }
+    XCTAssertFalse(pad.isTerminated)
+  }
+
+  private func waitForHide(_ pad: NSRunningApplication, timeout: Duration) async throws {
+    try await waitForState("测试文稿必须隐藏，不能只切走焦点", timeout: timeout) { pad.isHidden }
+    XCTAssertFalse(pad.isTerminated)
+  }
+
+  private func launchAndBlock(
+    otherDisplay: Bool = false, fullScreen: Bool = false, manual: Bool = false,
+    refuseHide: Bool = false
+  ) async throws -> (XCUIApplication, XCUIApplication, NSRunningApplication) {
     continueAfterFailure = false
     let app = XCUIApplication()
     let padURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(
@@ -53,17 +78,24 @@ final class AppInterceptionTests: XCTestCase {
     try Data(json.utf8).write(to: folder.appendingPathComponent("settings.json"))
     app.launchEnvironment["YTIV_UI_TEST_DIRECTORY"] = folder.path
     if !manual { app.launchEnvironment["YTIV_UI_TEST_EVENT"] = "模拟问答 #jp" }
-    if otherDisplay {
+    if refuseHide {
       app.launchEnvironment["YTIV_UI_TEST_REFUSE_HIDE"] = "1"
       app.launchEnvironment["YTIV_UI_TEST_FAST_HOLD"] = "1"
     }
     app.launch()
+    let clientURL = padURL.deletingLastPathComponent().appendingPathComponent("Ytiv.app")
+    client = try XCTUnwrap(
+      NSWorkspace.shared.runningApplications.first {
+        $0.bundleURL?.path == clientURL.path
+      }
+    ).processIdentifier
     if otherDisplay {
       let screens = NSScreen.screens
       let main = app.windows["main"].frame
-      let index = try XCTUnwrap(screens.firstIndex { screen in
-        !screen.frame.contains(CGPoint(x: main.midX, y: screens[0].frame.maxY - main.midY))
-      })
+      let index = try XCTUnwrap(
+        screens.firstIndex { screen in
+          !screen.frame.contains(CGPoint(x: main.midX, y: screens[0].frame.maxY - main.midY))
+        })
       pad.launchEnvironment["YTIV_PAD_SCREEN"] = String(index)
       if fullScreen { pad.launchEnvironment["YTIV_PAD_FULLSCREEN"] = "1" }
     }
@@ -80,15 +112,26 @@ final class AppInterceptionTests: XCTestCase {
     try await waitForState("Test pad must be frontmost before focus starts", timeout: .seconds(3)) {
       NSWorkspace.shared.frontmostApplication == running
     }
+    target = pad.windows.firstMatch.frame
+    XCTAssertEqual(coveringWindow(running), running.processIdentifier)
     if manual {
       app.activate()
       app.buttons["manualFocus"].click()
       app.buttons["confirmManual"].click()
       XCTAssertTrue(app.staticTexts["currentMode"].waitForExistence(timeout: 3))
-      pad.activate()
     }
-    try await waitForInterception(running, timeout: .seconds(10))
+    if !refuseHide {
+      try await waitForHide(running, timeout: .seconds(10))
+    }
     return (app, pad, running)
+  }
+
+  func testManualHidesAlreadyOpenWindow() async throws {
+    let (app, pad, running) = try await launchAndBlock(manual: true)
+    XCTAssertFalse(app.staticTexts["interceptedApplication"].exists)
+    pad.activate()
+    XCTAssertTrue(app.staticTexts["interceptedApplication"].waitForExistence(timeout: 3))
+    try await waitForReinterception(running)
   }
 
   func testManualPreservesDraftAndEndsAfterConfirmation() async throws {
@@ -97,7 +140,8 @@ final class AppInterceptionTests: XCTestCase {
     app.buttons["endSession"].click()
     let reason = app.textFields["endReason"]
     reason.click()
-    reason.typeText("test")
+    reason.typeText("123")
+    XCTAssertTrue(app.buttons["requestEnd"].isEnabled)
     app.buttons["requestEnd"].click()
     let confirm = app.buttons["confirmEnd"]
     XCTAssertTrue(confirm.waitForExistence(timeout: 3))
@@ -110,50 +154,47 @@ final class AppInterceptionTests: XCTestCase {
     XCTAssertEqual(pad.textFields["scratchText"].value as? String, "9527")
   }
 
+  func testManualCoversOrdinaryWindowWhenHideIsRefused() async throws {
+    try await verifyCover(otherDisplay: false, fullScreen: false)
+  }
+
   func testMaximizedWindowOnOtherDisplayIsCovered() async throws {
-    try await verifyOtherDisplay(fullScreen: false)
+    try await verifyCover(otherDisplay: true, fullScreen: false)
   }
 
   func testFullScreenWindowOnOtherDisplayIsCovered() async throws {
-    try await verifyOtherDisplay(fullScreen: true)
+    try await verifyCover(otherDisplay: true, fullScreen: true)
   }
 
-  private func verifyOtherDisplay(fullScreen: Bool) async throws {
-    try XCTSkipIf(NSScreen.screens.count < 2, "Requires two displays")
-    let (app, pad, running) = try await launchAndBlock(otherDisplay: true, fullScreen: fullScreen)
+  private func verifyCover(otherDisplay: Bool, fullScreen: Bool) async throws {
+    try XCTSkipIf(otherDisplay && NSScreen.screens.count < 2, "Requires two displays")
+    let (app, pad, running) = try await launchAndBlock(
+      otherDisplay: otherDisplay, fullScreen: fullScreen, manual: !otherDisplay, refuseHide: true)
+    if otherDisplay {
+      XCTAssertTrue(app.staticTexts["interceptedApplication"].waitForExistence(timeout: 10))
+    }
     XCTAssertFalse(running.isHidden)
-    let target = pad.windows.firstMatch.frame
-    XCTAssertFalse(target.contains(CGPoint(x: app.windows["main"].frame.midX, y: app.windows["main"].frame.midY)))
-    let clientURL = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Ytiv.app")
-    let client = try XCTUnwrap(NSWorkspace.shared.runningApplications.first {
-      $0.bundleURL?.path == clientURL.path
-    }).processIdentifier
-    func coveringWindow() -> pid_t? {
-      let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]]
-      return windows?.first { entry in
-        guard let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
-          let rect = CGRect(dictionaryRepresentation: bounds)
-        else { return false }
-        return rect.contains(target.insetBy(dx: 4, dy: 4))
-          && (entry[kCGWindowOwnerPID as String] as? pid_t == client
-            || entry[kCGWindowOwnerPID as String] as? pid_t == running.processIdentifier)
-      }?[kCGWindowOwnerPID as String] as? pid_t
+    if otherDisplay {
+      let main = app.windows["main"].frame
+      XCTAssertFalse(target.contains(CGPoint(x: main.midX, y: main.midY)))
     }
     try await waitForState("Visible test document must be covered", timeout: .seconds(4)) {
-      coveringWindow() == client
+      coveringWindow(running) == client
     }
     XCTAssertEqual(pad.textFields["scratchText"].value as? String, "9527")
+    if !otherDisplay { pad.activate() }
+    XCTAssertTrue(app.buttons["dismissInterception"].waitForExistence(timeout: 3))
     app.buttons["dismissInterception"].click()
-    XCTAssertEqual(coveringWindow(), client)
+    XCTAssertEqual(coveringWindow(running), client)
     pad.activate()
     XCTAssertTrue(app.buttons["unlockInterceptedApp"].waitForExistence(timeout: 4))
     try await waitForState("Reactivation must not reveal the document", timeout: .seconds(3)) {
-      coveringWindow() == client
+      coveringWindow(running) == client
     }
     if fullScreen {
       grantAccess(app, duration: 2)
       try await waitForState("Grant must uncover the original document", timeout: .seconds(4)) {
-        coveringWindow() == running.processIdentifier
+        coveringWindow(running) == running.processIdentifier
       }
       try await waitForState("Grant must return focus to the test pad", timeout: .seconds(4)) {
         running.isActive
@@ -162,7 +203,7 @@ final class AppInterceptionTests: XCTestCase {
     }
     pad.terminate()
     try await waitForState("Cover must leave with its target", timeout: .seconds(3)) {
-      coveringWindow() == nil
+      coveringWindow(running) == nil
     }
   }
 
@@ -228,7 +269,7 @@ final class AppInterceptionTests: XCTestCase {
     running.unhide()
     running.activate()
     XCTAssertTrue(prompt.waitForExistence(timeout: 5))
-    try await waitForInterception(running, timeout: .seconds(3))
+    try await waitForReinterception(running)
     XCTAssertFalse(app.staticTexts["interceptionWarning"].waitForExistence(timeout: 1))
     app.buttons["unlockInterceptedApp"].click()
     XCTAssertTrue(app.textFields["exceptionReason"].waitForExistence(timeout: 3))

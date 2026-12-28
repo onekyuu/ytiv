@@ -1,6 +1,32 @@
 import AppKit
 
-/// Covers only a restricted process's still-visible maximized or full-screen windows.
+struct AppWindow {
+  let owner: pid_t
+  let number: Int
+  let frame: CGRect
+
+  @MainActor
+  static func onScreen() -> [Self] {
+    guard let top = NSScreen.screens.first?.frame.maxY,
+      let entries = CGWindowListCopyWindowInfo(
+        [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+    else { return [] }
+    return entries.compactMap { entry in
+      guard entry[kCGWindowLayer as String] as? Int == 0,
+        (entry[kCGWindowAlpha as String] as? Double) != 0,
+        let owner = entry[kCGWindowOwnerPID as String] as? pid_t,
+        let number = entry[kCGWindowNumber as String] as? Int,
+        let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
+        var frame = CGRect(dictionaryRepresentation: bounds), !frame.isEmpty
+      else { return nil }
+      // Quartz measures down from the primary display's top edge, AppKit measures up.
+      frame.origin.y = top - frame.maxY
+      return Self(owner: owner, number: number, frame: frame)
+    }
+  }
+}
+
+/// Follows a restricted process's on-screen windows until hiding or release.
 @MainActor
 final class WindowCover {
   let appID: String
@@ -9,8 +35,7 @@ final class WindowCover {
   private var check: Task<Void, Never>?
 
   init?(app: ForegroundApp) {
-    guard NSScreen.screens.count > 1,
-      let process = NSRunningApplication(processIdentifier: app.processID),
+    guard let process = NSRunningApplication(processIdentifier: app.processID),
       process.bundleIdentifier == app.id
     else { return nil }
     self.process = process
@@ -38,34 +63,19 @@ final class WindowCover {
   }
 
   private func refresh() {
-    let screens = NSScreen.screens
-    guard !process.isTerminated, screens.count > 1,
-      let windows = CGWindowListCopyWindowInfo(
-        [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-    else {
+    guard !process.isTerminated else {
       stop()
       return
     }
     var remaining = Set(panels.keys)
     var above = Set<Int>()
-    for entry in windows {
-      guard let owner = entry[kCGWindowOwnerPID as String] as? pid_t,
-        let number = entry[kCGWindowNumber as String] as? Int,
-        entry[kCGWindowLayer as String] as? Int == 0
-      else { continue }
+    for window in AppWindow.onScreen() {
+      let number = window.number
       // Quartz lists front to back. Reactivation can bring the document above its panel.
-      if owner == ProcessInfo.processInfo.processIdentifier { above.insert(number) }
-      guard owner == process.processIdentifier,
-        let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
-        var frame = CGRect(dictionaryRepresentation: bounds)
-      else { continue }
-      // Quartz measures down from the primary display's top edge, AppKit measures up.
-      frame.origin.y = screens[0].frame.maxY - frame.maxY
-      guard let screen = screens.first(where: {
-        frame.contains($0.visibleFrame.insetBy(dx: 2, dy: 2))
-      }) else { continue }
+      if window.owner == ProcessInfo.processInfo.processIdentifier { above.insert(number) }
+      guard window.owner == process.processIdentifier else { continue }
       remaining.remove(number)
-      let rect = frame.intersection(screen.frame)
+      let rect = window.frame
       if let panel = panels[number] {
         if panel.frame != rect { panel.setFrame(rect, display: true) }
         if !above.contains(panel.windowNumber) { panel.order(.above, relativeTo: number) }

@@ -30,13 +30,28 @@ struct ForegroundApp {
 
   @MainActor
   static func current() -> Self? {
-    guard let app = NSWorkspace.shared.frontmostApplication, app.isActive,
-      app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+    guard let app = NSWorkspace.shared.frontmostApplication, app.isActive else { return nil }
+    return from(app)
+  }
+
+  @MainActor
+  static func visible() -> [Self] {
+    let owners = Set(AppWindow.onScreen().map(\.owner))
+    return NSWorkspace.shared.runningApplications.compactMap { app in
+      guard owners.contains(app.processIdentifier) else { return nil }
+      return from(app)
+    }
+  }
+
+  @MainActor
+  private static func from(_ app: NSRunningApplication) -> Self? {
+    guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
       let id = app.bundleIdentifier, !id.isEmpty
     else { return nil }
     #if DEBUG
       // Synthetic schedules must never act on other apps on the developer's desktop.
-      if ProcessInfo.processInfo.environment["YTIV_UI_TEST_DIRECTORY"] != nil,
+      if ProcessInfo.processInfo.environment["YTIV_UI_TEST_DIRECTORY"] != nil
+        || NSClassFromString("XCTestCase") != nil,
         id != "local.ytiv.testpad"
       {
         return nil
@@ -84,6 +99,7 @@ final class ApplicationGuard {
   var showStatus: (() -> Void)?
   private let monitor: FocusMonitor
   private let frontmost: () -> ForegroundApp?
+  private let visibleApps: () -> [ForegroundApp]
   private let waitForSwitch: @MainActor () async throws -> Void
   @ObservationIgnored private var verification: Task<Void, Never>?
   @ObservationIgnored private var covers: [pid_t: WindowCover] = [:]
@@ -92,12 +108,14 @@ final class ApplicationGuard {
 
   init(
     monitor: FocusMonitor, frontmost: @escaping () -> ForegroundApp?,
+    visibleApps: @escaping () -> [ForegroundApp] = { [] },
     waitForSwitch: @escaping @MainActor () async throws -> Void = {
       try await Task.sleep(for: .milliseconds(300))
     }
   ) {
     self.monitor = monitor
     self.frontmost = frontmost
+    self.visibleApps = visibleApps
     self.waitForSwitch = waitForSwitch
   }
 
@@ -114,7 +132,7 @@ final class ApplicationGuard {
         Task { @MainActor in
           guard let self else { return }
           if activated {
-            self.checkForeground()
+            self.checkApplications()
           } else if self.interruption?.needsManualSwitch == true {
             // A late hide or deactivation can resolve a warning without another activation.
             self.updateWarning()
@@ -163,13 +181,15 @@ final class ApplicationGuard {
     // A routine calendar rescan or countdown tick must not steal focus again.
     guard policy != lastPolicy else { return }
     lastPolicy = policy
-    checkForeground()
+    checkApplications(includeBackground: true)
+  }
+
+  private func isRestricted(_ app: ForegroundApp) -> Bool {
+    app.canRestrict && !monitor.isAllowed(.application(app.id))
   }
 
   private func restrictedForeground() -> ForegroundApp? {
-    guard let app = frontmost(), app.canRestrict,
-      !monitor.isAllowed(.application(app.id))
-    else { return nil }
+    guard let app = frontmost(), isRestricted(app) else { return nil }
     return app
   }
 
@@ -182,7 +202,7 @@ final class ApplicationGuard {
       && current?.isHidden == false
   }
 
-  private func checkForeground() {
+  private func checkApplications(includeBackground: Bool = false) {
     guard activations != nil else { return }
     for (pid, cover) in covers where monitor.isAllowed(.application(cover.appID)) {
       cover.stop()
@@ -205,17 +225,18 @@ final class ApplicationGuard {
       }
     }
     verification?.cancel()
-    guard let app = restrictedForeground() else {
+    let foreground = restrictedForeground()
+    if includeBackground {
+      // Starting manual focus puts Ytiv in front of other still-visible windows.
+      for app in visibleApps() where app.processID != foreground?.processID && isRestricted(app) {
+        hide(app)
+      }
+    }
+    guard let app = foreground else {
       if interruption?.needsManualSwitch == true { interruption?.needsManualSwitch = false }
       return
     }
-    // hide() only reports whether the request was sent. Activation can still move focus.
-    _ = app.hide()
-    // A change of keyboard focus does not hide a full-screen window on another display.
-    if covers[app.processID] == nil, let cover = WindowCover(app: app) {
-      covers[app.processID] = cover
-      cover.start { [weak self] in self?.covers[app.processID] = nil }
-    }
+    hide(app)
     interruption = Interruption(
       app: app, occurrenceID: session.event.id, profileID: session.profile.id)
     let generation = monitor.sessionGeneration
@@ -226,5 +247,14 @@ final class ApplicationGuard {
       self.updateWarning()
     }
     showStatus?()
+  }
+
+  private func hide(_ app: ForegroundApp) {
+    // hide() only reports whether the request was sent.
+    _ = app.hide()
+    if covers[app.processID] == nil, let cover = WindowCover(app: app) {
+      covers[app.processID] = cover
+      cover.start { [weak self] in self?.covers[app.processID] = nil }
+    }
   }
 }

@@ -66,7 +66,8 @@ final class AppRuntime: NSObject, NSApplicationDelegate {
       monitor?.sourceChanged()
     }
     server = HandshakeServer(monitor: monitor)
-    applicationGuard = ApplicationGuard(monitor: monitor, frontmost: ForegroundApp.current)
+    applicationGuard = ApplicationGuard(
+      monitor: monitor, frontmost: ForegroundApp.current, visibleApps: ForegroundApp.visible)
     super.init()
     library.selection = nil
   }

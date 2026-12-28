@@ -119,6 +119,46 @@ final class ApplicationGuardTests: XCTestCase {
     }
   }
 
+  func testManualChecksVisibleAppsWithoutTakingFocusAndRechecksExpiredGrant() async throws {
+    let mode = profile
+    var elapsed = 0.0
+    let monitor = FocusMonitor(
+      profiles: { [mode] }, now: { self.start.addingTimeInterval(elapsed) },
+      uptime: { elapsed }, access: { .disabled }, accessMinutes: { 1 }, read: { _ in [] })
+    let chat = Workspace()
+    let video = Workspace()
+    video.activeID = "test.video"
+    video.processID = 43
+    let allowed = Workspace()
+    allowed.activeID = "md.obsidian"
+    let system = Workspace()
+    system.activeID = "com.apple.SecurityAgent"
+    let apps = [chat, video, allowed, system]
+    let guardApps = ApplicationGuard(
+      monitor: monitor, frontmost: { nil }, visibleApps: { apps.compactMap { $0.frontmost() } })
+    guardApps.showStatus = { XCTFail("后台检查不应抢占焦点") }
+    guardApps.start()
+    defer { guardApps.stop() }
+    XCTAssertNil(monitor.planManual(mode, start: nil, minutes: 5))
+    await settle()
+    XCTAssertNil(chat.activeID)
+    XCTAssertNil(video.activeID)
+    XCTAssertNil(guardApps.interruption)
+
+    monitor.beginHold(.application("test.chat"), reason: "测试")
+    elapsed = 30
+    XCTAssertTrue(monitor.completeHold())
+    chat.activeID = "test.chat"
+    await settle()
+    XCTAssertEqual(chat.activeID, "test.chat")
+    elapsed = 90
+    monitor.tick()
+    await settle()
+    XCTAssertNil(chat.activeID)
+    XCTAssertEqual(allowed.activeID, "md.obsidian")
+    XCTAssertEqual(system.activeID, "com.apple.SecurityAgent")
+  }
+
   func testEssentialSystemActionsStayAvailableEvenWithEmptyWhitelist() async {
     var mode = profile
     mode.appIDs = []
